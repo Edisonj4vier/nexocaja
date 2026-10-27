@@ -14,18 +14,24 @@ describe('ecuadorianIdValidator', () => {
       const res1 = validateEcuadorianCedula('1752466951');
       expect(res1.isValid).toBe(true);
       expect(res1.province).toBe('Pichincha');
+      expect(res1.city).toBe('Quito');
+      expect(res1.parish).toBe('Iñaquito');
 
       // 1712345678 -> let's check generated valid cedulas
       const validGenerated = generateValidCedula('17');
       const resGen = validateEcuadorianCedula(validGenerated);
       expect(resGen.isValid).toBe(true);
       expect(resGen.province).toBe('Pichincha');
+      expect(resGen.city).toBe('Quito');
+      expect(resGen.parish).toBe('Iñaquito');
 
       // Guayas (09)
       const validGuayas = generateValidCedula('09');
       const resGuayas = validateEcuadorianCedula(validGuayas);
       expect(resGuayas.isValid).toBe(true);
       expect(resGuayas.province).toBe('Guayas');
+      expect(resGuayas.city).toBe('Guayaquil');
+      expect(resGuayas.parish).toBe('Tarqui');
     });
 
     it('rechaza cédulas con letras o caracteres no numéricos', () => {
@@ -70,6 +76,8 @@ describe('ecuadorianIdValidator', () => {
       const res = validateEcuadorianRuc(rucNatural);
       expect(res.isValid).toBe(true);
       expect(res.province).toBe('Pichincha');
+      expect(res.city).toBe('Quito');
+      expect(res.parish).toBe('Iñaquito');
     });
 
     it('rechaza RUC natural con sucursal 000', () => {
@@ -92,9 +100,13 @@ describe('ecuadorianIdValidator', () => {
     });
   });
 
-  describe('validateIdentification unificado', () => {
-    it('enruta correctamente a cédula', () => {
-      expect(validateIdentification('Cédula', '1752466951').isValid).toBe(true);
+  describe('validateIdentification unificado y DPA', () => {
+    it('enruta correctamente a cédula e infiere ubicación completa', () => {
+      const res = validateIdentification('Cédula', '1752466951');
+      expect(res.isValid).toBe(true);
+      expect(res.province).toBe('Pichincha');
+      expect(res.city).toBe('Quito');
+      expect(res.parish).toBe('Iñaquito');
       expect(validateIdentification('Cédula', '1752466952').isValid).toBe(false);
     });
   });

@@ -30,10 +30,40 @@ export const PROVINCES_ECUADOR: Record<string, string> = {
   '30': 'Exterior',
 };
 
+export const ECUADOR_DPA: Record<string, { province: string; city: string; parish: string }> = {
+  '01': { province: 'Azuay', city: 'Cuenca', parish: 'El Sagrario' },
+  '02': { province: 'Bolívar', city: 'Guaranda', parish: 'Ángel Polibio Chaves' },
+  '03': { province: 'Cañar', city: 'Azogues', parish: 'Aurelio Bayas' },
+  '04': { province: 'Carchi', city: 'Tulcán', parish: 'González Suárez' },
+  '05': { province: 'Cotopaxi', city: 'Latacunga', parish: 'La Matriz' },
+  '06': { province: 'Chimborazo', city: 'Riobamba', parish: 'Lizarzaburu' },
+  '07': { province: 'El Oro', city: 'Machala', parish: 'Machala' },
+  '08': { province: 'Esmeraldas', city: 'Esmeraldas', parish: 'Bartolomé Ruiz' },
+  '09': { province: 'Guayas', city: 'Guayaquil', parish: 'Tarqui' },
+  '10': { province: 'Imbabura', city: 'Ibarra', parish: 'San Francisco' },
+  '11': { province: 'Loja', city: 'Loja', parish: 'El Sagrario' },
+  '12': { province: 'Los Ríos', city: 'Babahoyo', parish: 'Clemente Baquerizo' },
+  '13': { province: 'Manabí', city: 'Portoviejo', parish: 'Portoviejo' },
+  '14': { province: 'Morona Santiago', city: 'Macas', parish: 'Macas' },
+  '15': { province: 'Napo', city: 'Tena', parish: 'Tena' },
+  '16': { province: 'Pastaza', city: 'Puyo', parish: 'Puyo' },
+  '17': { province: 'Pichincha', city: 'Quito', parish: 'Iñaquito' },
+  '18': { province: 'Tungurahua', city: 'Ambato', parish: 'La Matriz' },
+  '19': { province: 'Zamora Chinchipe', city: 'Zamora', parish: 'Zamora' },
+  '20': { province: 'Galápagos', city: 'San Cristóbal', parish: 'Puerto Baquerizo Moreno' },
+  '21': { province: 'Sucumbíos', city: 'Lago Agrio', parish: 'Nueva Loja' },
+  '22': { province: 'Orellana', city: 'Francisco de Orellana', parish: 'Puerto Francisco de Orellana' },
+  '23': { province: 'Santo Domingo de los Tsáchilas', city: 'Santo Domingo', parish: 'Chiguilpe' },
+  '24': { province: 'Santa Elena', city: 'Santa Elena', parish: 'Santa Elena' },
+  '30': { province: 'Exterior', city: 'Consulado del Exterior', parish: 'Exterior' },
+};
+
 export interface IdentificationValidationResult {
   isValid: boolean;
   error?: string;
   province?: string;
+  city?: string;
+  parish?: string;
 }
 
 /**
@@ -88,7 +118,8 @@ export function validateEcuadorianCedula(cedula: string): IdentificationValidati
     return { isValid: false, error: 'Dígito verificador incorrecto. Cédula no válida' };
   }
 
-  return { isValid: true, province };
+  const dpa = ECUADOR_DPA[provCode];
+  return { isValid: true, province, city: dpa?.city, parish: dpa?.parish };
 }
 
 /**
@@ -128,7 +159,8 @@ export function validateEcuadorianRuc(ruc: string): IdentificationValidationResu
     if (establishment === '000') {
       return { isValid: false, error: 'El establecimiento del RUC no puede ser 000' };
     }
-    return { isValid: true, province };
+    const dpa = ECUADOR_DPA[provCode];
+    return { isValid: true, province, city: dpa?.city, parish: dpa?.parish };
   }
 
   // Persona Jurídica Privada (3er dígito = 9)
@@ -146,7 +178,8 @@ export function validateEcuadorianRuc(ruc: string): IdentificationValidationResu
     if (clean.substring(10, 13) === '000') {
       return { isValid: false, error: 'El establecimiento del RUC no puede ser 000' };
     }
-    return { isValid: true, province };
+    const dpa = ECUADOR_DPA[provCode];
+    return { isValid: true, province, city: dpa?.city, parish: dpa?.parish };
   }
 
   // Entidad Pública (3er dígito = 6)
@@ -164,7 +197,8 @@ export function validateEcuadorianRuc(ruc: string): IdentificationValidationResu
     if (clean.substring(9, 13) === '0000') {
       return { isValid: false, error: 'El establecimiento del RUC no puede ser 0000' };
     }
-    return { isValid: true, province };
+    const dpa = ECUADOR_DPA[provCode];
+    return { isValid: true, province, city: dpa?.city, parish: dpa?.parish };
   }
 
   return { isValid: false, error: 'Tercer dígito de RUC inválido' };

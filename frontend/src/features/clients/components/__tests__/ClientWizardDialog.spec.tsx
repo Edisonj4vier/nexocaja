@@ -108,4 +108,45 @@ describe('ClientWizardDialog component', () => {
     });
     expect(onSubmit).not.toHaveBeenCalled();
   });
+
+  it('populates province, city, and parish when a valid Ecuadorian cedula is entered in create mode', async () => {
+    const onSubmit = vi.fn();
+    const onOpenChange = vi.fn();
+
+    render(
+      <MemoryRouter>
+        <ClientWizardDialog
+          open={true}
+          onOpenChange={onOpenChange}
+          onSubmit={onSubmit}
+          isLoading={false}
+        />
+      </MemoryRouter>
+    );
+
+    // Enter required first name and last name so step 1 validation allows advancing
+    const firstNameInput = screen.getByPlaceholderText(/Ej. Edison Javier/i);
+    const lastNameInput = screen.getByPlaceholderText(/Ej. Pérez Gómez/i);
+    fireEvent.change(firstNameInput, { target: { value: 'Carlos' } });
+    fireEvent.change(lastNameInput, { target: { value: 'Mendoza' } });
+
+    // Type a Guayas (09) valid cedula
+    const idInput = screen.getByPlaceholderText(/10 dígitos/i);
+    fireEvent.change(idInput, { target: { value: '0923456784' } });
+
+    // Advance to Step 2
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Paso 2 de 4/i)).toBeInTheDocument();
+    });
+
+    // Verify province, city, and parish are automatically populated with Guayas / Guayaquil / Tarqui
+    const provinceInput = screen.getByPlaceholderText(/Ej. Pichincha/i) as HTMLInputElement;
+    const cityInput = screen.getByPlaceholderText(/Ej. Quito/i) as HTMLInputElement;
+    const parishInput = screen.getByPlaceholderText(/Ej. Iñaquito/i) as HTMLInputElement;
+
+    expect(provinceInput.value).toBe('Guayas');
+    expect(cityInput.value).toBe('Guayaquil');
+    expect(parishInput.value).toBe('Tarqui');
+  });
 });

@@ -24,6 +24,7 @@ import { toast } from '@/stores/toast.store';
 import { useFinancialProducts } from '../hooks/useFinancialProducts';
 import type { Client } from '@/types';
 import api from '@/lib/axios';
+import { cn } from '@/lib/utils';
 import {
   Wallet,
   User,
@@ -227,43 +228,60 @@ export function AccountOpenDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader className="border-b border-slate-100 dark:border-zinc-800 pb-4">
-          <div className="flex items-center justify-between">
-            <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Wallet className="w-5 h-5 text-emerald-600" />
+        <DialogHeader className="border-b border-slate-100 dark:border-zinc-800 pb-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Wallet className="w-5 h-5 text-emerald-600 shrink-0" />
+            <DialogTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
               Apertura de Cuenta Financiera
             </DialogTitle>
-            <Badge variant="outline" className="text-emerald-700 bg-emerald-50 border-emerald-200">
+            <Badge
+              variant="outline"
+              className="text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold px-2 py-0.5"
+            >
               Paso {step} de 3
             </Badge>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
             Asignación de producto financiero y libreta de ahorros sin redundancia de datos.
           </p>
 
-          {/* Stepper Bar */}
-          <div className="grid grid-cols-3 gap-2 pt-3">
-            <div
-              className={`p-2 rounded-lg text-xs font-semibold flex items-center gap-2 ${
-                step === 1 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-400 bg-slate-50'
-              }`}
-            >
-              <span>1. Titular Socio</span>
-            </div>
-            <div
-              className={`p-2 rounded-lg text-xs font-semibold flex items-center gap-2 ${
-                step === 2 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-400 bg-slate-50'
-              }`}
-            >
-              <span>2. Producto Financiero</span>
-            </div>
-            <div
-              className={`p-2 rounded-lg text-xs font-semibold flex items-center gap-2 ${
-                step === 3 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-400 bg-slate-50'
-              }`}
-            >
-              <span>3. Beneficiarios & Saldo</span>
-            </div>
+          <div className="grid grid-cols-3 gap-2 pt-2.5">
+            {[
+              { id: 1, label: '1. Titular Socio' },
+              { id: 2, label: '2. Producto Financiero' },
+              { id: 3, label: '3. Beneficiarios & Saldo' },
+            ].map((s) => {
+              const isActive = step === s.id;
+              const isCompleted = step > s.id;
+
+              return (
+                <div
+                  key={s.id}
+                  className={cn(
+                    'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-all select-none',
+                    isActive
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 font-semibold'
+                      : isCompleted
+                      ? 'bg-zinc-100/70 dark:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300 font-medium'
+                      : 'bg-zinc-50 dark:bg-zinc-900/40 text-zinc-400 dark:text-zinc-600'
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0',
+                      isActive
+                        ? 'bg-emerald-600 text-white'
+                        : isCompleted
+                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300'
+                        : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-500'
+                    )}
+                  >
+                    {isCompleted ? '✓' : s.id}
+                  </span>
+                  <span className="truncate">{s.label}</span>
+                </div>
+              );
+            })}
           </div>
         </DialogHeader>
 

@@ -266,7 +266,7 @@ export function DateFilterInput({
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverAnchor asChild>
         <div
-          className={cn('relative inline-flex items-center w-[148px] sm:w-[154px] select-none', className)}
+          className={cn('relative inline-flex items-center w-[150px] sm:w-[158px] select-none', className)}
         >
           {/* Botón de Calendario: SOLO este botón abre/cierra el popover */}
           <PopoverTrigger asChild>

@@ -37,7 +37,8 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
-import { validateIdentification } from '@/utils/ecuadorianIdValidator';
+import { validateIdentification, ECUADOR_DPA, getLocationByProvinceName } from '@/utils/ecuadorianIdValidator';
+import { cn } from '@/lib/utils';
 
 const clientSchema = z
   .object({
@@ -132,7 +133,7 @@ export function ClientWizardDialog({
       email: '',
       province: 'Pichincha',
       city: 'Quito',
-      parish: '',
+      parish: 'Iñaquito',
       address: '',
       addressReference: '',
       occupation: '',
@@ -227,22 +228,24 @@ export function ClientWizardDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl sm:max-w-3xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader className="border-b border-slate-100 dark:border-zinc-800 pb-4">
-          <div className="flex items-center justify-between">
-            <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <User className="w-5 h-5 text-emerald-600" />
+        <DialogHeader className="border-b border-slate-100 dark:border-zinc-800 pb-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <User className="w-5 h-5 text-emerald-600 shrink-0" />
+            <DialogTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
               {client ? 'Actualizar Ficha de Socio' : 'Registro de Nuevo Socio'}
             </DialogTitle>
-            <Badge variant="outline" className="text-emerald-700 bg-emerald-50 border-emerald-200">
+            <Badge
+              variant="outline"
+              className="text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold px-2 py-0.5"
+            >
               Paso {currentStep} de 4
             </Badge>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
             Expediente integral del socio para operaciones de ahorro, créditos y aportaciones.
           </p>
 
-          {/* Stepper Progress Bar */}
-          <div className="grid grid-cols-4 gap-2 pt-4">
+          <div className="grid grid-cols-4 gap-2 pt-2.5">
             {STEPS.map((step) => {
               const isActive = currentStep === step.id;
               const isCompleted = currentStep > step.id;
@@ -252,22 +255,24 @@ export function ClientWizardDialog({
                   type="button"
                   key={step.id}
                   onClick={() => setCurrentStep(step.id)}
-                  className={`flex items-center gap-2 p-2 rounded-lg text-xs font-semibold transition-all text-left ${
+                  className={cn(
+                    'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-left cursor-pointer select-none',
                     isActive
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
                       : isCompleted
-                      ? 'text-slate-700 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-800'
-                      : 'text-slate-400 opacity-60'
-                  }`}
+                      ? 'text-slate-700 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700'
+                      : 'text-slate-400 opacity-60 hover:opacity-80'
+                  )}
                 >
                   <div
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] ${
+                    className={cn(
+                      'w-5 h-5 rounded-full flex items-center justify-center text-[10px] shrink-0 font-bold',
                       isCompleted
                         ? 'bg-emerald-600 text-white'
                         : isActive
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-slate-200 text-slate-600'
-                    }`}
+                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300'
+                        : 'bg-slate-200 dark:bg-zinc-700 text-slate-500'
+                    )}
                   >
                     {isCompleted ? <CheckCircle2 className="w-3.5 h-3.5" /> : step.id}
                   </div>
@@ -381,13 +386,18 @@ export function ClientWizardDialog({
                         }
                         field.onChange(val);
 
-                        // Si es cédula válida completa, sugerir provincia automáticamente
-                        if (selectedIdType === 'Cédula' && val.length === 10) {
-                          const check = validateIdentification('Cédula', val);
+                        const isCedulaComplete = selectedIdType === 'Cédula' && val.length === 10;
+                        const isRucComplete = selectedIdType === 'RUC' && val.length === 13;
+
+                        if (isCedulaComplete || isRucComplete) {
+                          const check = validateIdentification(selectedIdType, val);
                           if (check.isValid && check.province) {
-                            const currentProv = form.getValues('province');
-                            if (!currentProv || currentProv === 'Pichincha') {
-                              form.setValue('province', check.province);
+                            form.setValue('province', check.province, { shouldValidate: true, shouldDirty: true });
+                            if (check.city) {
+                              form.setValue('city', check.city, { shouldValidate: true, shouldDirty: true });
+                            }
+                            if (check.parish) {
+                              form.setValue('parish', check.parish, { shouldValidate: true, shouldDirty: true });
                             }
                           }
                         }
@@ -437,7 +447,9 @@ export function ClientWizardDialog({
                                   <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-emerald-500" />
                                   <span>
                                     {selectedIdType} válida
-                                    {valResult.province ? ` • Provincia: ${valResult.province}` : ''}
+                                    {valResult.province ? ` • ${valResult.province}` : ''}
+                                    {valResult.city ? ` • ${valResult.city}` : ''}
+                                    {valResult.parish ? ` (${valResult.parish})` : ''}
                                   </span>
                                 </div>
                               )}
@@ -615,7 +627,21 @@ export function ClientWizardDialog({
                       <FormItem>
                         <FormLabel className="text-xs font-semibold">Provincia</FormLabel>
                         <FormControl>
-                          <Input placeholder="Ej. Pichincha" {...field} className="h-9" />
+                          <Input
+                            placeholder="Ej. Pichincha"
+                            {...field}
+                            list="provinces-list"
+                            className="h-9"
+                            onChange={(e) => {
+                              const newProv = e.target.value;
+                              field.onChange(newProv);
+                              const loc = getLocationByProvinceName(newProv);
+                              if (loc) {
+                                form.setValue('city', loc.city, { shouldValidate: true, shouldDirty: true });
+                                form.setValue('parish', loc.parish, { shouldValidate: true, shouldDirty: true });
+                              }
+                            }}
+                          />
                         </FormControl>
                       </FormItem>
                     )}
@@ -628,7 +654,7 @@ export function ClientWizardDialog({
                       <FormItem>
                         <FormLabel className="text-xs font-semibold">Ciudad / Cantón</FormLabel>
                         <FormControl>
-                          <Input placeholder="Ej. Quito" {...field} className="h-9" />
+                          <Input placeholder="Ej. Quito" {...field} list="cities-list" className="h-9" />
                         </FormControl>
                       </FormItem>
                     )}
@@ -641,12 +667,36 @@ export function ClientWizardDialog({
                       <FormItem>
                         <FormLabel className="text-xs font-semibold">Parroquia</FormLabel>
                         <FormControl>
-                          <Input placeholder="Ej. San Francisco" {...field} className="h-9" />
+                          <Input placeholder="Ej. Iñaquito" {...field} list="parishes-list" className="h-9" />
                         </FormControl>
                       </FormItem>
                     )}
                   />
                 </div>
+
+                <datalist id="provinces-list">
+                  {Object.values(ECUADOR_DPA).map((dpa) => (
+                    <option key={dpa.province} value={dpa.province} />
+                  ))}
+                </datalist>
+                <datalist id="cities-list">
+                  {(getLocationByProvinceName(form.watch('province') || '')?.cantons || []).map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+                <datalist id="parishes-list">
+                  {(() => {
+                    const currentDpa = getLocationByProvinceName(form.watch('province') || '');
+                    return currentDpa ? (
+                      <>
+                        <option value={currentDpa.parish} />
+                        <option value="Central" />
+                        <option value="Matriz" />
+                        <option value="Urbana" />
+                      </>
+                    ) : null;
+                  })()}
+                </datalist>
 
                 <FormField
                   control={form.control}
@@ -921,6 +971,7 @@ export function ClientWizardDialog({
                       <span className="text-slate-400 block text-[10px]">Domicilio:</span>
                       <span className="text-slate-700 dark:text-zinc-300 truncate block">
                         {form.watch('city') || 'Quito'}, {form.watch('province') || 'Pichincha'}
+                        {form.watch('parish') ? ` (${form.watch('parish')})` : ''}
                       </span>
                     </div>
                   </div>

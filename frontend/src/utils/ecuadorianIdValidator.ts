@@ -31,10 +31,186 @@ export const PROVINCES_ECUADOR: Record<string, string> = {
   '30': 'Exterior',
 };
 
+export interface EcuadorDpaItem {
+  province: string;
+  city: string;
+  parish: string;
+  cantons: string[];
+}
+
+export const ECUADOR_DPA: Record<string, EcuadorDpaItem> = {
+  '01': {
+    province: 'Azuay',
+    city: 'Cuenca',
+    parish: 'El Sagrario',
+    cantons: ['Cuenca', 'Gualaceo', 'Paute', 'Santa Isabel', 'Chordeleg', 'Sígsig', 'Camilo Ponce Enríquez', 'Girón', 'Nabón', 'San Fernando'],
+  },
+  '02': {
+    province: 'Bolívar',
+    city: 'Guaranda',
+    parish: 'Ángel Polibio Chaves',
+    cantons: ['Guaranda', 'San Miguel', 'Chimbo', 'Caluma', 'Echeandía', 'Chillanes', 'Las Naves'],
+  },
+  '03': {
+    province: 'Cañar',
+    city: 'Azogues',
+    parish: 'Aurelio Bayas',
+    cantons: ['Azogues', 'La Troncal', 'Cañar', 'Biblián', 'Déleg', 'El Tambo', 'Suscal'],
+  },
+  '04': {
+    province: 'Carchi',
+    city: 'Tulcán',
+    parish: 'González Suárez',
+    cantons: ['Tulcán', 'Montúfar', 'Espejo', 'Mira', 'San Pedro de Huaca', 'Bolívar'],
+  },
+  '05': {
+    province: 'Cotopaxi',
+    city: 'Latacunga',
+    parish: 'La Matriz',
+    cantons: ['Latacunga', 'Pujilí', 'Salcedo', 'Saquisilí', 'La Maná', 'Pangua', 'Sigchos'],
+  },
+  '06': {
+    province: 'Chimborazo',
+    city: 'Riobamba',
+    parish: 'Lizarzaburu',
+    cantons: ['Riobamba', 'Guano', 'Alausí', 'Colta', 'Chambo', 'Guamote', 'Pallatanga', 'Chunchi', 'Penipe', 'Cumandá'],
+  },
+  '07': {
+    province: 'El Oro',
+    city: 'Machala',
+    parish: 'Machala',
+    cantons: ['Machala', 'Pasaje', 'Santa Rosa', 'Huaquillas', 'Arenillas', 'Piñas', 'Zaruma', 'Portovelo', 'El Guabo', 'Balsas', 'Chilla', 'Marcabelí', 'Atahualpa'],
+  },
+  '08': {
+    province: 'Esmeraldas',
+    city: 'Esmeraldas',
+    parish: 'Bartolomé Ruiz',
+    cantons: ['Esmeraldas', 'Quinindé', 'Atacames', 'San Lorenzo', 'Muisne', 'Rioverde', 'Eloy Alfaro'],
+  },
+  '09': {
+    province: 'Guayas',
+    city: 'Guayaquil',
+    parish: 'Tarqui',
+    cantons: ['Guayaquil', 'Samborondón', 'Daule', 'Durán', 'Milagro', 'Salitre', 'Playas', 'Balzar', 'El Empalme', 'Naranjal', 'Pedro Carbo', 'Santa Lucía', 'Yaguachi'],
+  },
+  '10': {
+    province: 'Imbabura',
+    city: 'Ibarra',
+    parish: 'San Francisco',
+    cantons: ['Ibarra', 'Otavalo', 'Cotacachi', 'Antonio Ante', 'Pimampiro', 'Urcuquí'],
+  },
+  '11': {
+    province: 'Loja',
+    city: 'Loja',
+    parish: 'El Sagrario',
+    cantons: ['Loja', 'Catamayo', 'Calvas', 'Saraguro', 'Macará', 'Cariamanga', 'Paltas', 'Puyango', 'Celica', 'Espíndola', 'Gonzanamá', 'Zapotillo'],
+  },
+  '12': {
+    province: 'Los Ríos',
+    city: 'Babahoyo',
+    parish: 'Clemente Baquerizo',
+    cantons: ['Babahoyo', 'Quevedo', 'Buena Fe', 'Ventanas', 'Vinces', 'Valencia', 'Montalvo', 'Mocache', 'Puebloviejo', 'Urdaneta'],
+  },
+  '13': {
+    province: 'Manabí',
+    city: 'Portoviejo',
+    parish: 'Portoviejo',
+    cantons: ['Portoviejo', 'Manta', 'Chone', 'Montecristi', 'Jipijapa', 'Sucre', 'El Carmen', 'Bolívar', 'Rocafuerte', 'Pedernales', 'Tosagua', 'Santa Ana'],
+  },
+  '14': {
+    province: 'Morona Santiago',
+    city: 'Macas',
+    parish: 'Macas',
+    cantons: ['Morona', 'Gualaquiza', 'Sucúa', 'Palora', 'Santiago', 'Méndez', 'Limón Indanza', 'Taisha'],
+  },
+  '15': {
+    province: 'Napo',
+    city: 'Tena',
+    parish: 'Tena',
+    cantons: ['Tena', 'Archidona', 'El Chaco', 'Quijos', 'Carlos Julio Arosemena Tola'],
+  },
+  '16': {
+    province: 'Pastaza',
+    city: 'Puyo',
+    parish: 'Puyo',
+    cantons: ['Pastaza', 'Mera', 'Santa Clara', 'Arajuno'],
+  },
+  '17': {
+    province: 'Pichincha',
+    city: 'Quito',
+    parish: 'Iñaquito',
+    cantons: ['Quito', 'Rumiñahui', 'Mejía', 'Cayambe', 'Pedro Moncayo', 'San Miguel de los Bancos', 'Pedro Vicente Maldonado', 'Puerto Quito'],
+  },
+  '18': {
+    province: 'Tungurahua',
+    city: 'Ambato',
+    parish: 'La Matriz',
+    cantons: ['Ambato', 'Baños de Agua Santa', 'Pelileo', 'Píllaro', 'Cevallos', 'Tisaleo', 'Quero', 'Mocha', 'Patate'],
+  },
+  '19': {
+    province: 'Zamora Chinchipe',
+    city: 'Zamora',
+    parish: 'Zamora',
+    cantons: ['Zamora', 'Yantzaza', 'El Pangui', 'Centinela del Cóndor', 'Nangaritza', 'Chinchipe', 'Palanda'],
+  },
+  '20': {
+    province: 'Galápagos',
+    city: 'San Cristóbal',
+    parish: 'Puerto Baquerizo Moreno',
+    cantons: ['San Cristóbal', 'Santa Cruz', 'Isabela'],
+  },
+  '21': {
+    province: 'Sucumbíos',
+    city: 'Lago Agrio',
+    parish: 'Nueva Loja',
+    cantons: ['Lago Agrio', 'Shushufindi', 'Cáscales', 'Cuyabeno', 'Gonzalo Pizarro', 'Putumayo'],
+  },
+  '22': {
+    province: 'Orellana',
+    city: 'Francisco de Orellana',
+    parish: 'Puerto Francisco de Orellana',
+    cantons: ['Francisco de Orellana', 'La Joya de los Sachas', 'Loreto', 'Aguarico'],
+  },
+  '23': {
+    province: 'Santo Domingo de los Tsáchilas',
+    city: 'Santo Domingo',
+    parish: 'Chiguilpe',
+    cantons: ['Santo Domingo', 'La Concordia'],
+  },
+  '24': {
+    province: 'Santa Elena',
+    city: 'Santa Elena',
+    parish: 'Santa Elena',
+    cantons: ['Santa Elena', 'La Libertad', 'Salinas'],
+  },
+  '30': {
+    province: 'Exterior',
+    city: 'Consulado del Exterior',
+    parish: 'Exterior',
+    cantons: ['Consulado del Exterior'],
+  },
+};
+
+export function getLocationFromProvinceCode(provCode?: string): EcuadorDpaItem | null {
+  if (!provCode) return null;
+  return ECUADOR_DPA[provCode] || null;
+}
+
+export function getLocationByProvinceName(provinceName?: string): EcuadorDpaItem | null {
+  if (!provinceName) return null;
+  const entry = Object.values(ECUADOR_DPA).find(
+    (item) => item.province.toLowerCase() === provinceName.trim().toLowerCase()
+  );
+  return entry || null;
+}
+
 export interface IdentificationValidationResult {
   isValid: boolean;
   error?: string;
   province?: string;
+  city?: string;
+  parish?: string;
+  cantons?: string[];
   documentType?: 'Cédula' | 'RUC' | 'Pasaporte';
 }
 
@@ -108,9 +284,14 @@ export function validateEcuadorianCedula(cedula: string): IdentificationValidati
     };
   }
 
+  const dpa = ECUADOR_DPA[provCode];
+
   return {
     isValid: true,
     province,
+    city: dpa?.city,
+    parish: dpa?.parish,
+    cantons: dpa?.cantons,
     documentType: 'Cédula',
   };
 }
@@ -138,7 +319,8 @@ export function validateEcuadorianRuc(ruc: string): IdentificationValidationResu
   }
 
   const provCode = clean.substring(0, 2);
-  const province = PROVINCES_ECUADOR[provCode];
+  const dpa = ECUADOR_DPA[provCode];
+  const province = dpa ? dpa.province : PROVINCES_ECUADOR[provCode];
   if (!province) {
     return { isValid: false, error: 'Código de provincia no válido en el RUC', documentType: 'RUC' };
   }
@@ -156,7 +338,14 @@ export function validateEcuadorianRuc(ruc: string): IdentificationValidationResu
     if (establishment === '000') {
       return { isValid: false, error: 'El código de establecimiento no puede ser 000', documentType: 'RUC' };
     }
-    return { isValid: true, province, documentType: 'RUC' };
+    return {
+      isValid: true,
+      province,
+      city: dpa?.city,
+      parish: dpa?.parish,
+      cantons: dpa?.cantons,
+      documentType: 'RUC',
+    };
   }
 
   // 2. RUC de Persona Jurídica Privada o Extranjeros sin cédula (tercer dígito = 9)
@@ -175,7 +364,14 @@ export function validateEcuadorianRuc(ruc: string): IdentificationValidationResu
     if (establishment === '000') {
       return { isValid: false, error: 'El establecimiento del RUC no puede ser 000', documentType: 'RUC' };
     }
-    return { isValid: true, province, documentType: 'RUC' };
+    return {
+      isValid: true,
+      province,
+      city: dpa?.city,
+      parish: dpa?.parish,
+      cantons: dpa?.cantons,
+      documentType: 'RUC',
+    };
   }
 
   // 3. RUC de Institución Pública (tercer dígito = 6)
@@ -194,7 +390,14 @@ export function validateEcuadorianRuc(ruc: string): IdentificationValidationResu
     if (establishment === '0000') {
       return { isValid: false, error: 'El establecimiento del RUC público no puede ser 0000', documentType: 'RUC' };
     }
-    return { isValid: true, province, documentType: 'RUC' };
+    return {
+      isValid: true,
+      province,
+      city: dpa?.city,
+      parish: dpa?.parish,
+      cantons: dpa?.cantons,
+      documentType: 'RUC',
+    };
   }
 
   return { isValid: false, error: 'Tercer dígito de RUC inválido', province, documentType: 'RUC' };

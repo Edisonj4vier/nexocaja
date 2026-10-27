@@ -224,7 +224,7 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
                 value={startDate}
                 onChange={setStartDate}
                 placeholder="dd/mm/aaaa"
-                className="[&>input]:h-8 [&>input]:w-32"
+                className="[&>input]:h-8"
                 aria-label="Fecha Desde"
               />
               <span className="text-slate-400">al</span>
@@ -233,7 +233,7 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
                 onChange={setEndDate}
                 placeholder="dd/mm/aaaa"
                 align="right"
-                className="[&>input]:h-8 [&>input]:w-32"
+                className="[&>input]:h-8"
                 aria-label="Fecha Hasta"
               />
               <Button

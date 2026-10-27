@@ -108,7 +108,7 @@ export const TransactionVoucherModal: React.FC<TransactionVoucherModalProps> = (
           <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[radial-gradient(#059669_1px,transparent_1px)] [background-size:12px_12px]" />
 
           {/* Institutional Top Bar */}
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3 mb-4">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3 mb-4 pr-9">
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-lg bg-emerald-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
                 NC
