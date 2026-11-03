@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AccountOpenDialog } from '../AccountOpenDialog';
 
@@ -59,4 +59,56 @@ describe('AccountOpenDialog component', () => {
     expect(screen.getByText('Pérez Edison')).toBeInTheDocument();
     expect(screen.getByText('SOC-000001')).toBeInTheDocument();
   });
+
+  it('navigates to step 3 and manages beneficiaries with percentage calculations', () => {
+    const mockClient = {
+      id: 'client-1',
+      memberCode: 'SOC-000001',
+      firstName: 'Edison',
+      lastName: 'Pérez',
+      identificationNumber: '1712345678',
+    } as any;
+
+    render(
+      <MemoryRouter>
+        <AccountOpenDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          preselectedClient={mockClient}
+        />
+      </MemoryRouter>
+    );
+
+    // Step 2: Click product card
+    const productCard = screen.getByText('Ahorro Básico');
+    fireEvent.click(productCard);
+
+    // Click next
+    const nextBtn = screen.getByRole('button', { name: /siguiente/i });
+    fireEvent.click(nextBtn);
+
+    // Now in Step 3
+    expect(screen.getByText(/Beneficiarios de la Cuenta/i)).toBeInTheDocument();
+    expect(screen.getByText('0% (Opcional)')).toBeInTheDocument();
+
+    // Fill beneficiary form
+    const nameInput = screen.getByPlaceholderText(/Ej. Carmen Rodríguez/i);
+    const relInput = screen.getByPlaceholderText(/Ej. Cónyuge, Hijo\/a/i);
+    const percInput = screen.getByPlaceholderText(/Ej. 50/i);
+    const addBtn = screen.getByRole('button', { name: /agregar/i });
+
+    fireEvent.change(nameInput, { target: { value: 'María López' } });
+    fireEvent.change(relInput, { target: { value: 'Cónyuge' } });
+    fireEvent.change(percInput, { target: { value: '60' } });
+    fireEvent.click(addBtn);
+
+    // Verify beneficiary is listed and remainder is calculated
+    expect(screen.getByText('María López')).toBeInTheDocument();
+    expect(screen.getByText(/Parentesco:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Falta 40%/i)).toBeInTheDocument();
+
+    // The percentage input should automatically show the remaining 40%
+    expect(percInput).toHaveValue(40);
+  });
 });
+

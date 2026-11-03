@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 import {
   Wallet,
   User,
+  Users,
   Search,
   CheckCircle2,
   ChevronLeft,
@@ -101,6 +102,9 @@ export function AccountOpenDialog({
     if (open) {
       setStep(1);
       setBeneficiaries([]);
+      setNewBenName('');
+      setNewBenRelation('');
+      setNewBenPercentage('100');
       if (preselectedClient) {
         setSelectedClient(preselectedClient);
         form.setValue('clientId', preselectedClient.id);
@@ -141,29 +145,40 @@ export function AccountOpenDialog({
   };
 
   const handleAddBeneficiary = () => {
-    if (!newBenName || !newBenRelation || !newBenPercentage) return;
+    if (!newBenName.trim() || !newBenRelation.trim() || !newBenPercentage) return;
     const perc = Number(newBenPercentage);
     if (isNaN(perc) || perc <= 0) return;
+    if (perc > 100) {
+      toast.error('Porcentaje inválido', 'El porcentaje no puede ser mayor al 100%');
+      return;
+    }
 
     const updated = [
       ...beneficiaries,
       {
-        fullName: newBenName,
-        relationship: newBenRelation,
+        fullName: newBenName.trim(),
+        relationship: newBenRelation.trim(),
         percentage: perc,
       },
     ];
     setBeneficiaries(updated);
-    form.setValue('beneficiaries', updated);
+    form.setValue('beneficiaries', updated, { shouldValidate: true });
     setNewBenName('');
     setNewBenRelation('');
-    setNewBenPercentage('0');
+
+    const newTotal = updated.reduce((sum, b) => sum + b.percentage, 0);
+    const rem = Math.max(0, 100 - newTotal);
+    setNewBenPercentage(rem > 0 ? String(rem) : '');
   };
 
   const handleRemoveBeneficiary = (index: number) => {
     const updated = beneficiaries.filter((_, i) => i !== index);
     setBeneficiaries(updated);
-    form.setValue('beneficiaries', updated);
+    form.setValue('beneficiaries', updated, { shouldValidate: true });
+
+    const newTotal = updated.reduce((sum, b) => sum + b.percentage, 0);
+    const rem = Math.max(0, 100 - newTotal);
+    setNewBenPercentage(rem > 0 ? String(rem) : '');
   };
 
   const totalPercentage = beneficiaries.reduce((sum, b) => sum + b.percentage, 0);
@@ -197,6 +212,22 @@ export function AccountOpenDialog({
       handleNext();
       return;
     }
+
+    if (beneficiaries.length > 0 && totalPercentage !== 100) {
+      toast.error(
+        'Porcentajes de beneficiarios incompletos',
+        `Los beneficiarios asignados deben sumar exactamente 100% (actualmente suma ${totalPercentage}%).`
+      );
+      return;
+    }
+
+    if (selectedProduct && Number(values.openingAmount || 0) < Number(selectedProduct.minOpeningAmount || 0)) {
+      form.setError('openingAmount', {
+        message: `El monto inicial no puede ser menor a $${Number(selectedProduct.minOpeningAmount).toFixed(2)}`,
+      });
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       const payload = {
@@ -227,7 +258,7 @@ export function AccountOpenDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[96vw] max-w-[96vw] sm:max-w-3xl lg:max-w-4xl max-h-[92vh] overflow-y-auto p-5 sm:p-7">
         <DialogHeader className="border-b border-slate-100 dark:border-zinc-800 pb-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <Wallet className="w-5 h-5 text-emerald-600 shrink-0" />
@@ -247,9 +278,9 @@ export function AccountOpenDialog({
 
           <div className="grid grid-cols-3 gap-2 pt-2.5">
             {[
-              { id: 1, label: '1. Titular Socio' },
-              { id: 2, label: '2. Producto Financiero' },
-              { id: 3, label: '3. Beneficiarios & Saldo' },
+              { id: 1, label: 'Titular Socio' },
+              { id: 2, label: 'Producto Financiero' },
+              { id: 3, label: 'Beneficiarios & Depósito' },
             ].map((s) => {
               const isActive = step === s.id;
               const isCompleted = step > s.id;
@@ -429,18 +460,18 @@ export function AccountOpenDialog({
             {/* PASO 3: CONFIGURACIÓN Y BENEFICIARIOS */}
             {step === 3 && (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 text-xs">
                   <div>
-                    <span className="text-slate-400 block text-[10px]">Producto</span>
-                    <strong className="text-slate-800">{selectedProduct?.name}</strong>
+                    <span className="text-slate-400 dark:text-zinc-500 block text-[10px] uppercase font-bold tracking-wider">Producto</span>
+                    <strong className="text-slate-800 dark:text-zinc-100">{selectedProduct?.name}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">Tasa de Interés</span>
-                    <strong className="text-emerald-600">{Number(selectedProduct?.interestRate || 0).toFixed(2)}% anual</strong>
+                    <span className="text-slate-400 dark:text-zinc-500 block text-[10px] uppercase font-bold tracking-wider">Tasa de Interés</span>
+                    <strong className="text-emerald-600 dark:text-emerald-400 font-semibold">{Number(selectedProduct?.interestRate || 0).toFixed(2)}% anual</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">Número de Cuenta</span>
-                    <span className="font-mono text-slate-600 font-semibold">Generado al guardar</span>
+                    <span className="text-slate-400 dark:text-zinc-500 block text-[10px] uppercase font-bold tracking-wider">Número de Cuenta</span>
+                    <span className="font-mono text-slate-600 dark:text-zinc-400 font-semibold">Generado al guardar</span>
                   </div>
                 </div>
 
@@ -450,27 +481,34 @@ export function AccountOpenDialog({
                     name="openingAmount"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-xs font-semibold">Monto de Depósito Inicial (USD) *</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            placeholder="Ej. 10.00"
-                            {...field}
-                            value={field.value ?? ''}
-                            onFocus={(e) => e.target.select()}
-                            onChange={(e) => {
-                              let val = e.target.value;
-                              if (val.length > 1 && val.startsWith('0') && val[1] !== '.') {
-                                val = val.replace(/^0+/, '') || '0';
-                                e.target.value = val;
-                              }
-                              field.onChange(val === '' ? '' : Number(val));
-                            }}
-                            className="h-9 font-bold text-emerald-600"
-                          />
-                        </FormControl>
+                        <FormLabel className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                          Monto de Depósito Inicial (USD) *
+                        </FormLabel>
+                        <div className="relative">
+                          <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-400 dark:text-zinc-500">
+                            $
+                          </span>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              placeholder="0.00"
+                              {...field}
+                              value={field.value ?? ''}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => {
+                                let val = e.target.value;
+                                if (val.length > 1 && val.startsWith('0') && val[1] !== '.') {
+                                  val = val.replace(/^0+/, '') || '0';
+                                  e.target.value = val;
+                                }
+                                field.onChange(val === '' ? '' : Number(val));
+                              }}
+                              className="pl-7 h-9 font-bold text-emerald-600 dark:text-emerald-400 text-sm"
+                            />
+                          </FormControl>
+                        </div>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -481,9 +519,11 @@ export function AccountOpenDialog({
                     name="agency"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-xs font-semibold">Agencia Emisora</FormLabel>
+                        <FormLabel className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                          Agencia Emisora
+                        </FormLabel>
                         <FormControl>
-                          <Input {...field} className="h-9" readOnly />
+                          <Input {...field} className="h-9 text-xs" readOnly />
                         </FormControl>
                       </FormItem>
                     )}
@@ -491,71 +531,191 @@ export function AccountOpenDialog({
                 </div>
 
                 {/* BENEFICIARIOS */}
-                <div className="border border-slate-200 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center justify-between">
+                <div className="border border-slate-200 dark:border-zinc-800 rounded-xl p-4 sm:p-5 bg-slate-50/50 dark:bg-zinc-900/40 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                      <h4 className="text-xs font-bold text-slate-800">Beneficiarios de la Cuenta</h4>
-                      <p className="text-[10px] text-slate-400">Designación en caso de fallecimiento (opcional, debe sumar 100%).</p>
+                      <div className="flex items-center gap-2">
+                        <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-zinc-100">
+                          Beneficiarios de la Cuenta
+                        </h4>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                        Designación en caso de fallecimiento (opcional). Si se asignan, deben sumar exactamente 100%.
+                      </p>
                     </div>
-                    <Badge variant="outline" className={`text-[10px] font-semibold ${totalPercentage === 100 ? 'text-emerald-700 bg-emerald-50' : 'text-amber-700'}`}>
-                      Total: {totalPercentage}%
-                    </Badge>
+                    <div className="flex items-center gap-2 self-start sm:self-auto">
+                      {beneficiaries.length === 0 ? (
+                        <Badge
+                          variant="outline"
+                          className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800"
+                        >
+                          0% (Opcional)
+                        </Badge>
+                      ) : totalPercentage === 100 ? (
+                        <Badge
+                          variant="outline"
+                          className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60"
+                        >
+                          ✓ 100% Asignado
+                        </Badge>
+                      ) : totalPercentage < 100 ? (
+                        <Badge
+                          variant="outline"
+                          className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60"
+                        >
+                          Falta {100 - totalPercentage}% ({totalPercentage}%)
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60"
+                        >
+                          Excede {totalPercentage - 100}% ({totalPercentage}%)
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="w-full bg-slate-200 dark:bg-zinc-800 h-1.5 rounded-full overflow-hidden">
+                    <div
+                      className={cn(
+                        'h-full transition-all duration-300',
+                        totalPercentage === 100
+                          ? 'bg-emerald-600'
+                          : totalPercentage > 100
+                          ? 'bg-rose-500'
+                          : 'bg-amber-500'
+                      )}
+                      style={{ width: `${Math.min(100, totalPercentage)}%` }}
+                    />
                   </div>
 
                   {beneficiaries.length > 0 && (
-                    <div className="divide-y divide-slate-100 border border-slate-100 rounded-lg overflow-hidden text-xs">
+                    <div className="space-y-2">
                       {beneficiaries.map((b, i) => (
-                        <div key={i} className="p-2.5 flex items-center justify-between bg-white">
-                          <div>
-                            <span className="font-bold text-slate-800">{b.fullName}</span>
-                            <span className="text-slate-400 ml-2 font-medium">({b.relationship})</span>
+                        <div
+                          key={i}
+                          className="flex items-center justify-between p-2.5 sm:p-3 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xs"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0">
+                              {i + 1}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-xs text-slate-800 dark:text-zinc-200 truncate">
+                                {b.fullName}
+                              </p>
+                              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                Parentesco: <strong className="text-slate-700 dark:text-zinc-300">{b.relationship}</strong>
+                              </span>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-3">
-                            <span className="font-bold text-emerald-700">{b.percentage}%</span>
-                            <button
+                          <div className="flex items-center gap-3 shrink-0">
+                            <Badge
+                              variant="outline"
+                              className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800"
+                            >
+                              {b.percentage}%
+                            </Badge>
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="icon"
                               onClick={() => handleRemoveBeneficiary(i)}
-                              className="text-slate-400 hover:text-rose-600"
+                              className="h-7 w-7 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                              title="Eliminar beneficiario"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       ))}
                     </div>
                   )}
 
-                  {/* Add Beneficiary row */}
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2">
-                    <Input
-                      placeholder="Nombres completos"
-                      value={newBenName}
-                      onChange={(e) => setNewBenName(e.target.value)}
-                      className="h-8 text-xs sm:col-span-2"
-                    />
-                    <Input
-                      placeholder="Parentesco (ej. Cónyuge)"
-                      value={newBenRelation}
-                      onChange={(e) => setNewBenRelation(e.target.value)}
-                      className="h-8 text-xs"
-                    />
-                    <div className="flex gap-1">
-                      <Input
-                        type="number"
-                        placeholder="%"
-                        value={newBenPercentage}
-                        onChange={(e) => setNewBenPercentage(e.target.value)}
-                        className="h-8 text-xs w-16"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={handleAddBeneficiary}
-                        className="h-8 px-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs gap-1"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Agregar
-                      </Button>
+                  <div className="pt-2 border-t border-slate-200/60 dark:border-zinc-800/80">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-zinc-400 block mb-2">
+                      Agregar Beneficiario
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                      <div className="sm:col-span-5">
+                        <label className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1">
+                          Nombres y Apellidos
+                        </label>
+                        <Input
+                          placeholder="Ej. Carmen Rodríguez"
+                          value={newBenName}
+                          onChange={(e) => setNewBenName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddBeneficiary();
+                            }
+                          }}
+                          className="h-9 text-xs"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1">
+                          Parentesco
+                        </label>
+                        <Input
+                          list="account-relationships-list"
+                          placeholder="Ej. Cónyuge, Hijo/a"
+                          value={newBenRelation}
+                          onChange={(e) => setNewBenRelation(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddBeneficiary();
+                            }
+                          }}
+                          className="h-9 text-xs"
+                        />
+                        <datalist id="account-relationships-list">
+                          <option value="Cónyuge" />
+                          <option value="Hijo/a" />
+                          <option value="Padre/Madre" />
+                          <option value="Hermano/a" />
+                          <option value="Sobrino/a" />
+                          <option value="Otro" />
+                        </datalist>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1">
+                          Porcentaje (%)
+                        </label>
+                        <div className="relative">
+                          <Input
+                            type="number"
+                            min="1"
+                            max="100"
+                            placeholder="Ej. 50"
+                            value={newBenPercentage}
+                            onChange={(e) => setNewBenPercentage(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleAddBeneficiary();
+                              }
+                            }}
+                            className="h-9 text-xs pr-6 font-mono font-medium"
+                          />
+                          <span className="absolute right-2 top-2.5 text-xs text-slate-400 pointer-events-none">%</span>
+                        </div>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <Button
+                          type="button"
+                          onClick={handleAddBeneficiary}
+                          disabled={!newBenName.trim() || !newBenRelation.trim() || !newBenPercentage}
+                          className="h-9 w-full bg-slate-800 hover:bg-slate-900 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-white text-xs gap-1.5"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Agregar
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -563,7 +723,7 @@ export function AccountOpenDialog({
             )}
 
             {/* Bottom Stepper Buttons */}
-            <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+            <div className="flex items-center justify-between border-t border-slate-100 dark:border-zinc-800 pt-4">
               {step > 1 && (!preselectedClient || step > 2) ? (
                 <Button
                   type="button"
