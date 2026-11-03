@@ -4,7 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { ExportService } from '../../export/export.service';
+import { ExportService, ExportColumn } from '../../export/export.service';
 import { CreateMovementDto } from '../dto/create-movement.dto';
 import { QueryMovementDto } from '../dto/query-movement.dto';
 import { Prisma } from '@prisma/client';
@@ -209,21 +209,21 @@ export class MovementsService {
       type: m.type === 'DEPOSIT' ? 'Depósito' : 'Retiro',
       accountNumber: m.account.accountNumber,
       client: `${m.account.client.lastName} ${m.account.client.firstName}`,
-      amount: m.amount.toString(),
+      amount: `$${Number(m.amount).toFixed(2)}`,
       user: `${m.user.lastName} ${m.user.firstName}`,
     }));
 
-    const columns = [
-      { header: 'Fecha', key: 'date', width: 20 },
-      { header: 'Tipo', key: 'type', width: 15 },
-      { header: 'N° de Cuenta', key: 'accountNumber', width: 20 },
-      { header: 'Cliente', key: 'client', width: 35 },
-      { header: 'Monto ($)', key: 'amount', width: 15 },
-      { header: 'Cajero', key: 'user', width: 25 },
+    const columns: ExportColumn[] = [
+      { header: 'Fecha', key: 'date', width: 18, align: 'center' },
+      { header: 'Tipo', key: 'type', width: 14, align: 'center' },
+      { header: 'N° de Cuenta', key: 'accountNumber', width: 18, align: 'left' },
+      { header: 'Cliente', key: 'client', width: 30, align: 'left' },
+      { header: 'Monto ($)', key: 'amount', width: 14, align: 'right' },
+      { header: 'Cajero', key: 'user', width: 22, align: 'left' },
     ];
 
     if (format === 'excel') {
-      return this.exportService.generateExcel(columns, data);
+      return this.exportService.generateExcel(columns, data, 'Movimientos de Caja');
     } else {
       return this.exportService.generatePdf('Reporte de Movimientos', columns, data);
     }

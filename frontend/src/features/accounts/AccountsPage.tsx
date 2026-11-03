@@ -9,6 +9,7 @@ import { Plus } from 'lucide-react';
 import { TableToolbar } from '@/components/shared/TableToolbar';
 import { useDebounce } from '@/hooks/useDebounce';
 import { downloadFile } from '@/lib/utils';
+import { printPdf } from '@/lib/print-pdf';
 
 export default function AccountsPage() {
   const {
@@ -55,11 +56,13 @@ export default function AccountsPage() {
   const handleExport = async (format: 'excel' | 'pdf') => {
     const blob = await exportAccounts(format, { search: debouncedSearch, startDate, endDate });
     if (blob) {
-      const filename = `cuentas_nexocaja.${format === 'excel' ? 'xlsx' : 'pdf'}`;
-      const contentType = format === 'excel' 
-        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        : 'application/pdf';
-      downloadFile(blob, filename, contentType);
+      if (format === 'excel') {
+        const filename = 'cuentas_nexocaja.xlsx';
+        const contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        downloadFile(blob, filename, contentType);
+      } else {
+        await printPdf(blob, 'cuentas_nexocaja.pdf');
+      }
     }
   };
 

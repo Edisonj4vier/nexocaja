@@ -16,3 +16,5 @@ export function downloadFile(buffer: BlobPart, filename: string, contentType: st
   link.remove();
   window.URL.revokeObjectURL(url);
 }
+
+export { printPdf } from './print-pdf';

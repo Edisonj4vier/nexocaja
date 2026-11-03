@@ -9,6 +9,7 @@ import { UserPlus } from 'lucide-react';
 import { TableToolbar } from '@/components/shared/TableToolbar';
 import { useDebounce } from '@/hooks/useDebounce';
 import { downloadFile } from '@/lib/utils';
+import { printPdf } from '@/lib/print-pdf';
 import { toast } from '@/stores/toast.store';
 
 export default function ClientsPage() {
@@ -86,11 +87,13 @@ export default function ClientsPage() {
   const handleExport = async (format: 'excel' | 'pdf') => {
     const blob = await exportClients(format, { search: debouncedSearch, startDate, endDate });
     if (blob) {
-      const filename = `socios_nexocaja.${format === 'excel' ? 'xlsx' : 'pdf'}`;
-      const contentType = format === 'excel' 
-        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        : 'application/pdf';
-      downloadFile(blob, filename, contentType);
+      if (format === 'excel') {
+        const filename = 'socios_nexocaja.xlsx';
+        const contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        downloadFile(blob, filename, contentType);
+      } else {
+        await printPdf(blob, 'socios_nexocaja.pdf');
+      }
     }
   };
 

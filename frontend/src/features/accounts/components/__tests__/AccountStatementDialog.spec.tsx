@@ -3,6 +3,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { AccountStatementDialog } from '../AccountStatementDialog';
 import api from '@/lib/axios';
 
+vi.mock('@/lib/print-pdf', () => ({ printPdf: vi.fn() }));
+
 vi.mock('@/lib/axios', () => ({
   default: {
     get: vi.fn(),

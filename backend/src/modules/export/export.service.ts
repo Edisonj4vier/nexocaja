@@ -6,6 +6,7 @@ export interface ExportColumn {
   header: string;
   key: string;
   width?: number;
+  align?: 'left' | 'center' | 'right';
 }
 
 @Injectable()
@@ -13,26 +14,82 @@ export class ExportService {
   async generateExcel(
     columns: ExportColumn[],
     data: any[],
+    sheetTitle = 'Exportación',
   ): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('Exportación');
+    workbook.creator = 'NexoCaja';
+    workbook.created = new Date();
+    const worksheet = workbook.addWorksheet(sheetTitle.substring(0, 31));
 
-    worksheet.columns = columns.map((col) => ({
-      header: col.header,
-      key: col.key,
-      width: col.width || 20,
-    }));
+    // Institution Branding Title Row
+    worksheet.mergeCells(1, 1, 1, columns.length);
+    const titleCell = worksheet.getCell(1, 1);
+    titleCell.value = 'NexoCaja — Sistema de Caja Comunitaria';
+    titleCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FF059669' } };
+    worksheet.getRow(1).height = 22;
 
-    // Header styling
-    worksheet.getRow(1).font = { bold: true };
-    worksheet.getRow(1).fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FFE0E0E0' },
-    };
+    // Subtitle & Date Row
+    worksheet.mergeCells(2, 1, 2, columns.length);
+    const subCell = worksheet.getCell(2, 1);
+    subCell.value = `${sheetTitle}  |  Generado: ${new Date().toLocaleString('es-EC', { timeZone: 'America/Guayaquil' })}`;
+    subCell.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: 'FF64748B' } };
+    worksheet.getRow(2).height = 17;
 
-    data.forEach((row) => {
-      worksheet.addRow(row);
+    // Blank spacer row
+    worksheet.addRow([]);
+    worksheet.getRow(3).height = 6;
+
+    // Table Header (Row 4)
+    const headerRow = worksheet.addRow(columns.map((c) => c.header));
+    headerRow.height = 22;
+    headerRow.eachCell((cell, colIndex) => {
+      cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FF1E293B' },
+      };
+      const col = columns[colIndex - 1];
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: col.align || 'left',
+      };
+    });
+
+    // Data Rows
+    data.forEach((item, rIdx) => {
+      const rowValues = columns.map((col) => item[col.key] ?? '');
+      const row = worksheet.addRow(rowValues);
+      row.height = 18;
+      const isEven = rIdx % 2 === 0;
+
+      row.eachCell((cell, colIndex) => {
+        cell.font = { name: 'Calibri', size: 9.5, color: { argb: 'FF0F172A' } };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: isEven ? 'FFFFFFFF' : 'FFF8FAFC' },
+        };
+        cell.border = {
+          bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        };
+        const col = columns[colIndex - 1];
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: col.align || 'left',
+        };
+      });
+    });
+
+    // Auto Column Widths
+    columns.forEach((col, idx) => {
+      const colLetter = worksheet.getColumn(idx + 1);
+      let maxLen = col.header.length;
+      data.forEach((row) => {
+        const val = String(row[col.key] ?? '');
+        if (val.length > maxLen) maxLen = val.length;
+      });
+      colLetter.width = Math.min(42, Math.max(12, maxLen + 3));
     });
 
     const buffer = await workbook.xlsx.writeBuffer();
@@ -45,7 +102,17 @@ export class ExportService {
     data: any[],
   ): Promise<Buffer> {
     return new Promise((resolve, reject) => {
-      const doc = new PDFDocument({ margin: 40, size: 'A4', layout: 'landscape', bufferPages: true });
+      const doc = new PDFDocument({
+        margin: 35,
+        size: 'A4',
+        layout: 'landscape',
+        bufferPages: true,
+        info: {
+          Title: title,
+          Author: 'NexoCaja - Sistema de Caja Comunitaria',
+          Creator: 'NexoCaja Core Financiero',
+        },
+      });
       const buffers: Buffer[] = [];
 
       doc.on('data', buffers.push.bind(buffers));
@@ -54,51 +121,80 @@ export class ExportService {
       });
       doc.on('error', reject);
 
-      // Header
-      this.renderPdfHeader(doc, title);
+      const margin = 35;
+      const printableWidth = doc.page.width - margin * 2;
+      const totalWeight = columns.reduce((acc, c) => acc + (c.width || 20), 0);
 
-      // Simular tabla básica
-      const startX = 40;
-      let currentY = 110;
-      
-      const columnWidth = (doc.page.width - 80) / columns.length;
-
-      // Draw Headers
-      doc.font('Helvetica-Bold').fontSize(10);
-      columns.forEach((col, i) => {
-        doc.text(col.header, startX + i * columnWidth, currentY, { width: columnWidth, align: 'left' });
+      // Proportional column widths
+      let cx = margin;
+      const computedCols = columns.map((col, idx) => {
+        const w = idx === columns.length - 1
+          ? (margin + printableWidth) - cx
+          : Math.floor(((col.width || 20) / totalWeight) * printableWidth);
+        const colObj = { ...col, computedWidth: w, x: cx };
+        cx += w;
+        return colObj;
       });
 
-      currentY += 15;
-      doc.moveTo(startX, currentY).lineTo(doc.page.width - 40, currentY).stroke('#CBD5E1');
-      currentY += 15;
+      // Header
+      this.renderPdfHeader(doc, title, data.length);
+
+      let currentY = 88;
+      const headerHeight = 20;
+
+      const drawTableHeader = (y: number) => {
+        doc.rect(margin, y, printableWidth, headerHeight).fill('#1E293B');
+        doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(7.5);
+        computedCols.forEach((col) => {
+          doc.text(col.header, col.x + 4, y + 6, {
+            width: col.computedWidth - 8,
+            align: col.align || 'left',
+          });
+        });
+      };
+
+      drawTableHeader(currentY);
+      currentY += headerHeight;
 
       // Draw Rows
-      doc.fillColor('#0F172A').font('Helvetica').fontSize(9);
-      data.forEach((row) => {
-        let maxRowHeight = 15;
-        
-        // Add new page if necessary
-        if (currentY > doc.page.height - 70) {
+      data.forEach((row, idx) => {
+        doc.font('Helvetica').fontSize(8);
+
+        // Dynamic row height
+        let maxTextHeight = 11;
+        computedCols.forEach((col) => {
+          const text = String(row[col.key] ?? '');
+          const h = doc.heightOfString(text, { width: col.computedWidth - 8 });
+          if (h > maxTextHeight) maxTextHeight = h;
+        });
+        const rowHeight = maxTextHeight + 6;
+
+        // Page break check
+        if (currentY + rowHeight > doc.page.height - 40) {
           doc.addPage();
-          currentY = 50;
-          
-          // Re-draw headers
-          doc.font('Helvetica-Bold').fontSize(10);
-          columns.forEach((col, i) => {
-            doc.text(col.header, startX + i * columnWidth, currentY, { width: columnWidth, align: 'left' });
-          });
-          currentY += 15;
-          doc.moveTo(startX, currentY).lineTo(doc.page.width - 40, currentY).stroke('#CBD5E1');
-          currentY += 15;
-          doc.fillColor('#0F172A').font('Helvetica').fontSize(9);
+          currentY = 35;
+          drawTableHeader(currentY);
+          currentY += headerHeight;
         }
 
-        columns.forEach((col, i) => {
-          const text = String(row[col.key] || '');
-          doc.text(text, startX + i * columnWidth, currentY, { width: columnWidth - 10, align: 'left' });
+        const isEven = idx % 2 === 0;
+        if (!isEven) {
+          doc.rect(margin, currentY, printableWidth, rowHeight).fill('#F8FAFC');
+        }
+
+        // Row bottom border
+        doc.moveTo(margin, currentY + rowHeight).lineTo(margin + printableWidth, currentY + rowHeight).lineWidth(0.5).stroke('#E2E8F0');
+
+        doc.fillColor('#0F172A').font('Helvetica').fontSize(8);
+        computedCols.forEach((col) => {
+          const text = String(row[col.key] ?? '');
+          doc.text(text, col.x + 4, currentY + 3, {
+            width: col.computedWidth - 8,
+            align: col.align || 'left',
+          });
         });
-        currentY += 20;
+
+        currentY += rowHeight;
       });
 
       this.renderPdfFooter(doc);
@@ -149,6 +245,11 @@ export class ExportService {
         size: 'A4',
         layout: 'portrait',
         bufferPages: true,
+        info: {
+          Title: `Estado de Cuenta - ${statement.account.accountNumber} - ${statement.client.fullName}`,
+          Author: 'NexoCaja - Sistema de Caja Comunitaria',
+          Creator: 'NexoCaja Core Financiero',
+        },
       });
       const buffers: Buffer[] = [];
 
@@ -368,6 +469,11 @@ export class ExportService {
         margin: 20,
         size: [280, 520],
         bufferPages: true,
+        info: {
+          Title: `Comprobante ${voucher.documentNumber} - NexoCaja`,
+          Author: 'NexoCaja - Sistema de Caja Comunitaria',
+          Creator: 'NexoCaja Core Financiero',
+        },
       });
       const buffers: Buffer[] = [];
 
@@ -460,31 +566,76 @@ export class ExportService {
     });
   }
 
-  private renderPdfHeader(doc: PDFKit.PDFDocument, title: string) {
-    doc.rect(0, 0, doc.page.width, 20).fill('#1E293B');
-    doc.fillColor('#0F172A').fontSize(16).font('Helvetica-Bold');
-    doc.text('NexoCaja - Sistema de Caja Comunitaria', 40, 40);
-    doc.fontSize(12).font('Helvetica').fillColor('#475569');
-    doc.text(title, 40, 60);
-    doc.fontSize(8).fillColor('#94A3B8');
-    doc.text(`Generado el: ${new Date().toLocaleString('es-EC', { timeZone: 'America/Guayaquil' })}`, 40, 76);
-    doc.moveTo(40, 90).lineTo(doc.page.width - 40, 90).stroke('#CBD5E1');
-    doc.fillColor('#0F172A');
+  private renderPdfHeader(doc: PDFKit.PDFDocument, title: string, totalCount?: number) {
+    const margin = 35;
+    // Top brand bar
+    doc.rect(0, 0, doc.page.width, 5).fill('#059669');
+
+    // Title
+    doc.fillColor('#0F172A').fontSize(14).font('Helvetica-Bold');
+    doc.text('NexoCaja — Sistema de Caja Comunitaria', margin, 24);
+
+    // Subtitle
+    doc.fontSize(9.5).font('Helvetica-Bold').fillColor('#059669');
+    doc.text(title, margin, 42);
+
+    // Right-aligned Metadata
+    const rightWidth = 260;
+    const rightX = doc.page.width - margin - rightWidth;
+    doc.font('Helvetica').fontSize(7.5).fillColor('#64748B');
+    const dateStr = new Date().toLocaleString('es-EC', {
+      timeZone: 'America/Guayaquil',
+      dateStyle: 'short',
+      timeStyle: 'medium',
+    });
+    doc.text(`Fecha de emisión: ${dateStr}`, rightX, 26, { width: rightWidth, align: 'right' });
+    if (typeof totalCount === 'number') {
+      doc.text(`Total registros: ${totalCount}`, rightX, 39, { width: rightWidth, align: 'right' });
+    }
+
+    doc.moveTo(margin, 76).lineTo(doc.page.width - margin, 76).lineWidth(0.5).stroke('#CBD5E1');
   }
 
   private renderPdfFooter(doc: PDFKit.PDFDocument) {
-    const pages = doc.bufferedPageRange();
-    for (let i = 0; i < pages.count; i++) {
+    const range = doc.bufferedPageRange();
+    const totalPages = range.count;
+
+    for (let i = range.start; i < range.start + totalPages; i++) {
       doc.switchToPage(i);
+      const prevBottomMargin = doc.page.margins.bottom;
+      doc.page.margins.bottom = 0;
+
+      const footerY = doc.page.height - 24;
+
       doc
-        .fontSize(8)
-        .fillColor('#94A3B8')
+        .moveTo(35, footerY - 5)
+        .lineTo(doc.page.width - 35, footerY - 5)
+        .lineWidth(0.5)
+        .stroke('#E2E8F0');
+
+      doc
+        .fontSize(7.5)
+        .font('Helvetica')
+        .fillColor('#64748B')
         .text(
-          `NexoCaja MVP © ${new Date().getFullYear()} — Página ${i + 1} de ${pages.count}`,
-          0,
-          doc.page.height - 30,
-          { align: 'center', width: doc.page.width },
+          `NexoCaja — Sistema de Caja Comunitaria  |  Documento Confidencial`,
+          35,
+          footerY,
+          { width: (doc.page.width - 70) / 2, align: 'left', lineBreak: false },
         );
+
+      doc
+        .fontSize(7.5)
+        .font('Helvetica-Bold')
+        .fillColor('#64748B')
+        .text(
+          `Página ${i + 1} de ${totalPages}`,
+          doc.page.width / 2,
+          footerY,
+          { width: (doc.page.width - 70) / 2, align: 'right', lineBreak: false },
+        );
+
+      doc.page.margins.bottom = prevBottomMargin;
     }
   }
 }

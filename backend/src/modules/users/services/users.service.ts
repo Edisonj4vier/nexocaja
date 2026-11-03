@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
-import { ExportService } from '../../export/export.service';
+import { ExportService, ExportColumn } from '../../export/export.service';
 import { CreateUserDto } from '../dto/create-user.dto';
 import { UpdateUserDto } from '../dto/update-user.dto';
 import { QueryUserDto } from '../dto/query-user.dto';
@@ -179,24 +179,35 @@ export class UsersService {
       orderBy: { createdAt: 'desc' },
     });
 
+    const formatUserStatus = (s: string) => {
+      switch (s) {
+        case 'ACTIVE':
+          return 'Activo';
+        case 'INACTIVE':
+          return 'Inactivo';
+        default:
+          return s;
+      }
+    };
+
     const data = users.map((u) => ({
       name: `${u.lastName} ${u.firstName}`,
       email: u.email,
       role: u.role.name,
-      status: u.status,
+      status: formatUserStatus(u.status),
       createdAt: u.createdAt.toLocaleString('es-EC', { timeZone: 'America/Guayaquil' }),
     }));
 
-    const columns = [
-      { header: 'Nombre', key: 'name', width: 30 },
-      { header: 'Email', key: 'email', width: 30 },
-      { header: 'Rol', key: 'role', width: 15 },
-      { header: 'Estado', key: 'status', width: 15 },
-      { header: 'Fecha Creación', key: 'createdAt', width: 20 },
+    const columns: ExportColumn[] = [
+      { header: 'Nombre', key: 'name', width: 28, align: 'left' },
+      { header: 'Email', key: 'email', width: 28, align: 'left' },
+      { header: 'Rol', key: 'role', width: 14, align: 'center' },
+      { header: 'Estado', key: 'status', width: 14, align: 'center' },
+      { header: 'Fecha Creación', key: 'createdAt', width: 18, align: 'center' },
     ];
 
     if (format === 'excel') {
-      return this.exportService.generateExcel(columns, data);
+      return this.exportService.generateExcel(columns, data, 'Usuarios del Sistema');
     } else {
       return this.exportService.generatePdf('Reporte de Usuarios', columns, data);
     }

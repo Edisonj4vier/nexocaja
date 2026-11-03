@@ -5,7 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { ExportService } from '../../export/export.service';
+import { ExportService, ExportColumn } from '../../export/export.service';
 import { CreateClientDto } from '../dto/create-client.dto';
 import { UpdateClientDto } from '../dto/update-client.dto';
 import { QueryClientDto } from '../dto/query-client.dto';
@@ -297,16 +297,27 @@ export class ClientsService {
       orderBy: { lastName: 'asc' },
     });
 
-    const columns = [
-      { header: 'CÓDIGO', key: 'memberCode', width: 14 },
-      { header: 'TIPO IDENT.', key: 'identificationType', width: 12 },
-      { header: 'IDENTIFICACIÓN', key: 'identificationNumber', width: 16 },
-      { header: 'APELLIDOS Y NOMBRES', key: 'fullName', width: 30 },
-      { header: 'TELÉFONO', key: 'phone', width: 15 },
-      { header: 'EMAIL', key: 'email', width: 25 },
-      { header: 'ESTADO', key: 'status', width: 12 },
-      { header: 'FECHA REGISTRO', key: 'createdAt', width: 16 },
+    const columns: ExportColumn[] = [
+      { header: 'CÓDIGO', key: 'memberCode', width: 14, align: 'center' },
+      { header: 'TIPO IDENT.', key: 'identificationType', width: 12, align: 'center' },
+      { header: 'IDENTIFICACIÓN', key: 'identificationNumber', width: 16, align: 'left' },
+      { header: 'APELLIDOS Y NOMBRES', key: 'fullName', width: 32, align: 'left' },
+      { header: 'TELÉFONO', key: 'phone', width: 15, align: 'left' },
+      { header: 'EMAIL', key: 'email', width: 25, align: 'left' },
+      { header: 'ESTADO', key: 'status', width: 12, align: 'center' },
+      { header: 'FECHA REGISTRO', key: 'createdAt', width: 16, align: 'center' },
     ];
+
+    const formatClientStatus = (s: string) => {
+      switch (s) {
+        case 'ACTIVE':
+          return 'Activo';
+        case 'INACTIVE':
+          return 'Inactivo';
+        default:
+          return s;
+      }
+    };
 
     const data = clients.map((c) => ({
       memberCode: c.memberCode || 'N/A',
@@ -315,12 +326,12 @@ export class ClientsService {
       fullName: `${c.lastName} ${c.firstName}`,
       phone: c.phone || 'N/A',
       email: c.email || 'N/A',
-      status: c.status,
+      status: formatClientStatus(c.status),
       createdAt: c.createdAt.toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }),
     }));
 
     if (format === 'excel') {
-      return this.exportService.generateExcel(columns, data);
+      return this.exportService.generateExcel(columns, data, 'Socios Registrados');
     } else {
       return this.exportService.generatePdf(
         'Listado Oficial de Socios Registrados',

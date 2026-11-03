@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import api from '@/lib/axios';
 import { downloadFile } from '@/lib/utils';
+import { printPdf } from '@/lib/print-pdf';
 
 interface TransactionVoucherModalProps {
   open: boolean;
@@ -31,6 +32,7 @@ export const TransactionVoucherModal: React.FC<TransactionVoucherModalProps> = (
 }) => {
   const [copied, setCopied] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
 
   if (!voucher) return null;
 
@@ -56,8 +58,18 @@ export const TransactionVoucherModal: React.FC<TransactionVoucherModalProps> = (
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handlePrint = async () => {
+    try {
+      setIsPrinting(true);
+      const response = await api.get(`/movements/${voucher.id}/voucher/pdf`, {
+        responseType: 'blob',
+      });
+      await printPdf(response.data, `comprobante-${voucher.documentNumber}.pdf`);
+    } catch (err) {
+      console.error('Error al imprimir comprobante PDF', err);
+    } finally {
+      setIsPrinting(false);
+    }
   };
 
   const handleDownloadPdf = async () => {
@@ -66,7 +78,11 @@ export const TransactionVoucherModal: React.FC<TransactionVoucherModalProps> = (
       const response = await api.get(`/movements/${voucher.id}/voucher/pdf`, {
         responseType: 'blob',
       });
-      downloadFile(response.data, `comprobante-${voucher.documentNumber}.pdf`, 'application/pdf');
+      downloadFile(
+        response.data,
+        `comprobante-${voucher.documentNumber}.pdf`,
+        'application/pdf',
+      );
     } catch (err) {
       console.error('Error al descargar comprobante PDF', err);
     } finally {
@@ -255,17 +271,18 @@ export const TransactionVoucherModal: React.FC<TransactionVoucherModalProps> = (
               variant="outline"
               size="sm"
               onClick={handlePrint}
+              disabled={isPrinting || isDownloading}
               className="text-xs gap-1.5 h-8 font-semibold bg-white dark:bg-zinc-900"
             >
               <Printer className="w-3.5 h-3.5 text-slate-600" />
-              Imprimir
+              {isPrinting ? 'Preparando...' : 'Imprimir'}
             </Button>
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleDownloadPdf}
-              disabled={isDownloading}
+              disabled={isDownloading || isPrinting}
               className="text-xs gap-1.5 h-8 font-semibold bg-white dark:bg-zinc-900"
             >
               <Download className="w-3.5 h-3.5 text-emerald-600" />

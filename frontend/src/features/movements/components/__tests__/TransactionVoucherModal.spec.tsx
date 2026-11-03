@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/react';
 import { TransactionVoucherModal } from '../TransactionVoucherModal';
 import type { TransactionVoucher } from '@/types';
 
+vi.mock('@/lib/print-pdf', () => ({ printPdf: vi.fn() }));
+
 vi.mock('@/lib/axios', () => ({
   default: {
     get: vi.fn(),

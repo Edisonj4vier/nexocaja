@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateAccountDto } from '../dto/create-account.dto';
 import { QueryAccountDto } from '../dto/query-account.dto';
-import { ExportService } from '../../export/export.service';
+import { ExportService, ExportColumn } from '../../export/export.service';
 import { Prisma, AccountStatus } from '@prisma/client';
 import { startOfEcuadorDay, endOfEcuadorDay, formatEcuadorDateYMD } from '../../../common/utils/date.util';
 
@@ -240,15 +240,28 @@ export class AccountsService {
       },
     });
 
-    const columns = [
-      { header: 'N° CUENTA', key: 'accountNumber', width: 18 },
-      { header: 'PRODUCTO', key: 'productName', width: 25 },
-      { header: 'SOCIO / TITULAR', key: 'clientName', width: 30 },
-      { header: 'IDENTIFICACIÓN', key: 'clientDni', width: 16 },
-      { header: 'SALDO', key: 'balance', width: 16 },
-      { header: 'ESTADO', key: 'status', width: 14 },
-      { header: 'FECHA APERTURA', key: 'openedAt', width: 16 },
+    const columns: ExportColumn[] = [
+      { header: 'N° CUENTA', key: 'accountNumber', width: 18, align: 'left' },
+      { header: 'PRODUCTO', key: 'productName', width: 26, align: 'left' },
+      { header: 'SOCIO / TITULAR', key: 'clientName', width: 32, align: 'left' },
+      { header: 'IDENTIFICACIÓN', key: 'clientDni', width: 16, align: 'left' },
+      { header: 'SALDO', key: 'balance', width: 14, align: 'right' },
+      { header: 'ESTADO', key: 'status', width: 12, align: 'center' },
+      { header: 'FECHA APERTURA', key: 'openedAt', width: 15, align: 'center' },
     ];
+
+    const formatStatus = (s: string) => {
+      switch (s) {
+        case 'ACTIVE':
+          return 'Activa';
+        case 'BLOCKED':
+          return 'Bloqueada';
+        case 'INACTIVE':
+          return 'Inactiva';
+        default:
+          return s;
+      }
+    };
 
     const data = accounts.map((a) => ({
       accountNumber: a.accountNumber,
@@ -256,12 +269,12 @@ export class AccountsService {
       clientName: `${a.client.lastName} ${a.client.firstName}`,
       clientDni: a.client.identificationNumber,
       balance: `$${Number(a.balance).toFixed(2)}`,
-      status: a.status,
+      status: formatStatus(a.status),
       openedAt: formatEcuadorDateYMD(a.openedAt),
     }));
 
     if (format === 'excel') {
-      return this.exportService.generateExcel(columns, data);
+      return this.exportService.generateExcel(columns, data, 'Cuentas Financieras');
     } else {
       return this.exportService.generatePdf(
         'Listado Oficial de Cuentas Financieras',

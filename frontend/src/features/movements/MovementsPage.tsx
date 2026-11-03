@@ -37,6 +37,7 @@ import { TransactionVoucherModal } from './components/TransactionVoucherModal';
 import { TableToolbar } from '@/components/shared/TableToolbar';
 import { useDebounce } from '@/hooks/useDebounce';
 import { downloadFile } from '@/lib/utils';
+import { printPdf } from '@/lib/print-pdf';
 import type { TransactionVoucher } from '@/types';
 import api from '@/lib/axios';
 
@@ -103,11 +104,13 @@ export default function MovementsPage() {
 
     const blob = await exportMovements(format, params);
     if (blob) {
-      const filename = `movimientos.${format === 'excel' ? 'xlsx' : 'pdf'}`;
-      const contentType = format === 'excel' 
-        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        : 'application/pdf';
-      downloadFile(blob, filename, contentType);
+      if (format === 'excel') {
+        const filename = 'movimientos_nexocaja.xlsx';
+        const contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        downloadFile(blob, filename, contentType);
+      } else {
+        await printPdf(blob, 'movimientos_nexocaja.pdf');
+      }
     }
   };
 

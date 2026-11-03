@@ -25,6 +25,8 @@ import {
   Calendar,
   RotateCcw,
 } from 'lucide-react';
+import api from '@/lib/axios';
+import { printPdf } from '@/lib/print-pdf';
 
 type ReportType = 'movements' | 'clients' | 'accounts' | 'cash-registers';
 
@@ -81,13 +83,25 @@ export default function ReportsPage() {
     fetchReportPreview(selectedReport, getFilterParams());
   };
 
-  const handleExport = (format: 'xlsx' | 'pdf') => {
-    downloadFile(
-      selectedReport,
-      getFilterParams(),
-      format,
-      `reporte_${selectedReport}`,
-    );
+  const handleExport = async (format: 'xlsx' | 'pdf') => {
+    if (format === 'xlsx') {
+      downloadFile(
+        selectedReport,
+        getFilterParams(),
+        format,
+        `reporte_${selectedReport}`,
+      );
+    } else {
+      try {
+        const response = await api.get(`/reports/${selectedReport}`, {
+          params: { ...getFilterParams(), format: 'pdf' },
+          responseType: 'blob',
+        });
+        await printPdf(response.data, `reporte_${selectedReport}.pdf`);
+      } catch (e) {
+        console.error('Error al generar PDF para impresión', e);
+      }
+    }
   };
 
   const handleTabChange = (tabId: ReportType) => {

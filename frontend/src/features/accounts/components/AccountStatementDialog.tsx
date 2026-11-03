@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import api from '@/lib/axios';
 import { downloadFile } from '@/lib/utils';
+import { printPdf } from '@/lib/print-pdf';
 import { TransactionVoucherModal } from '@/features/movements/components/TransactionVoucherModal';
 import { formatEcuadorDateYMD } from '@/utils/date';
 import { DateFilterInput } from '@/components/shared/DateFilterInput';
@@ -38,6 +39,7 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
   const [statement, setStatement] = useState<AccountStatement | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Date filters
@@ -109,6 +111,27 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
     fetchStatement(start, end);
   };
 
+  const handlePrint = async () => {
+    if (!accountId) return;
+    try {
+      setIsPrinting(true);
+      const params: Record<string, string> = {};
+      if (startDate) params.startDate = startDate;
+      if (endDate) params.endDate = endDate;
+
+      const response = await api.get(`/accounts/${accountId}/statement/pdf`, {
+        params,
+        responseType: 'blob',
+      });
+      const filename = `estado-cuenta-${statement?.account.accountNumber || accountId}.pdf`;
+      await printPdf(response.data, filename);
+    } catch (err) {
+      console.error('Error al imprimir estado de cuenta PDF', err);
+    } finally {
+      setIsPrinting(false);
+    }
+  };
+
   const handleDownloadPdf = async () => {
     if (!accountId) return;
     try {
@@ -129,10 +152,6 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
     } finally {
       setIsExporting(false);
     }
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   const handleOpenVoucher = async (movementId: string) => {
@@ -196,15 +215,16 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={handlePrint}
+                disabled={isPrinting || isExporting || isLoading}
                 className="text-xs gap-1.5 h-8 font-semibold bg-white dark:bg-zinc-800"
               >
                 <Printer className="w-3.5 h-3.5 text-slate-600" />
-                Imprimir
+                {isPrinting ? 'Preparando...' : 'Imprimir'}
               </Button>
               <Button
                 size="sm"
                 onClick={handleDownloadPdf}
-                disabled={isExporting || isLoading}
+                disabled={isExporting || isPrinting || isLoading}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 h-8 font-semibold shadow-xs"
               >
                 <Download className="w-3.5 h-3.5" />
