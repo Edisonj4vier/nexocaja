@@ -91,7 +91,7 @@ export function AccountsTable({
               {initials}
             </div>
             <div>
-              <div className="font-bold text-xs text-slate-800 dark:text-zinc-200 group-hover:text-emerald-600 transition-colors">
+              <div className="font-bold text-xs text-slate-800 dark:text-zinc-200 group-hover:text-emerald-600 transition-colors uppercase">
                 {client.lastName} {client.firstName}
               </div>
               <span className="text-[10px] font-mono text-slate-400">

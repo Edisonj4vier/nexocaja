@@ -323,7 +323,7 @@ export class ClientsService {
       memberCode: c.memberCode || 'N/A',
       identificationType: c.identificationType,
       identificationNumber: c.identificationNumber,
-      fullName: `${c.lastName} ${c.firstName}`,
+      fullName: `${c.lastName} ${c.firstName}`.toUpperCase(),
       phone: c.phone || 'N/A',
       email: c.email || 'N/A',
       status: formatClientStatus(c.status),

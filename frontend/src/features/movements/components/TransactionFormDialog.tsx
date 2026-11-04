@@ -76,7 +76,6 @@ export function TransactionFormDialog({
     }
   };
 
-  // Reset internal state and auto-search if initialAccountNumber provided
   useEffect(() => {
     if (open) {
       const initial = initialAccountNumber || '';
@@ -148,7 +147,6 @@ export function TransactionFormDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-          {/* Account search */}
           <div className="space-y-2">
             <Label htmlFor="accountSearchInput">Buscar Cuenta</Label>
             <div className="flex gap-2">
@@ -188,7 +186,6 @@ export function TransactionFormDialog({
             )}
           </div>
 
-          {/* Found account details */}
           {foundAccount && (
             <div className="p-3.5 bg-zinc-50 dark:bg-zinc-800/80 rounded-lg border border-zinc-200 dark:border-zinc-700 space-y-1.5">
               <div className="flex justify-between items-start">
@@ -214,7 +211,6 @@ export function TransactionFormDialog({
             </div>
           )}
 
-          {/* Amount */}
           <div className="space-y-2">
             <Label htmlFor="amountInput">Monto ($)</Label>
             <Input

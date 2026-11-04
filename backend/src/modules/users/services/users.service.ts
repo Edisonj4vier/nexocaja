@@ -191,7 +191,7 @@ export class UsersService {
     };
 
     const data = users.map((u) => ({
-      name: `${u.lastName} ${u.firstName}`,
+      name: `${u.lastName} ${u.firstName}`.toUpperCase(),
       email: u.email,
       role: u.role.name,
       status: formatUserStatus(u.status),
@@ -199,7 +199,7 @@ export class UsersService {
     }));
 
     const columns: ExportColumn[] = [
-      { header: 'Nombre', key: 'name', width: 28, align: 'left' },
+      { header: 'Apellidos y Nombres', key: 'name', width: 28, align: 'left' },
       { header: 'Email', key: 'email', width: 28, align: 'left' },
       { header: 'Rol', key: 'role', width: 14, align: 'center' },
       { header: 'Estado', key: 'status', width: 14, align: 'center' },

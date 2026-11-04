@@ -32,6 +32,7 @@ import {
   Users,
   Search,
   CheckCircle2,
+  AlertCircle,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -96,6 +97,7 @@ export function AccountOpenDialog({
     Array<{ fullName: string; identificationNumber?: string; relationship: string; percentage: number }>
   >([]);
   const [newBenName, setNewBenName] = useState('');
+  const [newBenId, setNewBenId] = useState('');
   const [newBenRelation, setNewBenRelation] = useState('');
   const [newBenPercentage, setNewBenPercentage] = useState('100');
 
@@ -115,6 +117,7 @@ export function AccountOpenDialog({
       setStep(1);
       setBeneficiaries([]);
       setNewBenName('');
+      setNewBenId('');
       setNewBenRelation('');
       setNewBenPercentage('100');
       if (preselectedClient) {
@@ -168,6 +171,7 @@ export function AccountOpenDialog({
       ...beneficiaries,
       {
         fullName: newBenName.trim().toUpperCase(),
+        identificationNumber: newBenId.trim() ? newBenId.trim() : undefined,
         relationship: newBenRelation.trim().toUpperCase(),
         percentage: perc,
       },
@@ -175,6 +179,7 @@ export function AccountOpenDialog({
     setBeneficiaries(updated);
     form.setValue('beneficiaries', updated, { shouldValidate: true });
     setNewBenName('');
+    setNewBenId('');
     setNewBenRelation('');
 
     const newTotal = updated.reduce((sum, b) => sum + b.percentage, 0);
@@ -249,7 +254,7 @@ export function AccountOpenDialog({
       const newAccount = response.data;
       onOpenChange(false);
       onSuccess?.();
-      const clientName = selectedClient ? `${selectedClient.firstName} ${selectedClient.lastName}` : 'el socio';
+      const clientName = selectedClient ? `${selectedClient.lastName} ${selectedClient.firstName}` : 'el socio';
       toast.success(
         '¡Cuenta Aperturada Exitosamente!',
         `Se ha asignado la cuenta N° ${newAccount.accountNumber || ''} para ${clientName}. Saldo inicial: $${Number(values.openingAmount || 0).toFixed(2)}.`,
@@ -468,7 +473,6 @@ export function AccountOpenDialog({
               </div>
             )}
 
-            {/* PASO 3: CONFIGURACIÓN Y BENEFICIARIOS */}
             {step === 3 && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 text-xs">
@@ -617,9 +621,16 @@ export function AccountOpenDialog({
                               <p className="font-semibold text-xs text-slate-800 dark:text-zinc-200 truncate">
                                 {b.fullName}
                               </p>
-                              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                                Parentesco: <strong className="text-slate-700 dark:text-zinc-300">{b.relationship}</strong>
-                              </span>
+                              <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-zinc-400">
+                                <span>
+                                  Parentesco: <strong className="text-slate-700 dark:text-zinc-300">{b.relationship}</strong>
+                                </span>
+                                {b.identificationNumber && (
+                                  <span>
+                                    • C.I.: <strong className="font-mono text-slate-700 dark:text-zinc-300">{b.identificationNumber}</strong>
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
                           <div className="flex items-center gap-3 shrink-0">
@@ -650,7 +661,7 @@ export function AccountOpenDialog({
                       Agregar Beneficiario
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                      <div className="sm:col-span-5">
+                      <div className="sm:col-span-4">
                         <label className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1">
                           Nombres y Apellidos
                         </label>
@@ -667,7 +678,25 @@ export function AccountOpenDialog({
                           className="h-9 text-xs"
                         />
                       </div>
-                      <div className="sm:col-span-3">
+                      <div className="sm:col-span-2">
+                        <label className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1">
+                          Cédula (Opcional)
+                        </label>
+                        <Input
+                          placeholder="10 dígitos"
+                          maxLength={10}
+                          value={newBenId}
+                          onChange={(e) => setNewBenId(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddBeneficiary();
+                            }
+                          }}
+                          className="h-9 text-xs font-mono"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
                         <label className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1">
                           Parentesco
                         </label>
@@ -685,12 +714,13 @@ export function AccountOpenDialog({
                           className="h-9 text-xs"
                         />
                         <datalist id="account-relationships-list">
-                          <option value="Cónyuge" />
-                          <option value="Hijo/a" />
-                          <option value="Padre/Madre" />
-                          <option value="Hermano/a" />
-                          <option value="Sobrino/a" />
-                          <option value="Otro" />
+                          <option value="CÓNYUGE" />
+                          <option value="HIJO/A" />
+                          <option value="PADRE/MADRE" />
+                          <option value="HERMANO/A" />
+                          <option value="SOBRINO/A" />
+                          <option value="NIETO/A" />
+                          <option value="OTRO" />
                         </datalist>
                       </div>
                       <div className="sm:col-span-2">
@@ -724,11 +754,29 @@ export function AccountOpenDialog({
                           className="h-9 w-full bg-slate-800 hover:bg-slate-900 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-white text-xs gap-1.5"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          Agregar
+                          <span>Agregar</span>
                         </Button>
                       </div>
                     </div>
                   </div>
+
+                  {beneficiaries.length > 0 && totalPercentage !== 100 && (
+                    <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs">
+                      <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                      <span>
+                        {totalPercentage < 100
+                          ? `Falta asignar ${100 - totalPercentage}% para completar el 100% reglamentario.`
+                          : `Los porcentajes exceden el límite en ${totalPercentage - 100}%. Debe sumar exactamente 100%.`}
+                      </span>
+                    </div>
+                  )}
+
+                  {beneficiaries.length > 0 && totalPercentage === 100 && (
+                    <div className="flex items-center gap-2 p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs">
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span>Distribución del 100% de beneficiarios validada conforme a la normativa de la SEPS.</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

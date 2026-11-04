@@ -42,8 +42,8 @@ async function main() {
     },
     update: {},
     create: {
-      firstName: 'Admin',
-      lastName: 'Sistema',
+      firstName: 'ADMIN',
+      lastName: 'SISTEMA',
       email: 'admin@nexocaja.local',
       passwordHash,
       status: UserStatus.ACTIVE,

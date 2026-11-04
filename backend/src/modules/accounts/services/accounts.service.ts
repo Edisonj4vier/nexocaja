@@ -275,7 +275,7 @@ export class AccountsService {
     const data = accounts.map((a) => ({
       accountNumber: a.accountNumber,
       productName: a.product?.name || 'Ahorros Ordinaria',
-      clientName: `${a.client.lastName} ${a.client.firstName}`,
+      clientName: `${a.client.lastName} ${a.client.firstName}`.toUpperCase(),
       clientDni: a.client.identificationNumber,
       balance: `$${Number(a.balance).toFixed(2)}`,
       status: formatStatus(a.status),
@@ -429,7 +429,7 @@ export class AccountsService {
       },
       client: {
         id: account.client.id,
-        fullName: `${account.client.lastName} ${account.client.firstName}`,
+        fullName: `${account.client.lastName} ${account.client.firstName}`.toUpperCase(),
         firstName: account.client.firstName,
         lastName: account.client.lastName,
         identificationNumber: account.client.identificationNumber,

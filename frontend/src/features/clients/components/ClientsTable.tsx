@@ -93,7 +93,7 @@ export function ClientsTable({
             </div>
             <div>
               <div className="font-bold text-xs text-slate-800 dark:text-zinc-200 group-hover:text-emerald-600 transition-colors flex items-center gap-1">
-                <span>{row.original.lastName} {row.original.firstName}</span>
+                <span className="uppercase">{row.original.lastName} {row.original.firstName}</span>
                 <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
               </div>
               <span className="text-[10px] text-slate-400">

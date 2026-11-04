@@ -138,12 +138,12 @@ export default function ClientProfilePage() {
       <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 lg:p-8 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center font-bold text-xl shadow-md shadow-emerald-500/20">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center font-bold text-xl shadow-md shadow-emerald-500/20 uppercase">
               {client.lastName?.[0]}{client.firstName?.[0]}
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl lg:text-2xl font-bold text-slate-900 dark:text-white">
+                <h1 className="text-xl lg:text-2xl font-bold text-slate-900 dark:text-white uppercase">
                   {client.lastName} {client.firstName}
                 </h1>
                 <Badge

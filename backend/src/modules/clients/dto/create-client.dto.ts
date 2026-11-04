@@ -110,7 +110,6 @@ export class CreateClientDto {
   @IsOptional()
   nationality?: string;
 
-  // Socioeconomic
   @ApiPropertyOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
@@ -136,16 +135,17 @@ export class CreateClientDto {
   monthlyIncome?: number;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
   @IsOptional()
   economicActivity?: string;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
   @IsOptional()
   workAddress?: string;
 
-  // Emergency contact
   @ApiPropertyOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
@@ -163,7 +163,6 @@ export class CreateClientDto {
   @IsOptional()
   emergencyContactPhone?: string;
 
-  // Member info
   @ApiPropertyOptional()
   @IsString()
   @IsOptional()

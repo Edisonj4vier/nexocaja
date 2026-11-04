@@ -515,47 +515,133 @@ export function ClientWizardDialog({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="lastName"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold">
-                          {isLegal ? 'Razón Social *' : 'Apellidos *'}
-                        </FormLabel>
-                        <FormControl>
-                          <UppercaseInput
-                            placeholder={isLegal ? 'EJ. AGROEXPORTADORA ANDINA S.A.' : 'Ej. Pérez Gómez'}
-                            {...field}
-                            className="h-9"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                {isLegal ? (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="lastName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs font-semibold">Razón Social *</FormLabel>
+                            <FormControl>
+                              <UppercaseInput
+                                placeholder="EJ. AGROEXPORTADORA ANDINA S.A."
+                                {...field}
+                                className="h-9"
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
 
-                  <FormField
-                    control={form.control}
-                    name="firstName"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold">
-                          {isLegal ? 'Representante Legal (Nombres Completos) *' : 'Nombres *'}
-                        </FormLabel>
-                        <FormControl>
-                          <UppercaseInput
-                            placeholder={isLegal ? 'EJ. PÉREZ GÓMEZ JUAN CARLOS' : 'Ej. Edison Javier'}
-                            {...field}
-                            className="h-9"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                      <FormField
+                        control={form.control}
+                        name="employerCompany"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs font-semibold">Nombre Comercial (Opcional)</FormLabel>
+                            <FormControl>
+                              <UppercaseInput
+                                placeholder="EJ. ANDINA EXPORT"
+                                {...field}
+                                className="h-9"
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 space-y-3">
+                      <p className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                        Representante Legal Acreditado
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <FormField
+                          control={form.control}
+                          name="firstName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-[11px] font-semibold">
+                                Nombres y Apellidos del Representante *
+                              </FormLabel>
+                              <FormControl>
+                                <UppercaseInput
+                                  placeholder="EJ. PÉREZ GÓMEZ JUAN CARLOS"
+                                  {...field}
+                                  className="h-8 text-xs"
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="emergencyContactPhone"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-[11px]">Cédula del Representante</FormLabel>
+                              <FormControl>
+                                <Input
+                                  placeholder="10 dígitos (ej. 1712345678)"
+                                  {...field}
+                                  maxLength={10}
+                                  onChange={(e) => {
+                                    const val = e.target.value.replace(/\D/g, '').slice(0, 10);
+                                    field.onChange(val);
+                                  }}
+                                  className="h-8 text-xs font-mono"
+                                />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="lastName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold">Apellidos *</FormLabel>
+                          <FormControl>
+                            <UppercaseInput
+                              placeholder="Ej. Pérez Gómez"
+                              {...field}
+                              className="h-9"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="firstName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold">Nombres *</FormLabel>
+                          <FormControl>
+                            <UppercaseInput
+                              placeholder="Ej. Edison Javier"
+                              {...field}
+                              className="h-9"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                )}
 
                 <div className={cn('grid gap-4', isLegal ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3')}>
                   <FormField
@@ -817,65 +903,66 @@ export function ClientWizardDialog({
               </div>
             )}
 
-            {/* STEP 3: SOCIOECONÓMICO Y REFERENCIAS */}
             {currentStep === 3 && (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="occupation"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold">
-                          {isLegal ? 'Actividad Económica Principal' : 'Ocupación / Cargo'}
-                        </FormLabel>
-                        <FormControl>
-                          <UppercaseInput
-                            placeholder={isLegal ? 'VENTA DE INSUMOS' : 'Ej. Empleado privado / Comerciante'}
-                            {...field}
-                            className="h-9"
-                          />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
+                {!isLegal && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="occupation"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold">Ocupación / Cargo</FormLabel>
+                          <FormControl>
+                            <UppercaseInput
+                              placeholder="Ej. Empleado privado / Comerciante"
+                              {...field}
+                              className="h-9"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
 
-                  <FormField
-                    control={form.control}
-                    name="profession"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold">Profesión</FormLabel>
-                        <FormControl>
-                          <UppercaseInput placeholder="Ej. Ingeniero / Bachiller" {...field} className="h-9" />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                    <FormField
+                      control={form.control}
+                      name="profession"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold">Profesión</FormLabel>
+                          <FormControl>
+                            <UppercaseInput placeholder="Ej. Ingeniero / Bachiller" {...field} className="h-9" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="employerCompany"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold">
-                          {isLegal ? 'Razón Social / Nombre Comercial' : 'Empresa / Empleador'}
-                        </FormLabel>
-                        <FormControl>
-                          <UppercaseInput placeholder="Nombre de la empresa o negocio" {...field} className="h-9" />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
+                  {!isLegal && (
+                    <FormField
+                      control={form.control}
+                      name="employerCompany"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold">Empresa / Empleador</FormLabel>
+                          <FormControl>
+                            <UppercaseInput placeholder="Nombre de la empresa o negocio" {...field} className="h-9" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  )}
 
                   <FormField
                     control={form.control}
                     name="monthlyIncome"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-xs font-semibold">Ingresos Mensuales Estimados (USD)</FormLabel>
+                        <FormLabel className="text-xs font-semibold">
+                          {isLegal ? 'Facturación / Ingresos Mensuales Estimados (USD)' : 'Ingresos Mensuales Estimados (USD)'}
+                        </FormLabel>
                         <FormControl>
                           <Input
                             type="number"
@@ -900,6 +987,85 @@ export function ClientWizardDialog({
                       </FormItem>
                     )}
                   />
+
+                  {isLegal && (
+                    <FormField
+                      control={form.control}
+                      name="occupation"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold">Giro del Negocio</FormLabel>
+                          <FormControl>
+                            <UppercaseInput placeholder="EJ. COMERCIALIZACIÓN Y VENTA" {...field} className="h-9" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="economicActivity"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">
+                          {isLegal ? 'Actividad Económica Principal (SEPS)' : 'Origen Principal de Fondos (SEPS / UAFE)'}
+                        </FormLabel>
+                        <FormControl>
+                          <UppercaseInput
+                            placeholder={isLegal ? 'EJ. COMERCIO AL POR MAYOR' : 'EJ. SUELDOS Y SALARIOS'}
+                            list="economic-activities-list"
+                            {...field}
+                            className="h-9"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="workAddress"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">
+                          {isLegal ? 'Dirección del Establecimiento' : 'Dirección del Trabajo / Negocio'}
+                        </FormLabel>
+                        <FormControl>
+                          <UppercaseInput
+                            placeholder="Calle Principal, Secundaria, N° de local"
+                            {...field}
+                            className="h-9"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <datalist id="economic-activities-list">
+                  <option value="SUELDOS Y SALARIOS / RELACIÓN DE DEPENDENCIA" />
+                  <option value="COMERCIO AL POR MAYOR Y MENOR" />
+                  <option value="SERVICIOS PROFESIONALES / TÉCNICOS" />
+                  <option value="PRODUCCIÓN AGRÍCOLA Y GANADERA" />
+                  <option value="CONSTRUCCIÓN Y AFINES" />
+                  <option value="TRANSPORTE Y LOGÍSTICA" />
+                  <option value="JUBILACIÓN / PENSIONES" />
+                  <option value="REMESAS FAMILIARES DEL EXTERIOR" />
+                  <option value="ACTIVIDAD COMUNITARIA / ARTESANAL" />
+                  <option value="OTRA ACTIVIDAD LÍCITA" />
+                </datalist>
+
+                <div className="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-300 space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Declaración de Origen Lícito de Fondos (Ley UAFE / SEPS)</span>
+                  </div>
+                  <p className="text-[10px] text-emerald-700/90 dark:text-emerald-400/90 leading-relaxed">
+                    El socio o su representante certifica que los fondos y aportaciones manejados en la Cooperativa provienen de actividades lícitas y verificables.
+                  </p>
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 space-y-3">
@@ -1076,6 +1242,14 @@ export function ClientWizardDialog({
                       <span className="text-slate-400 block text-[10px]">Teléfono Principal:</span>
                       <span className="text-slate-700 dark:text-zinc-300">
                         {form.watch('phone') || 'S/N'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px]">
+                        {isLegal ? 'Actividad / Sector:' : 'Origen de Fondos:'}
+                      </span>
+                      <span className="font-semibold text-slate-700 dark:text-zinc-300 truncate block">
+                        {form.watch('economicActivity') || form.watch('occupation') || 'General'}
                       </span>
                     </div>
                     <div>

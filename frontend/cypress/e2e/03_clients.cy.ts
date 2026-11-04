@@ -59,13 +59,13 @@ describe('3. Padrón de Socios y Ficha 360°', () => {
 
     // Verificar que el socio aparece en la tabla con su código y datos
     cy.contains(testId, { timeout: 10000 }).should('be.visible');
-    cy.contains('Morales Fernando').should('be.visible');
+    cy.contains(/Morales Fernando/i, { timeout: 10000 }).should('be.visible');
   });
 
   it('3.3 — Búsqueda en tiempo real por número de identificación y barra de paginación', () => {
     cy.get('input[placeholder*="Buscar"]').clear().type(testId);
     cy.contains(testId, { timeout: 8000 }).should('be.visible');
-    cy.contains('Morales Fernando').should('be.visible');
+    cy.contains(/Morales Fernando/i, { timeout: 8000 }).should('be.visible');
     cy.contains('Total:').should('be.visible');
   });
 
@@ -78,7 +78,7 @@ describe('3. Padrón de Socios y Ficha 360°', () => {
 
     cy.url({ timeout: 8000 }).should('include', '/app/clients/');
     cy.contains('Volver al Directorio de Socios').should('be.visible');
-    cy.contains('Morales Fernando').should('be.visible');
+    cy.contains(/Morales Fernando/i, { timeout: 8000 }).should('be.visible');
     cy.contains(testId).should('be.visible');
     cy.contains('Cuentas y Productos').should('be.visible');
   });
