@@ -17,6 +17,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { UppercaseInput } from '@/components/ui/uppercase-input';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -28,8 +29,8 @@ import {
 import type { User, Role } from '../hooks/useUsers';
 
 const formSchemaBase = z.object({
-  firstName: z.string().min(2, 'El nombre debe tener al menos 2 caracteres'),
   lastName: z.string().min(2, 'El apellido debe tener al menos 2 caracteres'),
+  firstName: z.string().min(2, 'El nombre debe tener al menos 2 caracteres'),
   email: z.string().email('Debe ser un correo electrónico válido'),
   password: z.string().optional(),
   roleId: z.string().min(1, 'Debe seleccionar un rol'),
@@ -122,12 +123,12 @@ export function UserFormDialog({
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
-                name="firstName"
+                name="lastName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Nombre</FormLabel>
+                    <FormLabel>Apellidos *</FormLabel>
                     <FormControl>
-                      <Input placeholder="Juan" {...field} />
+                      <UppercaseInput placeholder="PÉREZ" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -135,12 +136,12 @@ export function UserFormDialog({
               />
               <FormField
                 control={form.control}
-                name="lastName"
+                name="firstName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Apellido</FormLabel>
+                    <FormLabel>Nombres *</FormLabel>
                     <FormControl>
-                      <Input placeholder="Pérez" {...field} />
+                      <UppercaseInput placeholder="JUAN" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -159,6 +160,8 @@ export function UserFormDialog({
                       type="email"
                       placeholder="juan@ejemplo.com"
                       {...field}
+                      className="lowercase"
+                      onChange={(e) => field.onChange(e.target.value.toLowerCase().trim())}
                     />
                   </FormControl>
                   <FormMessage />

@@ -17,6 +17,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { UppercaseInput } from '@/components/ui/uppercase-input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useNavigate } from 'react-router-dom';
@@ -44,13 +45,26 @@ const beneficiarySchema = z.object({
   percentage: z.coerce.number().min(1).max(100),
 });
 
-const accountSchema = z.object({
-  clientId: z.string().min(1, 'Debe seleccionar un socio'),
-  productId: z.string().min(1, 'Debe seleccionar un producto financiero'),
-  openingAmount: z.coerce.number().min(0, 'El monto debe ser mayor o igual a 0').default(0),
-  agency: z.string().default('Matriz'),
-  beneficiaries: z.array(beneficiarySchema).default([]),
-});
+const accountSchema = z
+  .object({
+    clientId: z.string().min(1, 'Debe seleccionar un socio'),
+    productId: z.string().min(1, 'Debe seleccionar un producto financiero'),
+    openingAmount: z.coerce.number().min(0, 'El monto debe ser mayor o igual a 0').default(0),
+    agency: z.string().default('Matriz'),
+    beneficiaries: z.array(beneficiarySchema).default([]),
+  })
+  .superRefine((data, ctx) => {
+    if (data.beneficiaries && data.beneficiaries.length > 0) {
+      const sum = data.beneficiaries.reduce((acc, b) => acc + (Number(b.percentage) || 0), 0);
+      if (sum !== 100) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['beneficiaries'],
+          message: `La suma de porcentajes de beneficiarios debe ser exactamente 100% (actual: ${sum}%)`,
+        });
+      }
+    }
+  });
 
 type AccountFormValues = z.infer<typeof accountSchema>;
 
@@ -73,13 +87,11 @@ export function AccountOpenDialog({
   const { products } = useFinancialProducts();
   const productsList = Array.isArray(products) ? products : [];
 
-  // Search clients state
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Client[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
 
-  // Beneficiaries state
   const [beneficiaries, setBeneficiaries] = useState<
     Array<{ fullName: string; identificationNumber?: string; relationship: string; percentage: number }>
   >([]);
@@ -116,7 +128,6 @@ export function AccountOpenDialog({
     }
   }, [open, preselectedClient, form]);
 
-  // Search clients with debounce
   useEffect(() => {
     const timer = setTimeout(async () => {
       if (searchQuery.trim().length >= 2) {
@@ -156,8 +167,8 @@ export function AccountOpenDialog({
     const updated = [
       ...beneficiaries,
       {
-        fullName: newBenName.trim(),
-        relationship: newBenRelation.trim(),
+        fullName: newBenName.trim().toUpperCase(),
+        relationship: newBenRelation.trim().toUpperCase(),
         percentage: perc,
       },
     ];
@@ -643,7 +654,7 @@ export function AccountOpenDialog({
                         <label className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1">
                           Nombres y Apellidos
                         </label>
-                        <Input
+                        <UppercaseInput
                           placeholder="Ej. Carmen Rodríguez"
                           value={newBenName}
                           onChange={(e) => setNewBenName(e.target.value)}
@@ -660,7 +671,7 @@ export function AccountOpenDialog({
                         <label className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1">
                           Parentesco
                         </label>
-                        <Input
+                        <UppercaseInput
                           list="account-relationships-list"
                           placeholder="Ej. Cónyuge, Hijo/a"
                           value={newBenRelation}
@@ -722,7 +733,6 @@ export function AccountOpenDialog({
               </div>
             )}
 
-            {/* Bottom Stepper Buttons */}
             <div className="flex items-center justify-between border-t border-slate-100 dark:border-zinc-800 pt-4">
               {step > 1 && (!preselectedClient || step > 2) ? (
                 <Button
@@ -764,7 +774,7 @@ export function AccountOpenDialog({
                   <Button
                     type="button"
                     size="sm"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || (beneficiaries.length > 0 && totalPercentage !== 100)}
                     onClick={() => {
                       form.handleSubmit(onSubmit)();
                     }}

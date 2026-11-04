@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { UppercaseInput } from '@/components/ui/uppercase-input';
 import { Label } from '@/components/ui/label';
 import { ArrowDownToLine, ArrowUpFromLine, Search, Loader2, AlertCircle } from 'lucide-react';
 import api from '@/lib/axios';
@@ -109,7 +110,7 @@ export function TransactionFormDialog({
       amount: parsedAmount,
     };
     if (observations.trim()) {
-      payload.observations = observations.trim();
+      payload.observations = observations.trim().toUpperCase();
     }
 
     const result = await onSubmit(payload);
@@ -233,21 +234,19 @@ export function TransactionFormDialog({
             )}
           </div>
 
-          {/* Observations */}
           <div className="space-y-2">
             <Label htmlFor="obsInput">
               Observaciones <span className="text-zinc-400 text-xs">(Opcional)</span>
             </Label>
-            <Input
+            <UppercaseInput
               id="obsInput"
-              placeholder="Notas de la transacción..."
+              placeholder="NOTAS DE LA TRANSACCIÓN..."
               value={observations}
               onChange={(e) => setObservations(e.target.value)}
               disabled={!foundAccount}
             />
           </div>
 
-          {/* Actions */}
           <div className="flex justify-end space-x-2 pt-2">
             <Button
               type="button"

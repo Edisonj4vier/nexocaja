@@ -35,11 +35,13 @@ export class CreateClientDto {
   identificationNumber: string;
 
   @ApiProperty()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
   @IsNotEmpty()
   firstName: string;
 
   @ApiProperty()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
   @IsNotEmpty()
   lastName: string;
@@ -55,12 +57,13 @@ export class CreateClientDto {
   secondaryPhone?: string;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (value === '' ? undefined : value))
+  @Transform(({ value }) => (value === '' || value === null || value === undefined ? undefined : typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsEmail()
   @IsOptional()
   email?: string;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
   @IsOptional()
   address?: string;
@@ -81,6 +84,7 @@ export class CreateClientDto {
   parish?: string;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
   @IsOptional()
   addressReference?: string;
@@ -108,16 +112,19 @@ export class CreateClientDto {
 
   // Socioeconomic
   @ApiPropertyOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
   @IsOptional()
   occupation?: string;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
   @IsOptional()
   profession?: string;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
   @IsOptional()
   employerCompany?: string;
@@ -140,11 +147,13 @@ export class CreateClientDto {
 
   // Emergency contact
   @ApiPropertyOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
   @IsOptional()
   emergencyContactName?: string;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsString()
   @IsOptional()
   emergencyContactRelationship?: string;

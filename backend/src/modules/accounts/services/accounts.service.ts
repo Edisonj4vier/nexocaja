@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateAccountDto } from '../dto/create-account.dto';
 import { QueryAccountDto } from '../dto/query-account.dto';
@@ -39,6 +39,15 @@ export class AccountsService {
 
     if (!client) {
       throw new NotFoundException('Socio no encontrado.');
+    }
+
+    if (dto.beneficiaries && dto.beneficiaries.length > 0) {
+      const totalPct = dto.beneficiaries.reduce((sum, b) => sum + Number(b.percentage), 0);
+      if (totalPct !== 100) {
+        throw new BadRequestException(
+          `El porcentaje total de los beneficiarios debe ser exactamente 100% (actual: ${totalPct}%).`,
+        );
+      }
     }
 
     const accountNumber = await this.generateUniqueAccountNumber();

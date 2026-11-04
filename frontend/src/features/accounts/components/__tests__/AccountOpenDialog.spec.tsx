@@ -103,7 +103,7 @@ describe('AccountOpenDialog component', () => {
     fireEvent.click(addBtn);
 
     // Verify beneficiary is listed and remainder is calculated
-    expect(screen.getByText('María López')).toBeInTheDocument();
+    expect(screen.getByText(/María López/i)).toBeInTheDocument();
     expect(screen.getByText(/Parentesco:/i)).toBeInTheDocument();
     expect(screen.getByText(/Falta 40%/i)).toBeInTheDocument();
 
