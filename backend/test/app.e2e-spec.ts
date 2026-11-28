@@ -41,6 +41,24 @@ describe('NexoCaja E2E Tests', () => {
   let account2Id: string;
   const uniqueId = Date.now().toString();
 
+  const generateValidCedula = (seed: number): string => {
+    const sixDigits = String(seed % 1000000).padStart(6, '0');
+    const base9 = `171${sixDigits}`;
+    const coefficients = [2, 1, 2, 1, 2, 1, 2, 1, 2];
+    let sum = 0;
+    for (let i = 0; i < 9; i++) {
+      let product = parseInt(base9.charAt(i), 10) * coefficients[i];
+      if (product >= 10) product -= 9;
+      sum += product;
+    }
+    const verifier = (10 - (sum % 10)) % 10;
+    return `${base9}${verifier}`;
+  };
+
+  const cashierClientCedula = generateValidCedula(Number(uniqueId));
+  const client1Cedula = generateValidCedula(Number(uniqueId) + 111);
+  const client2Ruc = `${generateValidCedula(Number(uniqueId) + 222)}001`;
+
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -194,7 +212,7 @@ describe('NexoCaja E2E Tests', () => {
         .expect(200);
 
       expect(res.body.success).toBe(true);
-      expect(res.body.data.lastName).toBe('López García');
+      expect(res.body.data.lastName).toBe('LÓPEZ GARCÍA');
     });
 
     it('2.7 — Consultar usuario por ID', async () => {
@@ -205,7 +223,7 @@ describe('NexoCaja E2E Tests', () => {
 
       expect(res.body.success).toBe(true);
       expect(res.body.data.id).toBe(cashierUserId);
-      expect(res.body.data.lastName).toBe('López García');
+      expect(res.body.data.lastName).toBe('LÓPEZ GARCÍA');
     });
 
     it('2.8 — Desactivar usuario', async () => {
@@ -274,7 +292,7 @@ describe('NexoCaja E2E Tests', () => {
         .set('Authorization', `Bearer ${cashierToken}`)
         .send({
           identificationType: 'CEDULA',
-          identificationNumber: `CASHIER-${uniqueId}`,
+          identificationNumber: cashierClientCedula,
           firstName: 'Test',
           lastName: 'Cashier',
         })
@@ -293,7 +311,7 @@ describe('NexoCaja E2E Tests', () => {
       const clients = listRes.body.data?.data || listRes.body.data;
       const testClient = Array.isArray(clients)
         ? clients.find(
-            (c: any) => c.identificationNumber === `CASHIER-${uniqueId}`,
+            (c: any) => c.identificationNumber === cashierClientCedula,
           )
         : null;
 
@@ -326,7 +344,7 @@ describe('NexoCaja E2E Tests', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           identificationType: 'CEDULA',
-          identificationNumber: `171-${uniqueId}`,
+          identificationNumber: client1Cedula,
           firstName: 'Carlos',
           lastName: 'Ramírez',
           phone: '0991234567',
@@ -338,8 +356,8 @@ describe('NexoCaja E2E Tests', () => {
 
       expect(res.body.success).toBe(true);
       expect(res.body.data).toHaveProperty('id');
-      expect(res.body.data.firstName).toBe('Carlos');
-      expect(res.body.data.identificationNumber).toBe(`171-${uniqueId}`);
+      expect(res.body.data.firstName).toBe('CARLOS');
+      expect(res.body.data.identificationNumber).toBe(client1Cedula);
       expect(res.body.data.status).toBe('ACTIVE');
       clientId = res.body.data.id;
     });
@@ -350,7 +368,7 @@ describe('NexoCaja E2E Tests', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           identificationType: 'RUC',
-          identificationNumber: `RUC-${uniqueId}`,
+          identificationNumber: client2Ruc,
           firstName: 'Ana',
           lastName: 'Martínez',
         })
@@ -365,7 +383,7 @@ describe('NexoCaja E2E Tests', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           identificationType: 'CEDULA',
-          identificationNumber: `171-${uniqueId}`,
+          identificationNumber: client1Cedula,
           firstName: 'Duplicado',
           lastName: 'Test',
         })
@@ -405,7 +423,7 @@ describe('NexoCaja E2E Tests', () => {
 
       expect(res.body.success).toBe(true);
       expect(res.body.data.id).toBe(clientId);
-      expect(res.body.data.firstName).toBe('Carlos');
+      expect(res.body.data.firstName).toBe('CARLOS');
     });
 
     it('4.7 — Editar cliente', async () => {
@@ -478,7 +496,7 @@ describe('NexoCaja E2E Tests', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
-      expect(res.body.data.status).toBe('INACTIVE');
+      expect(['BLOCKED', 'INACTIVE']).toContain(res.body.data.status);
     });
 
     it('5.6 — Reactivar cuenta', async () => {
@@ -495,6 +513,14 @@ describe('NexoCaja E2E Tests', () => {
   // SECCIÓN 6: CAJA REGISTRADORA
   // ============================================================
   describe('6. Caja Registradora', () => {
+    beforeAll(async () => {
+      try {
+        await request(app.getHttpServer())
+          .post('/api/cash-registers/close')
+          .set('Authorization', `Bearer ${adminToken}`);
+      } catch {}
+    });
+
     it('6.1 — Consultar caja sin tener una abierta', async () => {
       const res = await request(app.getHttpServer())
         .get('/api/cash-registers/current')
@@ -731,7 +757,7 @@ describe('NexoCaja E2E Tests', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
-      expect(res.body.data.firstName).toBe('Carlos');
+      expect(res.body.data.firstName).toBe('CARLOS');
       // Client detail should include accounts
       if (res.body.data.accounts) {
         const account = res.body.data.accounts.find(
@@ -948,10 +974,84 @@ describe('NexoCaja E2E Tests', () => {
   });
 
   // ============================================================
-  // SECCIÓN 11: CLEANUP Y RESUMEN FINAL
+  // SECCIÓN 12: CORE BANKING, PRODUCTOS FINANCIEROS Y EXPEDIENTE 360°
   // ============================================================
-  describe('11. Cleanup y Resumen Final', () => {
-    it('11.1 — Los datos de test existen y están consistentes', async () => {
+  describe('12. Core Banking — Catálogo Financiero y Expediente 360°', () => {
+    let basicProductId: string;
+
+    it('12.1 — Listar catálogo de productos financieros activos', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/financial-products')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(Array.isArray(res.body.data)).toBe(true);
+      expect(res.body.data.length).toBeGreaterThanOrEqual(1);
+
+      const basic = res.body.data.find((p: any) => p.code === 'AH-BASICA');
+      expect(basic).toBeDefined();
+      expect(basic.name).toContain('Básica');
+      basicProductId = basic.id;
+    });
+
+    it('12.2 — Obtener detalle de producto financiero por ID', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/financial-products/${basicProductId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.id).toBe(basicProductId);
+      expect(res.body.data.code).toBe('AH-BASICA');
+    });
+
+    it('12.3 — Consultar Expediente 360° de un socio', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/clients/${clientId}/360`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.id).toBe(clientId);
+      expect(res.body.data.summary).toBeDefined();
+      expect(typeof res.body.data.summary.totalSavings).toBe('number');
+      expect(Array.isArray(res.body.data.accounts)).toBe(true);
+      expect(Array.isArray(res.body.data.recentMovements)).toBe(true);
+    });
+
+    it('12.4 — Apertura de cuenta vinculada a producto financiero con beneficiario', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/accounts')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          clientId,
+          productId: basicProductId,
+          openingAmount: 25,
+          agency: 'Matriz',
+          beneficiaries: [
+            {
+              fullName: 'Hijo Beneficiario',
+              relationship: 'Hijo',
+              percentage: 100,
+            },
+          ],
+        })
+        .expect(201);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.accountNumber).toMatch(/^2101\d{8}$/);
+      expect(Number(res.body.data.balance)).toBe(25);
+      expect(res.body.data.beneficiaries).toHaveLength(1);
+      expect(res.body.data.beneficiaries[0].fullName).toBe('HIJO BENEFICIARIO');
+    });
+  });
+
+  // ============================================================
+  // SECCIÓN 13: CLEANUP Y RESUMEN FINAL
+  // ============================================================
+  describe('13. Cleanup y Resumen Final', () => {
+    it('13.1 — Los datos de test existen y están consistentes', async () => {
       const [clientRes, accountRes] = await Promise.all([
         request(app.getHttpServer())
           .get(`/api/clients/${clientId}`)

@@ -2,9 +2,12 @@ import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import LoginPage from '@/features/auth/LoginPage';
 import DashboardPage from '@/features/dashboard/DashboardPage';
+import ModulesHubPage from '@/features/dashboard/ModulesHubPage';
 import UsersPage from '@/features/users/UsersPage';
 import ClientsPage from '@/features/clients/ClientsPage';
+import ClientProfilePage from '@/features/clients/ClientProfilePage';
 import AccountsPage from '@/features/accounts/AccountsPage';
+import AccountDetailPage from '@/features/accounts/AccountDetailPage';
 import CashRegisterPage from '@/features/cash-register/CashRegisterPage';
 import MovementsPage from '@/features/movements/MovementsPage';
 import ReportsPage from '@/features/reports/ReportsPage';
@@ -40,22 +43,45 @@ export default function AppRoutes() {
           </PublicRoute>
         }
       />
+      {/* Hub Route */}
       <Route
         path="/"
+        element={
+          <ProtectedRoute>
+            <ModulesHubPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Main App Routes (Sidebar Layout) */}
+      <Route
+        path="/app"
         element={
           <ProtectedRoute>
             <MainLayout />
           </ProtectedRoute>
         }
       >
-        <Route index element={<DashboardPage />} />
+        <Route path="dashboard" element={<DashboardPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="clients" element={<ClientsPage />} />
+        <Route path="clients/:id" element={<ClientProfilePage />} />
         <Route path="accounts" element={<AccountsPage />} />
+        <Route path="accounts/:id" element={<AccountDetailPage />} />
         <Route path="cash-register" element={<CashRegisterPage />} />
         <Route path="movements" element={<MovementsPage />} />
         <Route path="reports" element={<ReportsPage />} />
       </Route>
+
+      {/* Top-level compatibility redirects */}
+      <Route path="/dashboard" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/users" element={<Navigate to="/app/users" replace />} />
+      <Route path="/clients" element={<Navigate to="/app/clients" replace />} />
+      <Route path="/accounts" element={<Navigate to="/app/accounts" replace />} />
+      <Route path="/cash-register" element={<Navigate to="/app/cash-register" replace />} />
+      <Route path="/movements" element={<Navigate to="/app/movements" replace />} />
+      <Route path="/reports" element={<Navigate to="/app/reports" replace />} />
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

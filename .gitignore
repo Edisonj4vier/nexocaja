@@ -1,19 +1,39 @@
+# Dependencias y empaquetado
 node_modules
-
 dist
+dist-ssr
+build
+.pnpm-store
 
-coverage
+# Cachés de compilación e incremental builds
+*.tsbuildinfo
 
+# Variables de entorno (protege credenciales locales y de Neon/Render)
 .env
+.env.*
+!.env.example
 
+# Logs y cobertura de tests
+logs
 *.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+coverage
+.nyc_output
 
-.vscode
+# Artefactos generados por Cypress al fallar o grabar
+frontend/cypress/screenshots
+frontend/cypress/videos
 
-.idea
-
-.DS_Store
-
+# Base de datos local y Prisma generado
 postgres_data
-
 /generated/prisma
+
+# Editores, Sistema Operativo (Windows/Mac) y Agentes IA
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+desktop.ini
+.agents

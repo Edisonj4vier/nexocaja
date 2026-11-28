@@ -19,20 +19,30 @@ export const useClients = () => {
       setIsLoading(true);
       setError(null);
       const response = await api.get('/clients', { params });
-      const responseData = response.data.data;
+      const result = response.data;
 
-      if (responseData && Array.isArray(responseData.data)) {
-        setClients(responseData.data);
+      if (result && Array.isArray(result.data)) {
+        setClients(result.data);
+        const meta = result.meta || {};
         setPagination({
-          total: responseData.total || 0,
-          page: responseData.page || 1,
-          lastPage: responseData.lastPage || 1,
+          total: meta.total ?? result.data.length,
+          page: meta.page ?? 1,
+          lastPage: meta.totalPages ?? meta.lastPage ?? 1,
         });
-      } else if (Array.isArray(responseData)) {
-        setClients(responseData);
-        setPagination({ total: responseData.length, page: 1, lastPage: 1 });
+      } else if (result?.data && Array.isArray(result.data.data)) {
+        setClients(result.data.data);
+        const meta = result.data.meta || {};
+        setPagination({
+          total: meta.total ?? result.data.data.length,
+          page: meta.page ?? 1,
+          lastPage: meta.totalPages ?? meta.lastPage ?? 1,
+        });
+      } else if (Array.isArray(result)) {
+        setClients(result);
+        setPagination({ total: result.length, page: 1, lastPage: 1 });
       } else {
         setClients([]);
+        setPagination({ total: 0, page: 1, lastPage: 1 });
       }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al cargar clientes');
@@ -41,17 +51,28 @@ export const useClients = () => {
     }
   }, []);
 
+  const sanitizePayload = (data: any) => {
+    const cleaned: Record<string, any> = {};
+    for (const [key, value] of Object.entries(data)) {
+      if (value !== '' && value !== null && value !== undefined) {
+        cleaned[key] = value;
+      }
+    }
+    return cleaned;
+  };
+
   const createClient = async (data: any) => {
     try {
       setIsLoading(true);
       setError(null);
-      await api.post('/clients', data);
+      const payload = sanitizePayload(data);
+      const response = await api.post('/clients', payload);
       await fetchClients();
-      return true;
+      return response.data;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al crear cliente');
       setIsLoading(false);
-      return false;
+      return null;
     }
   };
 
@@ -59,13 +80,30 @@ export const useClients = () => {
     try {
       setIsLoading(true);
       setError(null);
-      await api.patch(`/clients/${id}`, data);
+      const payload = sanitizePayload(data);
+      const response = await api.patch(`/clients/${id}`, payload);
       await fetchClients();
-      return true;
+      return response.data;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al actualizar cliente');
       setIsLoading(false);
-      return false;
+      return null;
+    }
+  };
+
+  const exportClients = async (format: 'excel' | 'pdf', params?: Record<string, any>) => {
+    try {
+      setIsLoading(true);
+      const response = await api.get(`/clients/export/${format}`, {
+        params,
+        responseType: 'blob',
+      });
+      return response.data;
+    } catch (err: any) {
+      setError('Error al exportar clientes');
+      return null;
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -77,5 +115,6 @@ export const useClients = () => {
     fetchClients,
     createClient,
     updateClient,
+    exportClients,
   };
 };

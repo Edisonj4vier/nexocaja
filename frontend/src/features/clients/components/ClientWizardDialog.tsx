@@ -1,0 +1,1320 @@
+import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import type { Client } from '@/types';
+import {
+  User,
+  Phone,
+  Briefcase,
+  ShieldCheck,
+  ChevronLeft,
+  ChevronRight,
+  CheckCircle2,
+  AlertCircle,
+} from 'lucide-react';
+import { validateIdentification, ECUADOR_DPA, getLocationByProvinceName } from '@/utils/ecuadorianIdValidator';
+import { cn } from '@/lib/utils';
+import { UppercaseInput } from '@/components/ui/uppercase-input';
+
+const clientSchema = z
+  .object({
+    personType: z.enum(['NATURAL', 'LEGAL']),
+    identificationType: z.string().min(1, 'Seleccione tipo de identificación'),
+    identificationNumber: z.string().min(1, 'El número de identificación es requerido'),
+    firstName: z.string().min(2, 'El nombre debe tener al menos 2 caracteres'),
+    lastName: z.string().min(2, 'El apellido debe tener al menos 2 caracteres'),
+    birthDate: z.string().optional(),
+    gender: z.string().optional(),
+    maritalStatus: z.string().optional(),
+    nationality: z.string().default('Ecuatoriana'),
+
+    phone: z
+      .string()
+      .min(1, 'El celular es requerido')
+      .regex(/^09\d{8}$/, 'El celular debe tener 10 dígitos y empezar con 09 (ej. 0991234567)'),
+    secondaryPhone: z
+      .string()
+      .optional()
+      .refine((val) => !val || /^\d{7,10}$/.test(val), 'El teléfono secundario debe tener entre 7 y 10 dígitos numéricos'),
+    email: z
+      .string()
+      .email('Email inválido')
+      .optional()
+      .or(z.literal(''))
+      .transform((val) => (val ? val.trim().toLowerCase() : '')),
+    province: z.string().optional(),
+    city: z.string().optional(),
+    parish: z.string().optional(),
+    address: z.string().optional(),
+    addressReference: z.string().optional(),
+
+    occupation: z.string().optional(),
+    profession: z.string().optional(),
+    employerCompany: z.string().optional(),
+    monthlyIncome: z.coerce.number().min(0, 'El ingreso mensual debe ser mayor o igual a 0').default(0),
+    economicActivity: z.string().optional(),
+    workAddress: z.string().optional(),
+    emergencyContactName: z.string().optional(),
+    emergencyContactRelationship: z.string().optional(),
+    emergencyContactPhone: z.string().optional(),
+
+    memberType: z.string().default('ACTIVO'),
+    agency: z.string().default('Matriz'),
+    totalContributions: z.coerce.number().min(0, 'El monto debe ser mayor o igual a 0').default(0),
+  })
+  .superRefine((data, ctx) => {
+    const valResult = validateIdentification(data.identificationType, data.identificationNumber);
+    if (!valResult.isValid) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['identificationNumber'],
+        message: valResult.error || 'Número de identificación no válido',
+      });
+    }
+
+    if (data.personType === 'LEGAL') {
+      if (!data.lastName || data.lastName.trim().length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['lastName'],
+          message: 'La Razón Social debe tener al menos 3 caracteres',
+        });
+      }
+      if (!data.firstName || data.firstName.trim().length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['firstName'],
+          message: 'El nombre del Representante Legal es requerido',
+        });
+      }
+    }
+  });
+
+type ClientFormValues = z.infer<typeof clientSchema>;
+
+interface ClientWizardDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  client: Client | null;
+  onSubmit: (data: any) => Promise<void>;
+  isLoading: boolean;
+}
+
+const STEPS = [
+  { id: 1, title: 'Datos Personales', icon: User },
+  { id: 2, title: 'Contacto y Domicilio', icon: Phone },
+  { id: 3, title: 'Socioeconómico', icon: Briefcase },
+  { id: 4, title: 'Afiliación de Socio', icon: ShieldCheck },
+];
+
+export function ClientWizardDialog({
+  open,
+  onOpenChange,
+  client,
+  onSubmit,
+  isLoading,
+}: ClientWizardDialogProps) {
+  const [currentStep, setCurrentStep] = useState(1);
+
+  const form = useForm<ClientFormValues>({
+    resolver: zodResolver(clientSchema) as any,
+    defaultValues: {
+      personType: 'NATURAL',
+      identificationType: 'Cédula',
+      identificationNumber: '',
+      firstName: '',
+      lastName: '',
+      birthDate: '',
+      gender: 'MASCULINO',
+      maritalStatus: 'SOLTERO',
+      nationality: 'Ecuatoriana',
+      phone: '',
+      secondaryPhone: '',
+      email: '',
+      province: 'Pichincha',
+      city: 'Quito',
+      parish: 'Iñaquito',
+      address: '',
+      addressReference: '',
+      occupation: '',
+      profession: '',
+      employerCompany: '',
+      monthlyIncome: '' as any,
+      economicActivity: '',
+      workAddress: '',
+      emergencyContactName: '',
+      emergencyContactRelationship: '',
+      emergencyContactPhone: '',
+      memberType: 'ACTIVO',
+      agency: 'Matriz',
+      totalContributions: '' as any,
+    },
+  });
+
+  const personType = form.watch('personType') || 'NATURAL';
+  const isLegal = personType === 'LEGAL';
+
+  useEffect(() => {
+    if (open) {
+      setCurrentStep(1);
+      if (client) {
+        form.reset({
+          personType: client.personType || 'NATURAL',
+          identificationType: client.identificationType || 'Cédula',
+          identificationNumber: client.identificationNumber || '',
+          firstName: client.firstName || '',
+          lastName: client.lastName || '',
+          birthDate: client.birthDate ? client.birthDate.split('T')[0] : '',
+          gender: client.gender || 'MASCULINO',
+          maritalStatus: client.maritalStatus || 'SOLTERO',
+          nationality: client.nationality || 'Ecuatoriana',
+          phone: client.phone || '',
+          secondaryPhone: client.secondaryPhone || '',
+          email: client.email || '',
+          province: client.province || 'Pichincha',
+          city: client.city || 'Quito',
+          parish: client.parish || '',
+          address: client.address || '',
+          addressReference: client.addressReference || '',
+          occupation: client.occupation || '',
+          profession: client.profession || '',
+          employerCompany: client.employerCompany || '',
+          monthlyIncome: client.monthlyIncome && Number(client.monthlyIncome) > 0 ? Number(client.monthlyIncome) : ('' as any),
+          economicActivity: client.economicActivity || '',
+          workAddress: client.workAddress || '',
+          emergencyContactName: client.emergencyContactName || '',
+          emergencyContactRelationship: client.emergencyContactRelationship || '',
+          emergencyContactPhone: client.emergencyContactPhone || '',
+          memberType: client.memberType || 'ACTIVO',
+          agency: client.agency || 'Matriz',
+          totalContributions: client.totalContributions && Number(client.totalContributions) > 0 ? Number(client.totalContributions) : ('' as any),
+        });
+      } else {
+        form.reset();
+      }
+    }
+  }, [open, client, form]);
+
+  const handleNextStep = async () => {
+    let isValid = false;
+    if (currentStep === 1) {
+      isValid = await form.trigger([
+        'personType',
+        'identificationType',
+        'identificationNumber',
+        'firstName',
+        'lastName',
+      ]);
+    } else if (currentStep === 2) {
+      isValid = await form.trigger(['phone', 'email']);
+    } else if (currentStep === 3) {
+      isValid = await form.trigger(['monthlyIncome']);
+    } else {
+      isValid = true;
+    }
+
+    if (isValid && currentStep < 4) {
+      setCurrentStep((prev) => prev + 1);
+    }
+  };
+
+  const handlePrevStep = () => {
+    if (currentStep > 1) {
+      setCurrentStep((prev) => prev - 1);
+    }
+  };
+
+  const onFormSubmit = async (values: ClientFormValues) => {
+    await onSubmit(values);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader className="border-b border-slate-100 dark:border-zinc-800 pb-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <User className="w-5 h-5 text-emerald-600 shrink-0" />
+            <DialogTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+              {client ? 'Actualizar Ficha de Socio' : 'Registro de Nuevo Socio'}
+            </DialogTitle>
+            <Badge
+              variant="outline"
+              className="text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold px-2 py-0.5"
+            >
+              Paso {currentStep} de 4
+            </Badge>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+            Expediente integral del socio para operaciones de ahorro, créditos y aportaciones.
+          </p>
+
+          <div className="grid grid-cols-4 gap-2 pt-2.5">
+            {STEPS.map((step) => {
+              const isActive = currentStep === step.id;
+              const isCompleted = currentStep > step.id;
+
+              return (
+                <button
+                  type="button"
+                  key={step.id}
+                  onClick={() => setCurrentStep(step.id)}
+                  className={cn(
+                    'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-left cursor-pointer select-none',
+                    isActive
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
+                      : isCompleted
+                      ? 'text-slate-700 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700'
+                      : 'text-slate-400 opacity-60 hover:opacity-80'
+                  )}
+                >
+                  <div
+                    className={cn(
+                      'w-5 h-5 rounded-full flex items-center justify-center text-[10px] shrink-0 font-bold',
+                      isCompleted
+                        ? 'bg-emerald-600 text-white'
+                        : isActive
+                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300'
+                        : 'bg-slate-200 dark:bg-zinc-700 text-slate-500'
+                    )}
+                  >
+                    {isCompleted ? <CheckCircle2 className="w-3.5 h-3.5" /> : step.id}
+                  </div>
+                  <span className="hidden sm:inline truncate">{step.title}</span>
+                </button>
+              );
+            })}
+          </div>
+        </DialogHeader>
+
+        <Form {...form}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                e.stopPropagation();
+                if (currentStep < 4) {
+                  handleNextStep();
+                }
+              }
+            }}
+            className="space-y-6 pt-2"
+          >
+            {/* STEP 1: INFORMACIÓN PERSONAL */}
+            {currentStep === 1 && (
+              <div className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="personType"
+                  render={({ field }) => (
+                    <FormItem className="space-y-1">
+                      <FormLabel className="text-xs font-semibold">Tipo de Persona *</FormLabel>
+                      <div className="flex gap-2 pt-1">
+                        <Button
+                          type="button"
+                          variant={field.value === 'NATURAL' ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => field.onChange('NATURAL')}
+                          className={`text-xs h-8 ${
+                            field.value === 'NATURAL'
+                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          Persona Natural
+                        </Button>
+                        <Button
+                          type="button"
+                          variant={field.value === 'LEGAL' ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => {
+                            field.onChange('LEGAL');
+                            if (form.getValues('identificationType') === 'Cédula') {
+                              form.setValue('identificationType', 'RUC');
+                            }
+                          }}
+                          className={`text-xs h-8 ${
+                            field.value === 'LEGAL'
+                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          Persona Jurídica (Empresa/Organización)
+                        </Button>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="identificationType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">Tipo de Identificación *</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger className="h-9">
+                              <SelectValue placeholder="Seleccione" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Cédula">Cédula de Identidad</SelectItem>
+                            <SelectItem value="RUC">RUC</SelectItem>
+                            <SelectItem value="Pasaporte">Pasaporte</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="identificationNumber"
+                    render={({ field }) => {
+                      const selectedIdType = form.watch('identificationType') || 'Cédula';
+                      const valResult = validateIdentification(selectedIdType, field.value);
+                      const isComplete =
+                        (selectedIdType === 'Cédula' && field.value.length === 10) ||
+                        (selectedIdType === 'RUC' && field.value.length === 13);
+
+                      const handleNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+                        let val = e.target.value;
+                        if (selectedIdType === 'Cédula') {
+                          val = val.replace(/\D/g, '').slice(0, 10);
+                        } else if (selectedIdType === 'RUC') {
+                          val = val.replace(/\D/g, '').slice(0, 13);
+                        } else if (selectedIdType === 'Pasaporte') {
+                          val = val.replace(/[^a-zA-Z0-9]/g, '').slice(0, 20);
+                        }
+                        field.onChange(val);
+
+                        const isCedulaComplete = selectedIdType === 'Cédula' && val.length === 10;
+                        const isRucComplete = selectedIdType === 'RUC' && val.length === 13;
+
+                        if (isCedulaComplete || isRucComplete) {
+                          const check = validateIdentification(selectedIdType, val);
+                          if (check.isValid && check.province) {
+                            form.setValue('province', check.province, { shouldValidate: true, shouldDirty: true });
+                            if (check.city) {
+                              form.setValue('city', check.city, { shouldValidate: true, shouldDirty: true });
+                            }
+                            if (check.parish) {
+                              form.setValue('parish', check.parish, { shouldValidate: true, shouldDirty: true });
+                            }
+                          }
+                        }
+                      };
+
+                      return (
+                        <FormItem>
+                          <div className="flex items-center justify-between">
+                            <FormLabel className="text-xs font-semibold">Número de Identificación *</FormLabel>
+                            {selectedIdType === 'Cédula' && (
+                              <span className="text-[10px] text-slate-400 font-mono">
+                                {field.value?.length || 0}/10 dígitos
+                              </span>
+                            )}
+                            {selectedIdType === 'RUC' && (
+                              <span className="text-[10px] text-slate-400 font-mono">
+                                {field.value?.length || 0}/13 dígitos
+                              </span>
+                            )}
+                          </div>
+                          <FormControl>
+                            <Input
+                              placeholder={
+                                selectedIdType === 'Cédula'
+                                  ? '10 dígitos (ej. 1752466951)'
+                                  : selectedIdType === 'RUC'
+                                  ? '13 dígitos (ej. 1752466951001)'
+                                  : 'Pasaporte alfanumérico'
+                              }
+                              {...field}
+                              onChange={handleNumberChange}
+                              className={`h-9 font-mono transition-colors ${
+                                isComplete && valResult.isValid
+                                  ? 'border-emerald-500 focus-visible:ring-emerald-500 bg-emerald-50/20'
+                                  : isComplete && !valResult.isValid
+                                  ? 'border-rose-500 focus-visible:ring-rose-500 bg-rose-50/20'
+                                  : ''
+                              }`}
+                            />
+                          </FormControl>
+
+                          {field.value && field.value.length > 0 && (
+                            <div className="mt-1">
+                              {isComplete && valResult.isValid && (
+                                <div className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 animate-in fade-in">
+                                  <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-emerald-500" />
+                                  <span>
+                                    {selectedIdType} válida
+                                    {valResult.province ? ` • ${valResult.province}` : ''}
+                                    {valResult.city ? ` • ${valResult.city}` : ''}
+                                    {valResult.parish ? ` (${valResult.parish})` : ''}
+                                  </span>
+                                </div>
+                              )}
+                              {isComplete && !valResult.isValid && (
+                                <div className="text-[11px] font-medium text-rose-600 dark:text-rose-400 flex items-center gap-1.5 animate-in fade-in">
+                                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 text-rose-500" />
+                                  <span>{valResult.error}</span>
+                                </div>
+                              )}
+                              {!isComplete && selectedIdType === 'Cédula' && (
+                                <div className="text-[10px] text-slate-400">
+                                  Faltan {10 - field.value.length} dígitos para completar la cédula
+                                </div>
+                              )}
+                              {!isComplete && selectedIdType === 'RUC' && (
+                                <div className="text-[10px] text-slate-400">
+                                  Faltan {13 - field.value.length} dígitos para completar el RUC
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          <FormMessage />
+                        </FormItem>
+                      );
+                    }}
+                  />
+                </div>
+
+                {isLegal ? (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="lastName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs font-semibold">Razón Social *</FormLabel>
+                            <FormControl>
+                              <UppercaseInput
+                                placeholder="EJ. AGROEXPORTADORA ANDINA S.A."
+                                {...field}
+                                className="h-9"
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="employerCompany"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs font-semibold">Nombre Comercial (Opcional)</FormLabel>
+                            <FormControl>
+                              <UppercaseInput
+                                placeholder="EJ. ANDINA EXPORT"
+                                {...field}
+                                className="h-9"
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 space-y-3">
+                      <p className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                        Representante Legal Acreditado
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <FormField
+                          control={form.control}
+                          name="firstName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-[11px] font-semibold">
+                                Nombres y Apellidos del Representante *
+                              </FormLabel>
+                              <FormControl>
+                                <UppercaseInput
+                                  placeholder="EJ. PÉREZ GÓMEZ JUAN CARLOS"
+                                  {...field}
+                                  className="h-8 text-xs"
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="emergencyContactPhone"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-[11px]">Cédula del Representante</FormLabel>
+                              <FormControl>
+                                <Input
+                                  placeholder="10 dígitos (ej. 1712345678)"
+                                  {...field}
+                                  maxLength={10}
+                                  onChange={(e) => {
+                                    const val = e.target.value.replace(/\D/g, '').slice(0, 10);
+                                    field.onChange(val);
+                                  }}
+                                  className="h-8 text-xs font-mono"
+                                />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="lastName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold">Apellidos *</FormLabel>
+                          <FormControl>
+                            <UppercaseInput
+                              placeholder="Ej. Pérez Gómez"
+                              {...field}
+                              className="h-9"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="firstName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold">Nombres *</FormLabel>
+                          <FormControl>
+                            <UppercaseInput
+                              placeholder="Ej. Edison Javier"
+                              {...field}
+                              className="h-9"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                )}
+
+                <div className={cn('grid gap-4', isLegal ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3')}>
+                  <FormField
+                    control={form.control}
+                    name="birthDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">
+                          {isLegal ? 'Fecha de Constitución' : 'Fecha de Nacimiento'}
+                        </FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} className="h-9" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {!isLegal && (
+                    <>
+                      <FormField
+                        control={form.control}
+                        name="gender"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs font-semibold">Género</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                              <FormControl>
+                                <SelectTrigger className="h-9">
+                                  <SelectValue placeholder="Seleccione" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="MASCULINO">Masculino</SelectItem>
+                                <SelectItem value="FEMENINO">Femenino</SelectItem>
+                                <SelectItem value="OTRO">Otro</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="maritalStatus"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs font-semibold">Estado Civil</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                              <FormControl>
+                                <SelectTrigger className="h-9">
+                                  <SelectValue placeholder="Seleccione" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="SOLTERO">Soltero/a</SelectItem>
+                                <SelectItem value="CASADO">Casado/a</SelectItem>
+                                <SelectItem value="UNION_LIBRE">Unión Libre</SelectItem>
+                                <SelectItem value="DIVORCIADO">Divorciado/a</SelectItem>
+                                <SelectItem value="VIUDO">Viudo/a</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* STEP 2: CONTACTO Y DOMICILIO */}
+            {currentStep === 2 && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="phone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <div className="flex items-center justify-between">
+                          <FormLabel className="text-xs font-semibold">Celular Principal *</FormLabel>
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            {field.value?.length || 0}/10 dígitos (09...)
+                          </span>
+                        </div>
+                        <FormControl>
+                          <Input
+                            placeholder="Ej. 0991234567"
+                            {...field}
+                            maxLength={10}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/\D/g, '').slice(0, 10);
+                              field.onChange(val);
+                            }}
+                            className="h-9 font-mono"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="secondaryPhone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">Teléfono Secundario / Convencional</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="Ej. 022233444"
+                            {...field}
+                            maxLength={10}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/\D/g, '').slice(0, 10);
+                              field.onChange(val);
+                            }}
+                            className="h-9 font-mono"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold">Correo Electrónico</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="email"
+                          placeholder="ejemplo@correo.com"
+                          {...field}
+                          className="h-9 lowercase"
+                          onChange={(e) => field.onChange(e.target.value.toLowerCase().trim())}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="province"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">Provincia</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="Ej. Pichincha"
+                            {...field}
+                            list="provinces-list"
+                            className="h-9"
+                            onChange={(e) => {
+                              const newProv = e.target.value;
+                              field.onChange(newProv);
+                              const loc = getLocationByProvinceName(newProv);
+                              if (loc) {
+                                form.setValue('city', loc.city, { shouldValidate: true, shouldDirty: true });
+                                form.setValue('parish', loc.parish, { shouldValidate: true, shouldDirty: true });
+                              }
+                            }}
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="city"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">Ciudad / Cantón</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Ej. Quito" {...field} list="cities-list" className="h-9" />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="parish"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">Parroquia</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Ej. Iñaquito" {...field} list="parishes-list" className="h-9" />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <datalist id="provinces-list">
+                  {Object.values(ECUADOR_DPA).map((dpa) => (
+                    <option key={dpa.province} value={dpa.province} />
+                  ))}
+                </datalist>
+                <datalist id="cities-list">
+                  {(getLocationByProvinceName(form.watch('province') || '')?.cantons || []).map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+                <datalist id="parishes-list">
+                  {(() => {
+                    const currentDpa = getLocationByProvinceName(form.watch('province') || '');
+                    return currentDpa ? (
+                      <>
+                        <option value={currentDpa.parish} />
+                        <option value="Central" />
+                        <option value="Matriz" />
+                        <option value="Urbana" />
+                      </>
+                    ) : null;
+                  })()}
+                </datalist>
+
+                <FormField
+                  control={form.control}
+                  name="address"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold">Dirección de Domicilio</FormLabel>
+                      <FormControl>
+                        <UppercaseInput
+                          placeholder="Calle Principal y Secundaria, N° de casa"
+                          {...field}
+                          className="h-9"
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="addressReference"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold">Referencia de Ubicación</FormLabel>
+                      <FormControl>
+                        <UppercaseInput
+                          placeholder="Frente a la farmacia / diagonal a la iglesia"
+                          {...field}
+                          className="h-9"
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              </div>
+            )}
+
+            {currentStep === 3 && (
+              <div className="space-y-4">
+                {!isLegal && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="occupation"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold">Ocupación / Cargo</FormLabel>
+                          <FormControl>
+                            <UppercaseInput
+                              placeholder="Ej. Empleado privado / Comerciante"
+                              {...field}
+                              className="h-9"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="profession"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold">Profesión</FormLabel>
+                          <FormControl>
+                            <UppercaseInput placeholder="Ej. Ingeniero / Bachiller" {...field} className="h-9" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {!isLegal && (
+                    <FormField
+                      control={form.control}
+                      name="employerCompany"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold">Empresa / Empleador</FormLabel>
+                          <FormControl>
+                            <UppercaseInput placeholder="Nombre de la empresa o negocio" {...field} className="h-9" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  )}
+
+                  <FormField
+                    control={form.control}
+                    name="monthlyIncome"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">
+                          {isLegal ? 'Facturación / Ingresos Mensuales Estimados (USD)' : 'Ingresos Mensuales Estimados (USD)'}
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder="Ej. 850.00"
+                            {...field}
+                            value={field.value ?? ''}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => {
+                              let val = e.target.value;
+                              if (val.length > 1 && val.startsWith('0') && val[1] !== '.') {
+                                val = val.replace(/^0+/, '') || '0';
+                                e.target.value = val;
+                              }
+                              field.onChange(val === '' ? '' : Number(val));
+                            }}
+                            className="h-9"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {isLegal && (
+                    <FormField
+                      control={form.control}
+                      name="occupation"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold">Giro del Negocio</FormLabel>
+                          <FormControl>
+                            <UppercaseInput placeholder="EJ. COMERCIALIZACIÓN Y VENTA" {...field} className="h-9" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="economicActivity"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">
+                          {isLegal ? 'Actividad Económica Principal (SEPS)' : 'Origen Principal de Fondos (SEPS / UAFE)'}
+                        </FormLabel>
+                        <FormControl>
+                          <UppercaseInput
+                            placeholder={isLegal ? 'EJ. COMERCIO AL POR MAYOR' : 'EJ. SUELDOS Y SALARIOS'}
+                            list="economic-activities-list"
+                            {...field}
+                            className="h-9"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="workAddress"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">
+                          {isLegal ? 'Dirección del Establecimiento' : 'Dirección del Trabajo / Negocio'}
+                        </FormLabel>
+                        <FormControl>
+                          <UppercaseInput
+                            placeholder="Calle Principal, Secundaria, N° de local"
+                            {...field}
+                            className="h-9"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <datalist id="economic-activities-list">
+                  <option value="SUELDOS Y SALARIOS / RELACIÓN DE DEPENDENCIA" />
+                  <option value="COMERCIO AL POR MAYOR Y MENOR" />
+                  <option value="SERVICIOS PROFESIONALES / TÉCNICOS" />
+                  <option value="PRODUCCIÓN AGRÍCOLA Y GANADERA" />
+                  <option value="CONSTRUCCIÓN Y AFINES" />
+                  <option value="TRANSPORTE Y LOGÍSTICA" />
+                  <option value="JUBILACIÓN / PENSIONES" />
+                  <option value="REMESAS FAMILIARES DEL EXTERIOR" />
+                  <option value="ACTIVIDAD COMUNITARIA / ARTESANAL" />
+                  <option value="OTRA ACTIVIDAD LÍCITA" />
+                </datalist>
+
+                <div className="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-300 space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Declaración de Origen Lícito de Fondos (Ley UAFE / SEPS)</span>
+                  </div>
+                  <p className="text-[10px] text-emerald-700/90 dark:text-emerald-400/90 leading-relaxed">
+                    El socio o su representante certifica que los fondos y aportaciones manejados en la Cooperativa provienen de actividades lícitas y verificables.
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 space-y-3">
+                  <p className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                    Contacto de Emergencia / Referencia Familiar
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <FormField
+                      control={form.control}
+                      name="emergencyContactName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[11px]">Nombres y Apellidos</FormLabel>
+                          <FormControl>
+                            <UppercaseInput placeholder="Ej. María Gómez" {...field} className="h-8 text-xs" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="emergencyContactRelationship"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[11px]">Parentesco</FormLabel>
+                          <FormControl>
+                            <UppercaseInput placeholder="Ej. Madre / Cónyuge" {...field} className="h-8 text-xs" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="emergencyContactPhone"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[11px]">Teléfono</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Ej. 0988776655"
+                              {...field}
+                              maxLength={10}
+                              onChange={(e) => {
+                                const val = e.target.value.replace(/\D/g, '').slice(0, 10);
+                                field.onChange(val);
+                              }}
+                              className="h-8 text-xs font-mono"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 4: AFILIACIÓN DE SOCIO */}
+            {currentStep === 4 && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold">
+                      SOC
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                        {client ? 'Expediente Oficial de Socio' : 'Generación Automática de Expediente'}
+                      </p>
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                        {client
+                          ? `Expediente activo: ${client.memberCode || 'SOC-ACTIVO'}`
+                          : 'Al guardar, el sistema asignará el código de socio correlativo oficial (ej. SOC-000101).'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="memberType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">Tipo de Socio</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger className="h-9">
+                              <SelectValue placeholder="Seleccione" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="ACTIVO">Socio Activo</SelectItem>
+                            <SelectItem value="FUNDADOR">Socio Fundador</SelectItem>
+                            <SelectItem value="HONORARIO">Socio Honorario</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="agency"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold">Agencia de Registro</FormLabel>
+                        <FormControl>
+                          <Input {...field} className="h-9" readOnly />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="totalContributions"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold">Aportación Social Inicial (USD)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="Ej. 20.00"
+                          {...field}
+                          value={field.value ?? ''}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => {
+                            let val = e.target.value;
+                            if (val.length > 1 && val.startsWith('0') && val[1] !== '.') {
+                              val = val.replace(/^0+/, '') || '0';
+                              e.target.value = val;
+                            }
+                            field.onChange(val === '' ? '' : Number(val));
+                          }}
+                          className="h-9"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                      <p className="text-[11px] text-slate-400">
+                        Monto voluntario u obligatorio de capital social aportado al registrarse.
+                      </p>
+                    </FormItem>
+                  )}
+                />
+
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 space-y-2 text-xs">
+                  <span className="font-bold text-slate-800 dark:text-zinc-200 block uppercase text-[10px] tracking-wider">
+                    {client ? 'Resumen de Cambios a Guardar' : 'Resumen del Socio a Registrar'}
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                    <div>
+                      <span className="text-slate-400 block text-[10px]">
+                        {isLegal ? 'Razón Social / Titular:' : 'Socio Titular:'}
+                      </span>
+                      <span className="font-bold text-slate-900 dark:text-zinc-100">
+                        {isLegal
+                          ? `${form.watch('lastName')} (Rep: ${form.watch('firstName')})`
+                          : `${form.watch('firstName')} ${form.watch('lastName')}`}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px]">Identificación:</span>
+                      <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">
+                        {form.watch('identificationType')}: ••••{form.watch('identificationNumber')?.slice(-4)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px]">Teléfono Principal:</span>
+                      <span className="text-slate-700 dark:text-zinc-300">
+                        {form.watch('phone') || 'S/N'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px]">
+                        {isLegal ? 'Actividad / Sector:' : 'Origen de Fondos:'}
+                      </span>
+                      <span className="font-semibold text-slate-700 dark:text-zinc-300 truncate block">
+                        {form.watch('economicActivity') || form.watch('occupation') || 'General'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px]">Domicilio:</span>
+                      <span className="text-slate-700 dark:text-zinc-300 truncate block">
+                        {form.watch('city') || 'Quito'}, {form.watch('province') || 'Pichincha'}
+                        {form.watch('parish') ? ` (${form.watch('parish')})` : ''}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between border-t border-slate-100 dark:border-zinc-800 pt-4">
+              {currentStep > 1 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handlePrevStep}
+                  className="gap-1.5 text-xs"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Anterior
+                </Button>
+              ) : (
+                <div />
+              )}
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onOpenChange(false)}
+                  className="text-xs"
+                >
+                  Cancelar
+                </Button>
+
+                {currentStep < 4 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleNextStep}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs font-semibold"
+                  >
+                    Siguiente
+                    <ChevronRight className="w-4 h-4" />
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isLoading}
+                    onClick={() => {
+                      form.handleSubmit(onFormSubmit)();
+                    }}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs font-semibold shadow-xs"
+                  >
+                    {isLoading ? 'Guardando...' : client ? 'Guardar Cambios' : 'Registrar Socio'}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

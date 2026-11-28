@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useReports } from './hooks/useReports';
+import { formatEcuadorDateYMD } from '@/utils/date';
+import { DateFilterInput } from '@/components/shared/DateFilterInput';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -22,7 +23,10 @@ import {
   Landmark,
   Loader2,
   Calendar,
+  RotateCcw,
 } from 'lucide-react';
+import api from '@/lib/axios';
+import { printPdf } from '@/lib/print-pdf';
 
 type ReportType = 'movements' | 'clients' | 'accounts' | 'cash-registers';
 
@@ -46,18 +50,18 @@ export default function ReportsPage() {
   const applyPreset = (preset: 'today' | '7days' | 'month' | 'clear') => {
     const now = new Date();
     if (preset === 'today') {
-      const todayStr = now.toISOString().slice(0, 10);
+      const todayStr = formatEcuadorDateYMD(now);
       setStartDate(todayStr);
       setEndDate(todayStr);
     } else if (preset === '7days') {
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(now.getDate() - 7);
-      setStartDate(sevenDaysAgo.toISOString().slice(0, 10));
-      setEndDate(now.toISOString().slice(0, 10));
+      setStartDate(formatEcuadorDateYMD(sevenDaysAgo));
+      setEndDate(formatEcuadorDateYMD(now));
     } else if (preset === 'month') {
       const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-      setStartDate(firstDay.toISOString().slice(0, 10));
-      setEndDate(now.toISOString().slice(0, 10));
+      setStartDate(formatEcuadorDateYMD(firstDay));
+      setEndDate(formatEcuadorDateYMD(now));
     } else {
       setStartDate('');
       setEndDate('');
@@ -79,13 +83,25 @@ export default function ReportsPage() {
     fetchReportPreview(selectedReport, getFilterParams());
   };
 
-  const handleExport = (format: 'xlsx' | 'pdf') => {
-    downloadFile(
-      selectedReport,
-      getFilterParams(),
-      format,
-      `reporte_${selectedReport}`,
-    );
+  const handleExport = async (format: 'xlsx' | 'pdf') => {
+    if (format === 'xlsx') {
+      downloadFile(
+        selectedReport,
+        getFilterParams(),
+        format,
+        `reporte_${selectedReport}`,
+      );
+    } else {
+      try {
+        const response = await api.get(`/reports/${selectedReport}`, {
+          params: { ...getFilterParams(), format: 'pdf' },
+          responseType: 'blob',
+        });
+        await printPdf(response.data, `reporte_${selectedReport}.pdf`);
+      } catch (e) {
+        console.error('Error al generar PDF para impresión', e);
+      }
+    }
   };
 
   const handleTabChange = (tabId: ReportType) => {
@@ -210,11 +226,14 @@ export default function ReportsPage() {
                 Este Mes
               </Button>
               <Button
-                variant="ghost"
+                variant={startDate || endDate ? 'outline' : 'ghost'}
                 size="sm"
                 onClick={() => applyPreset('clear')}
+                className="gap-1 text-xs text-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100"
+                title="Restablecer fechas"
               >
-                Limpiar
+                <RotateCcw className="w-3.5 h-3.5 text-zinc-400" />
+                <span>Restablecer</span>
               </Button>
             </div>
           </CardTitle>
@@ -226,26 +245,24 @@ export default function ReportsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             {/* Start Date */}
             <div className="space-y-1.5">
-              <Label className="text-xs text-zinc-500">Fecha Inicio</Label>
-              <div className="relative">
-                <Input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
-              </div>
+              <Label className="text-xs text-zinc-500">Fecha Inicio (dd/mm/aaaa)</Label>
+              <DateFilterInput
+                value={startDate}
+                onChange={setStartDate}
+                className="w-full [&>input]:w-full"
+                aria-label="Fecha Inicio"
+              />
             </div>
 
             {/* End Date */}
             <div className="space-y-1.5">
-              <Label className="text-xs text-zinc-500">Fecha Fin</Label>
-              <div className="relative">
-                <Input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-              </div>
+              <Label className="text-xs text-zinc-500">Fecha Fin (dd/mm/aaaa)</Label>
+              <DateFilterInput
+                value={endDate}
+                onChange={setEndDate}
+                className="w-full [&>input]:w-full"
+                aria-label="Fecha Fin"
+              />
             </div>
 
             {/* Dynamic filter based on report */}
@@ -393,7 +410,6 @@ export default function ReportsPage() {
           ) : reportData?.data && reportData.data.length > 0 ? (
             <div className="overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
               <table className="w-full text-sm text-left">
-                {/* 1. Movements Headers */}
                 {selectedReport === 'movements' && (
                   <>
                     <thead className="text-xs text-zinc-500 uppercase bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
@@ -434,19 +450,19 @@ export default function ReportsPage() {
                             ${row.amount ?? '0.00'}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs">
-                            {row.accountNumber || '—'}
+                            {row.accountNumber || '-'}
                           </td>
-                          <td className="px-4 py-3">{row.clientName || '—'}</td>
+                          <td className="px-4 py-3">{row.clientName || '-'}</td>
                           <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                            {row.cashier || '—'}
+                            {row.cashier || '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.observations || '—'}
+                            {row.observations || '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
                             {row.createdAt && !isNaN(new Date(row.createdAt).getTime())
                               ? new Date(row.createdAt).toLocaleDateString('es-EC')
-                              : '—'}
+                              : '-'}
                           </td>
                         </tr>
                       ))}
@@ -454,7 +470,6 @@ export default function ReportsPage() {
                   </>
                 )}
 
-                {/* 2. Clients Headers */}
                 {selectedReport === 'clients' && (
                   <>
                     <thead className="text-xs text-zinc-500 uppercase bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
@@ -476,16 +491,16 @@ export default function ReportsPage() {
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                         >
                           <td className="px-4 py-3 font-mono text-xs">
-                            {row.identificationType ? `${row.identificationType}: ` : ''}{row.identificationNumber || '—'}
+                            {row.identificationType ? `${row.identificationType}: ` : ''}{row.identificationNumber || '-'}
                           </td>
                           <td className="px-4 py-3 font-medium">
-                            {row.fullName || '—'}
+                            {row.fullName || '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500">
-                            {row.phone || '—'}
+                            {row.phone || '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500">
-                            {row.email || '—'}
+                            {row.email || '-'}
                           </td>
                           <td className="px-4 py-3">
                             <Badge
@@ -495,7 +510,7 @@ export default function ReportsPage() {
                                   : 'secondary'
                               }
                             >
-                              {row.status || '—'}
+                              {row.status || '-'}
                             </Badge>
                           </td>
                           <td className="px-4 py-3 text-center">
@@ -507,7 +522,7 @@ export default function ReportsPage() {
                           <td className="px-4 py-3 text-zinc-500 text-xs">
                             {row.createdAt && !isNaN(new Date(row.createdAt).getTime())
                               ? new Date(row.createdAt).toLocaleDateString('es-EC')
-                              : '—'}
+                              : '-'}
                           </td>
                         </tr>
                       ))}
@@ -515,7 +530,6 @@ export default function ReportsPage() {
                   </>
                 )}
 
-                {/* 3. Accounts Headers */}
                 {selectedReport === 'accounts' && (
                   <>
                     <thead className="text-xs text-zinc-500 uppercase bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
@@ -535,11 +549,11 @@ export default function ReportsPage() {
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                         >
                           <td className="px-4 py-3 font-mono font-medium">
-                            {row.accountNumber || '—'}
+                            {row.accountNumber || '-'}
                           </td>
-                          <td className="px-4 py-3">{row.clientName || '—'}</td>
+                          <td className="px-4 py-3">{row.clientName || '-'}</td>
                           <td className="px-4 py-3 font-mono text-xs text-zinc-500">
-                            {row.clientIdentification || '—'}
+                            {row.clientIdentification || '-'}
                           </td>
                           <td className="px-4 py-3 font-bold text-emerald-600">
                             ${row.balance ?? '0.00'}
@@ -552,13 +566,13 @@ export default function ReportsPage() {
                                   : 'secondary'
                               }
                             >
-                              {row.status || '—'}
+                              {row.status || '-'}
                             </Badge>
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
                             {row.openedAt && !isNaN(new Date(row.openedAt).getTime())
                               ? new Date(row.openedAt).toLocaleDateString('es-EC')
-                              : '—'}
+                              : '-'}
                           </td>
                         </tr>
                       ))}
@@ -588,7 +602,7 @@ export default function ReportsPage() {
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                         >
                           <td className="px-4 py-3 font-medium">
-                            {row.cashier || '—'}
+                            {row.cashier || '-'}
                           </td>
                           <td className="px-4 py-3">
                             <Badge
@@ -611,15 +625,15 @@ export default function ReportsPage() {
                           <td className="px-4 py-3 text-zinc-500 text-xs">
                             {row.openedAt && !isNaN(new Date(row.openedAt).getTime())
                               ? new Date(row.openedAt).toLocaleString('es-EC')
-                              : '—'}
+                              : '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.closedAt && row.closedAt !== '—' && !isNaN(new Date(row.closedAt).getTime())
+                            {row.closedAt && row.closedAt !== '-' && !isNaN(new Date(row.closedAt).getTime())
                               ? new Date(row.closedAt).toLocaleString('es-EC')
-                              : '—'}
+                              : '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.observations || '—'}
+                            {row.observations || '-'}
                           </td>
                         </tr>
                       ))}

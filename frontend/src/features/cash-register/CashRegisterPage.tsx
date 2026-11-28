@@ -76,7 +76,6 @@ export default function CashRegisterPage() {
           Consultando estado de caja...
         </div>
       ) : currentRegister ? (
-        /* ===== CAJA ABIERTA ===== */
         <div className="space-y-6">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -121,7 +120,6 @@ export default function CashRegisterPage() {
           </Button>
         </div>
       ) : (
-        /* ===== NO HAY CAJA ABIERTA ===== */
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16 space-y-4">
             <DoorOpen className="h-16 w-16 text-zinc-300" />

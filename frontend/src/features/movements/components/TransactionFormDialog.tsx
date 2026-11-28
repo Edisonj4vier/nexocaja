@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import type { Account } from '@/types';
+import type { Account, TransactionVoucher } from '@/types';
 import {
   Dialog,
   DialogContent,
@@ -8,16 +8,19 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { UppercaseInput } from '@/components/ui/uppercase-input';
 import { Label } from '@/components/ui/label';
 import { ArrowDownToLine, ArrowUpFromLine, Search, Loader2, AlertCircle } from 'lucide-react';
 import api from '@/lib/axios';
+import { TransactionVoucherModal } from './TransactionVoucherModal';
 
 interface TransactionFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   type: 'deposit' | 'withdrawal';
-  onSubmit: (data: { accountId: string; amount: number; observations?: string }) => Promise<boolean>;
+  onSubmit: (data: { accountId: string; amount: number; observations?: string }) => Promise<any>;
   isLoading: boolean;
+  initialAccountNumber?: string;
 }
 
 export function TransactionFormDialog({
@@ -26,6 +29,7 @@ export function TransactionFormDialog({
   type,
   onSubmit,
   isLoading,
+  initialAccountNumber,
 }: TransactionFormDialogProps) {
   const [accountSearch, setAccountSearch] = useState('');
   const [foundAccount, setFoundAccount] = useState<Account | null>(null);
@@ -33,21 +37,13 @@ export function TransactionFormDialog({
   const [observations, setObservations] = useState('');
   const [searchError, setSearchError] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  const [emittedVoucher, setEmittedVoucher] = useState<TransactionVoucher | null>(null);
+  const [isVoucherOpen, setIsVoucherOpen] = useState(false);
 
-  // Reset internal state when dialog opens or closes
-  useEffect(() => {
-    if (open) {
-      setAccountSearch('');
-      setFoundAccount(null);
-      setAmount('');
-      setObservations('');
-      setSearchError('');
-      setIsSearching(false);
-    }
-  }, [open]);
 
-  const searchAccount = async () => {
-    if (!accountSearch.trim()) {
+  const searchAccount = async (targetAccountNum?: string) => {
+    const term = (targetAccountNum !== undefined ? targetAccountNum : accountSearch).trim();
+    if (!term) {
       setSearchError('Por favor ingresa un número de cuenta');
       return;
     }
@@ -58,7 +54,7 @@ export function TransactionFormDialog({
       setFoundAccount(null);
 
       const response = await api.get('/accounts', {
-        params: { accountNumber: accountSearch.trim() },
+        params: { accountNumber: term },
       });
       const data = response.data;
       const accounts = Array.isArray(data) ? data : data.data || [];
@@ -80,6 +76,22 @@ export function TransactionFormDialog({
     }
   };
 
+  useEffect(() => {
+    if (open) {
+      const initial = initialAccountNumber || '';
+      setAccountSearch(initial);
+      setFoundAccount(null);
+      setAmount('');
+      setObservations('');
+      setSearchError('');
+      setIsSearching(false);
+
+      if (initial) {
+        searchAccount(initial);
+      }
+    }
+  }, [open, initialAccountNumber]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!foundAccount) return;
@@ -97,12 +109,16 @@ export function TransactionFormDialog({
       amount: parsedAmount,
     };
     if (observations.trim()) {
-      payload.observations = observations.trim();
+      payload.observations = observations.trim().toUpperCase();
     }
 
-    const success = await onSubmit(payload);
-    if (success) {
+    const result = await onSubmit(payload);
+    if (result) {
       onOpenChange(false);
+      if (typeof result === 'object' && result.documentNumber) {
+        setEmittedVoucher(result as TransactionVoucher);
+        setIsVoucherOpen(true);
+      }
     }
   };
 
@@ -111,6 +127,7 @@ export function TransactionFormDialog({
   const isInsufficient = !isDeposit && foundAccount && !isNaN(parsedAmount) && parsedAmount > Number(foundAccount.balance);
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[460px]">
         <DialogHeader>
@@ -130,7 +147,6 @@ export function TransactionFormDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-          {/* Account search */}
           <div className="space-y-2">
             <Label htmlFor="accountSearchInput">Buscar Cuenta</Label>
             <div className="flex gap-2">
@@ -152,7 +168,7 @@ export function TransactionFormDialog({
                 type="button"
                 variant="outline"
                 size="icon"
-                onClick={searchAccount}
+                onClick={() => searchAccount()}
                 disabled={isSearching || !accountSearch.trim()}
               >
                 {isSearching ? (
@@ -170,7 +186,6 @@ export function TransactionFormDialog({
             )}
           </div>
 
-          {/* Found account details */}
           {foundAccount && (
             <div className="p-3.5 bg-zinc-50 dark:bg-zinc-800/80 rounded-lg border border-zinc-200 dark:border-zinc-700 space-y-1.5">
               <div className="flex justify-between items-start">
@@ -190,13 +205,12 @@ export function TransactionFormDialog({
 
               {foundAccount.client && (
                 <div className="pt-1 border-t border-zinc-200 dark:border-zinc-700 text-xs text-zinc-600 dark:text-zinc-300">
-                  <span className="font-medium">Cliente:</span> {foundAccount.client.firstName} {foundAccount.client.lastName} ({foundAccount.client.identificationNumber})
+                  <span className="font-medium">Cliente:</span> {foundAccount.client.lastName} {foundAccount.client.firstName} ({foundAccount.client.identificationNumber})
                 </div>
               )}
             </div>
           )}
 
-          {/* Amount */}
           <div className="space-y-2">
             <Label htmlFor="amountInput">Monto ($)</Label>
             <Input
@@ -216,21 +230,19 @@ export function TransactionFormDialog({
             )}
           </div>
 
-          {/* Observations */}
           <div className="space-y-2">
             <Label htmlFor="obsInput">
               Observaciones <span className="text-zinc-400 text-xs">(Opcional)</span>
             </Label>
-            <Input
+            <UppercaseInput
               id="obsInput"
-              placeholder="Notas de la transacción..."
+              placeholder="NOTAS DE LA TRANSACCIÓN..."
               value={observations}
               onChange={(e) => setObservations(e.target.value)}
               disabled={!foundAccount}
             />
           </div>
 
-          {/* Actions */}
           <div className="flex justify-end space-x-2 pt-2">
             <Button
               type="button"
@@ -261,5 +273,16 @@ export function TransactionFormDialog({
         </form>
       </DialogContent>
     </Dialog>
+
+    {emittedVoucher && (
+      <TransactionVoucherModal
+        open={isVoucherOpen}
+        onOpenChange={setIsVoucherOpen}
+        voucher={emittedVoucher}
+        onNewTransaction={() => onOpenChange(true)}
+      />
+    )}
+    </>
   );
 }
+

@@ -14,25 +14,35 @@ export const useMovements = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchMovements = useCallback(async (params?: Record<string, string>) => {
+  const fetchMovements = useCallback(async (params?: Record<string, any>) => {
     try {
       setIsLoading(true);
       setError(null);
       const response = await api.get('/movements', { params });
-      const responseData = response.data.data;
+      const result = response.data;
       
-      if (responseData && Array.isArray(responseData.data)) {
-        setMovements(responseData.data);
+      if (result && Array.isArray(result.data)) {
+        setMovements(result.data);
+        const meta = result.meta || {};
         setPagination({
-          total: responseData.total || 0,
-          page: responseData.page || 1,
-          lastPage: responseData.lastPage || 1,
+          total: meta.total ?? result.data.length,
+          page: meta.page ?? 1,
+          lastPage: meta.totalPages ?? meta.lastPage ?? 1,
         });
-      } else if (Array.isArray(responseData)) {
-        setMovements(responseData);
-        setPagination({ total: responseData.length, page: 1, lastPage: 1 });
+      } else if (result?.data && Array.isArray(result.data.data)) {
+        setMovements(result.data.data);
+        const meta = result.data.meta || {};
+        setPagination({
+          total: meta.total ?? result.data.data.length,
+          page: meta.page ?? 1,
+          lastPage: meta.totalPages ?? meta.lastPage ?? 1,
+        });
+      } else if (Array.isArray(result)) {
+        setMovements(result);
+        setPagination({ total: result.length, page: 1, lastPage: 1 });
       } else {
         setMovements([]);
+        setPagination({ total: 0, page: 1, lastPage: 1 });
       }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al cargar movimientos');
@@ -45,9 +55,9 @@ export const useMovements = () => {
     try {
       setIsLoading(true);
       setError(null);
-      await api.post('/movements/deposit', data);
+      const response = await api.post('/movements/deposit', data);
       await fetchMovements();
-      return true;
+      return response.data;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al registrar depósito');
       setIsLoading(false);
@@ -59,13 +69,39 @@ export const useMovements = () => {
     try {
       setIsLoading(true);
       setError(null);
-      await api.post('/movements/withdrawal', data);
+      const response = await api.post('/movements/withdrawal', data);
       await fetchMovements();
-      return true;
+      return response.data;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error al registrar retiro');
       setIsLoading(false);
       return false;
+    }
+  };
+
+  const getVoucher = async (movementId: string) => {
+    try {
+      const response = await api.get(`/movements/${movementId}/voucher`);
+      return response.data;
+    } catch (err: any) {
+      setError('Error al obtener comprobante');
+      return null;
+    }
+  };
+
+  const exportMovements = async (format: 'excel' | 'pdf', params?: Record<string, any>) => {
+    try {
+      setIsLoading(true);
+      const response = await api.get(`/movements/export/${format}`, {
+        params,
+        responseType: 'blob',
+      });
+      return response.data;
+    } catch (err: any) {
+      setError('Error al exportar movimientos');
+      return null;
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -77,5 +113,7 @@ export const useMovements = () => {
     fetchMovements,
     deposit,
     withdrawal,
+    getVoucher,
+    exportMovements,
   };
 };
