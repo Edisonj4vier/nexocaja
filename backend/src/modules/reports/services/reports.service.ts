@@ -12,9 +12,6 @@ export class ReportsService {
     private readonly exportService: ExportService,
   ) {}
 
-  // ----------------------------------------------------
-  // 1. REPORTE DE CLIENTES
-  // ----------------------------------------------------
   async getClientsReport(query: QueryReportDto, res?: Response) {
     const where: any = {};
     if (query.status && ['ACTIVE', 'INACTIVE'].includes(query.status)) {
@@ -51,8 +48,8 @@ export class ReportsService {
         identificationType: c.identificationType,
         identificationNumber: c.identificationNumber,
         fullName: `${c.firstName} ${c.lastName}`,
-        phone: c.phone || '—',
-        email: c.email || '—',
+        phone: c.phone || '-',
+        email: c.email || '-',
         status: c.status,
         accountsCount: c.accounts.length,
         totalBalance: totalBalance.toFixed(2),
@@ -70,9 +67,6 @@ export class ReportsService {
     return { total: data.length, data };
   }
 
-  // ----------------------------------------------------
-  // 2. REPORTE DE CUENTAS
-  // ----------------------------------------------------
   async getAccountsReport(query: QueryReportDto, res?: Response) {
     const where: any = {};
     if (query.status && ['ACTIVE', 'INACTIVE'].includes(query.status)) {
@@ -102,8 +96,8 @@ export class ReportsService {
     const data = accounts.map((a) => ({
       id: a.id,
       accountNumber: a.accountNumber,
-      clientName: a.client ? `${a.client.firstName} ${a.client.lastName}` : '—',
-      clientIdentification: a.client ? a.client.identificationNumber : '—',
+      clientName: a.client ? `${a.client.firstName} ${a.client.lastName}` : '-',
+      clientIdentification: a.client ? a.client.identificationNumber : '-',
       balance: Number(a.balance).toFixed(2),
       status: a.status,
       openedAt: a.openedAt.toISOString(),
@@ -119,9 +113,6 @@ export class ReportsService {
     return { total: data.length, data };
   }
 
-  // ----------------------------------------------------
-  // 3. REPORTE DE MOVIMIENTOS
-  // ----------------------------------------------------
   async getMovementsReport(query: QueryReportDto, res?: Response) {
     const where: any = {};
     if (query.type && ['DEPOSIT', 'WITHDRAWAL'].includes(query.type)) {
@@ -168,12 +159,12 @@ export class ReportsService {
         id: m.id,
         type: m.type,
         amount: amountNum.toFixed(2),
-        accountNumber: m.account?.accountNumber || '—',
+        accountNumber: m.account?.accountNumber || '-',
         clientName: m.account?.client
           ? `${m.account.client.firstName} ${m.account.client.lastName}`
-          : '—',
-        cashier: m.user ? `${m.user.firstName} ${m.user.lastName}` : '—',
-        observations: m.observations || '—',
+          : '-',
+        cashier: m.user ? `${m.user.firstName} ${m.user.lastName}` : '-',
+        observations: m.observations || '-',
         createdAt: m.createdAt.toISOString(),
       };
     });
@@ -195,9 +186,6 @@ export class ReportsService {
     return { summary, data };
   }
 
-  // ----------------------------------------------------
-  // 4. REPORTE DE CAJAS
-  // ----------------------------------------------------
   async getCashRegistersReport(query: QueryReportDto, res?: Response) {
     const where: any = {};
     if (query.status && ['OPEN', 'CLOSED'].includes(query.status)) {
@@ -239,7 +227,7 @@ export class ReportsService {
 
       return {
         id: r.id,
-        cashier: r.user ? `${r.user.firstName} ${r.user.lastName}` : '—',
+        cashier: r.user ? `${r.user.firstName} ${r.user.lastName}` : '-',
         status: r.status,
         openingBalance: opening.toFixed(2),
         closingBalance: r.closingBalance
@@ -247,8 +235,8 @@ export class ReportsService {
           : calculatedCurrent.toFixed(2),
         movementsCount: r.movements.length,
         openedAt: r.openedAt.toISOString(),
-        closedAt: r.closedAt ? r.closedAt.toISOString() : '—',
-        observations: r.observations || '—',
+        closedAt: r.closedAt ? r.closedAt.toISOString() : '-',
+        observations: r.observations || '-',
       };
     });
 
@@ -261,10 +249,6 @@ export class ReportsService {
 
     return { total: data.length, data };
   }
-
-  // ====================================================
-  // EXPORTADORES EXCEL (ExcelJS vía ExportService)
-  // ====================================================
 
   private async exportClientsExcel(data: any[], res: Response) {
     const columns: ExportColumn[] = [
@@ -363,7 +347,7 @@ export class ReportsService {
       clientName: m.clientName,
       cashier: m.cashier,
       amount: `$${Number(m.amount).toFixed(2)}`,
-      observations: m.observations || '—',
+      observations: m.observations || '-',
     }));
 
     const buffer = await this.exportService.generateExcel(
@@ -399,11 +383,11 @@ export class ReportsService {
       cashier: r.cashier,
       status: r.status === 'OPEN' ? 'Abierta' : 'Cerrada',
       openingBalance: `$${Number(r.openingBalance).toFixed(2)}`,
-      closingBalance: r.closingBalance != null ? `$${Number(r.closingBalance).toFixed(2)}` : '—',
+      closingBalance: r.closingBalance != null ? `$${Number(r.closingBalance).toFixed(2)}` : '-',
       movementsCount: r.movementsCount,
       openedAt: new Date(r.openedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }),
-      closedAt: r.closedAt ? new Date(r.closedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }) : '—',
-      observations: r.observations || '—',
+      closedAt: r.closedAt ? new Date(r.closedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }) : '-',
+      observations: r.observations || '-',
     }));
 
     const buffer = await this.exportService.generateExcel(
@@ -422,10 +406,6 @@ export class ReportsService {
     );
     res.send(buffer);
   }
-
-  // ====================================================
-  // EXPORTADORES PDF (PDFKit vía ExportService)
-  // ====================================================
 
   private async exportClientsPdf(data: any[], res: Response) {
     const columns: ExportColumn[] = [
@@ -516,7 +496,7 @@ export class ReportsService {
       clientName: m.clientName,
       cashier: m.cashier,
       amount: `$${Number(m.amount).toFixed(2)}`,
-      observations: m.observations || '—',
+      observations: m.observations || '-',
     }));
 
     const buffer = await this.exportService.generatePdf(
@@ -548,10 +528,10 @@ export class ReportsService {
       cashier: r.cashier,
       status: r.status === 'OPEN' ? 'Abierta' : 'Cerrada',
       openingBalance: `$${Number(r.openingBalance).toFixed(2)}`,
-      closingBalance: r.closingBalance != null ? `$${Number(r.closingBalance).toFixed(2)}` : '—',
+      closingBalance: r.closingBalance != null ? `$${Number(r.closingBalance).toFixed(2)}` : '-',
       movementsCount: r.movementsCount,
       openedAt: new Date(r.openedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }),
-      closedAt: r.closedAt ? new Date(r.closedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }) : '—',
+      closedAt: r.closedAt ? new Date(r.closedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }) : '-',
     }));
 
     const buffer = await this.exportService.generatePdf(

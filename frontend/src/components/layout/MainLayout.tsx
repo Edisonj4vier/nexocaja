@@ -1,15 +1,34 @@
-import { useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Outlet, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/auth.store';
 import { useUiStore, type ModuleType } from '@/stores/ui.store';
 import { Button } from '@/components/ui/button';
-import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, Grid, ArrowLeft } from 'lucide-react';
+import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, Grid, ArrowLeft, Sun, Moon } from 'lucide-react';
 
 export default function MainLayout() {
   const { user, logout } = useAuthStore();
   const { activeModule, setActiveModule } = useUiStore();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const [isDark, setIsDark] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return document.documentElement.classList.contains('dark') || localStorage.getItem('theme') === 'dark';
+    }
+    return false;
+  });
+
+  const toggleTheme = () => {
+    const nextDark = !isDark;
+    setIsDark(nextDark);
+    if (nextDark) {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
+    }
+  };
 
   const handleLogout = () => {
     logout();
@@ -73,7 +92,7 @@ export default function MainLayout() {
   return (
     <div className="flex h-screen bg-zinc-50 dark:bg-zinc-950 overflow-hidden font-sans">
       {/* Sidebar */}
-      <aside className="w-64 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl border-r border-zinc-200 dark:border-zinc-800/50 flex flex-col shadow-sm">
+      <aside className="w-64 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800/50 flex flex-col shadow-sm">
         <div className="h-16 flex items-center px-4 border-b border-zinc-200 dark:border-zinc-800/50 gap-3">
           <Button variant="ghost" size="icon" onClick={handleGoToHub} title="Volver a los módulos">
             <ArrowLeft className="w-5 h-5 text-zinc-500" />
@@ -114,6 +133,16 @@ export default function MainLayout() {
             </h2>
           </div>
           <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              title={isDark ? 'Modo claro' : 'Modo oscuro'}
+              className="rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            >
+              {isDark ? <Sun className="w-5 h-5 text-amber-500" /> : <Moon className="w-5 h-5 text-zinc-500" />}
+            </Button>
             <Button variant="outline" size="sm" onClick={handleGoToHub} className="hidden sm:flex rounded-full border-zinc-200 dark:border-zinc-700 bg-white/50 dark:bg-zinc-900/50 backdrop-blur-sm hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
               <Grid className="w-4 h-4 mr-2 text-zinc-500" />
               Ver Módulos

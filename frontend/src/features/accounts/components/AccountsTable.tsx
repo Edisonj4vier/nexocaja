@@ -80,7 +80,7 @@ export function AccountsTable({
       header: 'Socio Titular',
       cell: ({ row }) => {
         const client = row.original.client;
-        if (!client) return '—';
+        if (!client) return '-';
         const initials = `${client.lastName?.[0] || 'S'}${client.firstName?.[0] || 'C'}`.toUpperCase();
         return (
           <div
@@ -94,7 +94,7 @@ export function AccountsTable({
               <div className="font-bold text-xs text-slate-800 dark:text-zinc-200 group-hover:text-emerald-600 transition-colors uppercase">
                 {client.lastName} {client.firstName}
               </div>
-              <span className="text-[10px] font-mono text-slate-400">
+              <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">
                 {client.identificationNumber} {client.memberCode ? `• ${client.memberCode}` : ''}
               </span>
             </div>

@@ -107,8 +107,6 @@ export default function AccountDetailPage() {
 
       {/* Main Account Financial Card */}
       <div className="bg-gradient-to-br from-slate-900 via-zinc-900 to-slate-950 text-white rounded-3xl p-8 shadow-xl border border-slate-800 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
           <div>
             <div className="flex items-center gap-3 mb-2">
@@ -250,7 +248,7 @@ export default function AccountDetailPage() {
               <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
                 Extracto de Transacciones
               </h3>
-              <span className="text-xs text-slate-400">Últimos movimientos registrados en ventanilla</span>
+              <span className="text-xs text-slate-500 dark:text-zinc-400">Últimos movimientos registrados en ventanilla</span>
             </div>
             <Button
               variant="outline"

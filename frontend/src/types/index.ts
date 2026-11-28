@@ -1,8 +1,5 @@
-// ==========================================
-// Shared Types — NexoCaja Core Financiero
-// ==========================================
+// Shared Types: NexoCaja Core Financiero
 
-// --- Roles ---
 export interface Role {
   id: string;
   name: string;

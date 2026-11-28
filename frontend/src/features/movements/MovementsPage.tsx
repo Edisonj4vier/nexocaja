@@ -161,7 +161,7 @@ export default function MovementsPage() {
                 {observations}
               </p>
               <p className="text-xs text-zinc-500">
-                Cta: {row.original.account?.accountNumber || '—'}
+                Cta: {row.original.account?.accountNumber || '-'}
               </p>
             </div>
           </div>
@@ -176,8 +176,8 @@ export default function MovementsPage() {
         const user = row.original.user;
         return (
           <div>
-            <p className="text-sm font-medium">{client ? `${client.lastName} ${client.firstName}` : '—'}</p>
-            <p className="text-xs text-zinc-500">Cajero: {user ? `${user.lastName} ${user.firstName}` : '—'}</p>
+            <p className="text-sm font-medium">{client ? `${client.lastName} ${client.firstName}` : '-'}</p>
+            <p className="text-xs text-zinc-500">Cajero: {user ? `${user.lastName} ${user.firstName}` : '-'}</p>
           </div>
         );
       },

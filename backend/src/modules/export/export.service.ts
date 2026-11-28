@@ -24,7 +24,7 @@ export class ExportService {
     // Institution Branding Title Row
     worksheet.mergeCells(1, 1, 1, columns.length);
     const titleCell = worksheet.getCell(1, 1);
-    titleCell.value = 'NexoCaja — Sistema de Caja Comunitaria';
+    titleCell.value = 'NexoCaja - Sistema de Caja Comunitaria';
     titleCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FF059669' } };
     worksheet.getRow(1).height = 22;
 
@@ -261,14 +261,12 @@ export class ExportService {
       const margin = 30;
       const contentWidth = pageWidth - margin * 2; // 535.28
 
-      // 1. Top Decorative Bar
-      doc.rect(0, 0, pageWidth, 8).fill('#059669'); // Emerald brand color
+      doc.rect(0, 0, pageWidth, 8).fill('#059669');
 
-      // 2. Cooperative Header
       doc.fillColor('#0F172A').fontSize(15).font('Helvetica-Bold');
       doc.text('COOP. NEXOCAJA LTDA.', margin, 24);
       doc.fontSize(8.5).font('Helvetica').fillColor('#059669');
-      doc.text('CAJA DE AHORRO Y CRÉDITO COMUNITARIA — Generando confianza y desarrollo', margin, 42);
+      doc.text('CAJA DE AHORRO Y CRÉDITO COMUNITARIA: Generando confianza y desarrollo', margin, 42);
 
       // Boxed Title "ESTADO DE CUENTA"
       const titleBoxWidth = 160;
@@ -278,7 +276,6 @@ export class ExportService {
       doc.fillColor('#0F172A').fontSize(12).font('Helvetica-Bold');
       doc.text('ESTADO DE CUENTA', titleBoxX, 68, { width: titleBoxWidth, align: 'center' });
 
-      // 3. Information Grid (Two rounded boxes)
       const topBoxesY = 96;
       const colWidth = (contentWidth - 12) / 2; // ~261.6
       const boxHeight = 100;
@@ -358,7 +355,6 @@ export class ExportService {
       doc.fillColor('#64748B').fontSize(7).font('Helvetica');
       doc.text('Verificación oficial de transacciones en línea', margin + contentWidth - 185, bannerY + 7, { align: 'right', width: 175 });
 
-      // 4. Movements Table
       let tableY = bannerY + 28;
       const columns = [
         { header: 'Fecha', width: 55, align: 'left' },
@@ -573,7 +569,7 @@ export class ExportService {
 
     // Title
     doc.fillColor('#0F172A').fontSize(14).font('Helvetica-Bold');
-    doc.text('NexoCaja — Sistema de Caja Comunitaria', margin, 24);
+    doc.text('NexoCaja - Sistema de Caja Comunitaria', margin, 24);
 
     // Subtitle
     doc.fontSize(9.5).font('Helvetica-Bold').fillColor('#059669');
@@ -618,7 +614,7 @@ export class ExportService {
         .font('Helvetica')
         .fillColor('#64748B')
         .text(
-          `NexoCaja — Sistema de Caja Comunitaria  |  Documento Confidencial`,
+          `NexoCaja - Sistema de Caja Comunitaria  |  Documento Confidencial`,
           35,
           footerY,
           { width: (doc.page.width - 70) / 2, align: 'left', lineBreak: false },

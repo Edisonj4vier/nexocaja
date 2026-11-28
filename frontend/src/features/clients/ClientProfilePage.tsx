@@ -166,12 +166,12 @@ export default function ClientProfilePage() {
 
               <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 mt-2">
                 <span className="flex items-center gap-1 font-mono">
-                  <span className="text-slate-400">{client.identificationType}:</span>
+                  <span className="text-slate-500 dark:text-zinc-400">{client.identificationType}:</span>
                   <strong className="text-slate-700 dark:text-zinc-300">{client.identificationNumber}</strong>
                 </span>
                 <span>•</span>
                 <span className="flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                  <MapPin className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
                   <span>{client.city || 'Quito'}, {client.province || 'Pichincha'}</span>
                 </span>
                 <span>•</span>

@@ -168,17 +168,17 @@ export default function DashboardPage() {
                         {Number(m.amount).toFixed(2)}
                       </td>
                       <td className="px-4 py-3 font-mono text-zinc-600 dark:text-zinc-300">
-                        {m.account?.accountNumber || '—'}
+                        {m.account?.accountNumber || '-'}
                       </td>
                       <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100 font-medium">
                         {m.account?.client
                           ? `${m.account.client.lastName} ${m.account.client.firstName}`
-                          : '—'}
+                          : '-'}
                       </td>
                       <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
                         {m.user
                           ? `${m.user.lastName} ${m.user.firstName}`
-                          : '—'}
+                          : '-'}
                       </td>
                       <td className="px-4 py-3 text-zinc-500 text-xs">
                         {new Date(m.createdAt).toLocaleString('es-EC')}

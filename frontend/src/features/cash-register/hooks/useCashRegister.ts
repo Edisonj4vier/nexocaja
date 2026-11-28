@@ -14,7 +14,7 @@ export const useCashRegister = () => {
       const response = await api.get('/cash-registers/current');
       setCurrentRegister(response.data);
     } catch (err: any) {
-      // 404 means no open register — that's expected
+      // 404 means no open register, which is expected
       if (err.response?.status === 404) {
         setCurrentRegister(null);
       } else {

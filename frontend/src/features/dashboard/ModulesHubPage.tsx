@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   UserPlus,
   ArrowRightLeft,
-  ArrowRight,
   Clock,
   RefreshCw,
   Wallet,
@@ -335,7 +334,6 @@ export default function ModulesHubPage() {
 
               <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-emerald-600 group-hover:translate-x-1 transition-transform">
                 <span>Gestionar Socios y Cuentas</span>
-                <ArrowRight className="w-4 h-4" />
               </div>
             </div>
 
@@ -391,7 +389,6 @@ export default function ModulesHubPage() {
 
               <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-teal-600 group-hover:translate-x-1 transition-transform">
                 <span>Ir a Ventanilla de Caja</span>
-                <ArrowRight className="w-4 h-4" />
               </div>
             </div>
 
@@ -440,7 +437,6 @@ export default function ModulesHubPage() {
 
               <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-blue-600 group-hover:translate-x-1 transition-transform">
                 <span>Generar y Exportar Reportes</span>
-                <ArrowRight className="w-4 h-4" />
               </div>
             </div>
 
@@ -493,7 +489,6 @@ export default function ModulesHubPage() {
 
               <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-indigo-600 group-hover:translate-x-1 transition-transform">
                 <span>Ver Analítica Completa</span>
-                <ArrowRight className="w-4 h-4" />
               </div>
             </div>
 
@@ -543,7 +538,6 @@ export default function ModulesHubPage() {
 
                 <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-zinc-300 group-hover:translate-x-1 transition-transform">
                   <span>Administrar Usuarios</span>
-                  <ArrowRight className="w-4 h-4" />
                 </div>
               </div>
             )}

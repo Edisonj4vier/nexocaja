@@ -542,10 +542,9 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
                   </div>
                 </div>
 
-                {/* 5. Footer Signatures & Legal */}
                 <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[10px] text-slate-400 gap-2">
                   <span>
-                    NexoCaja Core Financiero © {new Date().getFullYear()} — Documento oficial no negociable
+                    NexoCaja Core Financiero © {new Date().getFullYear()} | Documento oficial no negociable
                   </span>
                   <span className="flex items-center gap-1 text-slate-500 font-medium">
                     <Building className="w-3 h-3 text-emerald-600" />

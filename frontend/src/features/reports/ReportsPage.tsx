@@ -410,7 +410,6 @@ export default function ReportsPage() {
           ) : reportData?.data && reportData.data.length > 0 ? (
             <div className="overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
               <table className="w-full text-sm text-left">
-                {/* 1. Movements Headers */}
                 {selectedReport === 'movements' && (
                   <>
                     <thead className="text-xs text-zinc-500 uppercase bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
@@ -451,19 +450,19 @@ export default function ReportsPage() {
                             ${row.amount ?? '0.00'}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs">
-                            {row.accountNumber || '—'}
+                            {row.accountNumber || '-'}
                           </td>
-                          <td className="px-4 py-3">{row.clientName || '—'}</td>
+                          <td className="px-4 py-3">{row.clientName || '-'}</td>
                           <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                            {row.cashier || '—'}
+                            {row.cashier || '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.observations || '—'}
+                            {row.observations || '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
                             {row.createdAt && !isNaN(new Date(row.createdAt).getTime())
                               ? new Date(row.createdAt).toLocaleDateString('es-EC')
-                              : '—'}
+                              : '-'}
                           </td>
                         </tr>
                       ))}
@@ -471,7 +470,6 @@ export default function ReportsPage() {
                   </>
                 )}
 
-                {/* 2. Clients Headers */}
                 {selectedReport === 'clients' && (
                   <>
                     <thead className="text-xs text-zinc-500 uppercase bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
@@ -493,16 +491,16 @@ export default function ReportsPage() {
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                         >
                           <td className="px-4 py-3 font-mono text-xs">
-                            {row.identificationType ? `${row.identificationType}: ` : ''}{row.identificationNumber || '—'}
+                            {row.identificationType ? `${row.identificationType}: ` : ''}{row.identificationNumber || '-'}
                           </td>
                           <td className="px-4 py-3 font-medium">
-                            {row.fullName || '—'}
+                            {row.fullName || '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500">
-                            {row.phone || '—'}
+                            {row.phone || '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500">
-                            {row.email || '—'}
+                            {row.email || '-'}
                           </td>
                           <td className="px-4 py-3">
                             <Badge
@@ -512,7 +510,7 @@ export default function ReportsPage() {
                                   : 'secondary'
                               }
                             >
-                              {row.status || '—'}
+                              {row.status || '-'}
                             </Badge>
                           </td>
                           <td className="px-4 py-3 text-center">
@@ -524,7 +522,7 @@ export default function ReportsPage() {
                           <td className="px-4 py-3 text-zinc-500 text-xs">
                             {row.createdAt && !isNaN(new Date(row.createdAt).getTime())
                               ? new Date(row.createdAt).toLocaleDateString('es-EC')
-                              : '—'}
+                              : '-'}
                           </td>
                         </tr>
                       ))}
@@ -532,7 +530,6 @@ export default function ReportsPage() {
                   </>
                 )}
 
-                {/* 3. Accounts Headers */}
                 {selectedReport === 'accounts' && (
                   <>
                     <thead className="text-xs text-zinc-500 uppercase bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
@@ -552,11 +549,11 @@ export default function ReportsPage() {
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                         >
                           <td className="px-4 py-3 font-mono font-medium">
-                            {row.accountNumber || '—'}
+                            {row.accountNumber || '-'}
                           </td>
-                          <td className="px-4 py-3">{row.clientName || '—'}</td>
+                          <td className="px-4 py-3">{row.clientName || '-'}</td>
                           <td className="px-4 py-3 font-mono text-xs text-zinc-500">
-                            {row.clientIdentification || '—'}
+                            {row.clientIdentification || '-'}
                           </td>
                           <td className="px-4 py-3 font-bold text-emerald-600">
                             ${row.balance ?? '0.00'}
@@ -569,13 +566,13 @@ export default function ReportsPage() {
                                   : 'secondary'
                               }
                             >
-                              {row.status || '—'}
+                              {row.status || '-'}
                             </Badge>
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
                             {row.openedAt && !isNaN(new Date(row.openedAt).getTime())
                               ? new Date(row.openedAt).toLocaleDateString('es-EC')
-                              : '—'}
+                              : '-'}
                           </td>
                         </tr>
                       ))}
@@ -605,7 +602,7 @@ export default function ReportsPage() {
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                         >
                           <td className="px-4 py-3 font-medium">
-                            {row.cashier || '—'}
+                            {row.cashier || '-'}
                           </td>
                           <td className="px-4 py-3">
                             <Badge
@@ -628,15 +625,15 @@ export default function ReportsPage() {
                           <td className="px-4 py-3 text-zinc-500 text-xs">
                             {row.openedAt && !isNaN(new Date(row.openedAt).getTime())
                               ? new Date(row.openedAt).toLocaleString('es-EC')
-                              : '—'}
+                              : '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.closedAt && row.closedAt !== '—' && !isNaN(new Date(row.closedAt).getTime())
+                            {row.closedAt && row.closedAt !== '-' && !isNaN(new Date(row.closedAt).getTime())
                               ? new Date(row.closedAt).toLocaleString('es-EC')
-                              : '—'}
+                              : '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.observations || '—'}
+                            {row.observations || '-'}
                           </td>
                         </tr>
                       ))}

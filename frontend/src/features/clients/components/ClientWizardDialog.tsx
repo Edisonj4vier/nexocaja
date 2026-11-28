@@ -43,7 +43,6 @@ import { UppercaseInput } from '@/components/ui/uppercase-input';
 
 const clientSchema = z
   .object({
-    // Step 1: Personal
     personType: z.enum(['NATURAL', 'LEGAL']),
     identificationType: z.string().min(1, 'Seleccione tipo de identificación'),
     identificationNumber: z.string().min(1, 'El número de identificación es requerido'),
@@ -54,7 +53,6 @@ const clientSchema = z
     maritalStatus: z.string().optional(),
     nationality: z.string().default('Ecuatoriana'),
 
-    // Step 2: Contact
     phone: z
       .string()
       .min(1, 'El celular es requerido')
@@ -75,7 +73,6 @@ const clientSchema = z
     address: z.string().optional(),
     addressReference: z.string().optional(),
 
-    // Step 3: Socioeconomic
     occupation: z.string().optional(),
     profession: z.string().optional(),
     employerCompany: z.string().optional(),
@@ -86,7 +83,6 @@ const clientSchema = z
     emergencyContactRelationship: z.string().optional(),
     emergencyContactPhone: z.string().optional(),
 
-    // Step 4: Member
     memberType: z.string().default('ACTIVO'),
     agency: z.string().default('Matriz'),
     totalContributions: z.coerce.number().min(0, 'El monto debe ser mayor o igual a 0').default(0),

@@ -40,7 +40,7 @@ export function TableToolbar({
   };
 
   return (
-    <div className="relative z-30 flex flex-col sm:flex-row gap-4 mb-6 items-center justify-between bg-white/80 dark:bg-zinc-900/60 backdrop-blur-md p-3 sm:p-4 rounded-xl border border-zinc-200/60 dark:border-zinc-800/60 shadow-xs transition-all duration-200 hover:shadow-md">
+    <div className="relative z-30 flex flex-col sm:flex-row gap-4 mb-6 items-center justify-between bg-white dark:bg-zinc-900 p-3 sm:p-4 rounded-xl border border-zinc-200/60 dark:border-zinc-800/60 shadow-xs transition-all duration-200 hover:shadow-md">
       {/* Buscador general */}
       <div className="relative w-full sm:w-96 md:w-[440px] lg:max-w-[480px] group">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 group-focus-within:text-primary transition-colors" />

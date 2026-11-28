@@ -96,7 +96,7 @@ export function ClientsTable({
                 <span className="uppercase">{row.original.lastName} {row.original.firstName}</span>
                 <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
               </div>
-              <span className="text-[10px] text-slate-400">
+              <span className="text-[10px] text-slate-500 dark:text-zinc-400">
                 {row.original.memberType || 'Socio Activo'} • {row.original.city || 'Quito'}
               </span>
             </div>
@@ -127,11 +127,11 @@ export function ClientsTable({
             </div>
           )}
           {row.original.email ? (
-            <div className="text-[11px] text-slate-400 truncate max-w-[150px]">
+            <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate max-w-[150px]">
               {row.original.email}
             </div>
           ) : (
-            !row.original.phone && <span className="text-slate-400">—</span>
+            !row.original.phone && <span className="text-slate-500 dark:text-zinc-400">-</span>
           )}
         </div>
       ),
