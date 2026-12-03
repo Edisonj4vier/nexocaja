@@ -40,9 +40,15 @@ import {
 import {
   validateIdentification,
   validateEcuadorianCedula,
-  ECUADOR_DPA,
-  getLocationByProvinceName,
 } from '@/utils/ecuadorianIdValidator';
+import {
+  getEcuadorProvinces,
+  getCantonsByProvince,
+  getParishesByCanton,
+  findCanonicalProvince,
+  findCanonicalCanton,
+  findCanonicalParish,
+} from '@/utils/ecuadorDpa';
 import { cn } from '@/lib/utils';
 import { UppercaseInput } from '@/components/ui/uppercase-input';
 import { CurrencyInput } from '@/components/ui/currency-input';
@@ -233,6 +239,13 @@ export function ClientWizardDialog({
     if (open) {
       setCurrentStep(1);
       if (client) {
+        const canonicalProvince = findCanonicalProvince(client.province);
+        const canonicalCity = findCanonicalCanton(canonicalProvince, client.city);
+        const canonicalParish = findCanonicalParish(
+          canonicalProvince,
+          canonicalCity,
+          client.parish,
+        );
         form.reset({
           personType: client.personType || 'NATURAL',
           identificationType: normalizeIdType(client.identificationType),
@@ -248,9 +261,9 @@ export function ClientWizardDialog({
           phone: client.phone || '',
           secondaryPhone: client.secondaryPhone || '',
           email: client.email || '',
-          province: client.province || '',
-          city: client.city || '',
-          parish: client.parish || '',
+          province: canonicalProvince,
+          city: canonicalCity,
+          parish: canonicalParish,
           address: client.address || '',
           addressReference: client.addressReference || '',
           occupation: client.occupation || '',
@@ -504,22 +517,6 @@ export function ClientWizardDialog({
                           val = val.replace(/[^a-zA-Z0-9]/g, '').slice(0, 20);
                         }
                         field.onChange(val);
-
-                        const isCedulaComplete = selectedIdType === 'CEDULA' && val.length === 10;
-                        const isRucComplete = selectedIdType === 'RUC' && val.length === 13;
-
-                        if ((isCedulaComplete || isRucComplete) && !client) {
-                          const check = validateIdentification(selectedIdType, val, personType);
-                          if (check.isValid && check.province && !form.getValues('province')) {
-                            form.setValue('province', check.province, { shouldValidate: true, shouldDirty: true });
-                            if (check.city && !form.getValues('city')) {
-                              form.setValue('city', check.city, { shouldValidate: true, shouldDirty: true });
-                            }
-                            if (check.parish && !form.getValues('parish')) {
-                              form.setValue('parish', check.parish, { shouldValidate: true, shouldDirty: true });
-                            }
-                          }
-                        }
                       };
 
                       return (
@@ -565,9 +562,7 @@ export function ClientWizardDialog({
                                   <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-emerald-500" />
                                   <span>
                                     {selectedIdType} válida
-                                    {valResult.province ? ` • ${valResult.province}` : ''}
-                                    {valResult.city ? ` • ${valResult.city}` : ''}
-                                    {valResult.parish ? ` (${valResult.parish})` : ''}
+                                    {valResult.province ? ` · Emitida en ${valResult.province}` : ''}
                                   </span>
                                 </div>
                               )}
@@ -875,84 +870,142 @@ export function ClientWizardDialog({
                   )}
                 />
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="province"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold">Provincia</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Ej. Pichincha"
-                            {...field}
-                            list="provinces-list"
-                            className="h-9"
-                            onChange={(e) => {
-                              const newProv = e.target.value;
-                              field.onChange(newProv);
-                              const loc = getLocationByProvinceName(newProv);
-                              if (loc) {
-                                form.setValue('city', loc.city, { shouldValidate: true, shouldDirty: true });
-                                form.setValue('parish', loc.parish, { shouldValidate: true, shouldDirty: true });
-                              }
-                            }}
-                          />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
+                {(() => {
+                  const selectedProvince = form.watch('province') || '';
+                  const selectedCity = form.watch('city') || '';
+                  const selectedParish = form.watch('parish') || '';
 
-                  <FormField
-                    control={form.control}
-                    name="city"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold">Ciudad / Cantón</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Ej. Quito" {...field} list="cities-list" className="h-9" />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
+                  const provinceOptions = getEcuadorProvinces();
+                  const cantonOptions = getCantonsByProvince(selectedProvince);
+                  const parishOptions = getParishesByCanton(selectedProvince, selectedCity);
 
-                  <FormField
-                    control={form.control}
-                    name="parish"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold">Parroquia</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Ej. Iñaquito" {...field} list="parishes-list" className="h-9" />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                  const hasCustomProvince =
+                    Boolean(selectedProvince) &&
+                    !provinceOptions.some((p) => p.name === selectedProvince);
+                  const hasCustomCity =
+                    Boolean(selectedCity) &&
+                    !cantonOptions.some((c) => c.name === selectedCity);
+                  const hasCustomParish =
+                    Boolean(selectedParish) &&
+                    !parishOptions.some((p) => p.name === selectedParish);
 
-                <datalist id="provinces-list">
-                  {Object.values(ECUADOR_DPA).map((dpa) => (
-                    <option key={dpa.province} value={dpa.province} />
-                  ))}
-                </datalist>
-                <datalist id="cities-list">
-                  {(getLocationByProvinceName(form.watch('province') || '')?.cantons || []).map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
-                <datalist id="parishes-list">
-                  {(() => {
-                    const currentDpa = getLocationByProvinceName(form.watch('province') || '');
-                    return currentDpa ? (
-                      <>
-                        <option value={currentDpa.parish} />
-                        <option value="Central" />
-                        <option value="Matriz" />
-                        <option value="Urbana" />
-                      </>
-                    ) : null;
-                  })()}
-                </datalist>
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="province"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs font-semibold">Provincia</FormLabel>
+                            <Select
+                              value={field.value || ''}
+                              onValueChange={(newProv) => {
+                                field.onChange(newProv);
+                                form.setValue('city', '', { shouldValidate: true, shouldDirty: true });
+                                form.setValue('parish', '', { shouldValidate: true, shouldDirty: true });
+                              }}
+                            >
+                              <FormControl>
+                                <SelectTrigger className="h-9" aria-label="Provincia">
+                                  <SelectValue placeholder="Seleccione provincia" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="max-h-60">
+                                {hasCustomProvince && (
+                                  <SelectItem value={selectedProvince}>
+                                    {selectedProvince}
+                                  </SelectItem>
+                                )}
+                                {provinceOptions.map((prov) => (
+                                  <SelectItem key={prov.code} value={prov.name}>
+                                    {prov.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="city"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs font-semibold">Ciudad / Cantón</FormLabel>
+                            <Select
+                              value={field.value || ''}
+                              disabled={!selectedProvince}
+                              onValueChange={(newCity) => {
+                                field.onChange(newCity);
+                                form.setValue('parish', '', { shouldValidate: true, shouldDirty: true });
+                              }}
+                            >
+                              <FormControl>
+                                <SelectTrigger className="h-9" aria-label="Ciudad / Cantón">
+                                  <SelectValue
+                                    placeholder={
+                                      selectedProvince
+                                        ? 'Seleccione cantón'
+                                        : 'Primero elija provincia'
+                                    }
+                                  />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="max-h-60">
+                                {hasCustomCity && (
+                                  <SelectItem value={selectedCity}>{selectedCity}</SelectItem>
+                                )}
+                                {cantonOptions.map((canton) => (
+                                  <SelectItem key={canton.code} value={canton.name}>
+                                    {canton.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="parish"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs font-semibold">Parroquia</FormLabel>
+                            <Select
+                              value={field.value || ''}
+                              disabled={!selectedProvince || !selectedCity}
+                              onValueChange={field.onChange}
+                            >
+                              <FormControl>
+                                <SelectTrigger className="h-9" aria-label="Parroquia">
+                                  <SelectValue
+                                    placeholder={
+                                      selectedCity
+                                        ? 'Seleccione parroquia'
+                                        : 'Primero elija cantón'
+                                    }
+                                  />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="max-h-60">
+                                {hasCustomParish && (
+                                  <SelectItem value={selectedParish}>{selectedParish}</SelectItem>
+                                )}
+                                {parishOptions.map((parish) => (
+                                  <SelectItem key={parish.code} value={parish.name}>
+                                    {parish.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  );
+                })()}
 
                 <FormField
                   control={form.control}
