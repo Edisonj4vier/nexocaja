@@ -22,21 +22,23 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, Power, PowerOff, Eye, ArrowUpRight } from 'lucide-react';
+import { MoreHorizontal, ShieldCheck, Eye, ArrowUpRight } from 'lucide-react';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import { formatCurrency } from '@/lib/utils';
+import { formatEcuadorDate } from '@/utils/date';
 import type { Account } from '@/types';
 import type { PaginationMeta } from '../hooks/useAccounts';
 
 interface AccountsTableProps {
   data: Account[];
-  onToggleStatus: (account: Account) => void;
+  onManageStatus?: (account: Account) => void;
   pagination?: PaginationMeta;
   setPage?: React.Dispatch<React.SetStateAction<number>>;
 }
 
 export function AccountsTable({
   data,
-  onToggleStatus,
+  onManageStatus,
   pagination,
   setPage,
 }: AccountsTableProps) {
@@ -48,7 +50,7 @@ export function AccountsTable({
       header: '#',
       cell: ({ row }) => (
         <span className="text-slate-400 font-mono text-xs">
-          {((pagination?.page || 1) - 1) * 10 + row.index + 1}
+          {((pagination?.page || 1) - 1) * (pagination?.limit || 10) + row.index + 1}
         </span>
       ),
     },
@@ -70,7 +72,7 @@ export function AccountsTable({
             variant="outline"
             className="text-[10px] font-medium mt-1 bg-emerald-50/50 text-emerald-800 border-emerald-200/60"
           >
-            {row.original.product?.name || 'Ahorros Básica'}
+            {row.original.product?.name || 'Sin producto'}
           </Badge>
         </div>
       ),
@@ -95,7 +97,8 @@ export function AccountsTable({
                 {client.lastName} {client.firstName}
               </div>
               <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">
-                {client.identificationNumber} {client.memberCode ? `• ${client.memberCode}` : ''}
+                {client.identificationNumber}{' '}
+                {client.memberCode ? `• ${client.memberCode}` : ''}
               </span>
             </div>
           </div>
@@ -107,10 +110,7 @@ export function AccountsTable({
       header: () => <div className="text-right">Saldo</div>,
       cell: ({ row }) => (
         <div className="text-right font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400">
-          ${Number(row.original.balance).toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })}
+          {formatCurrency(row.original.balance)}
         </div>
       ),
     },
@@ -119,7 +119,7 @@ export function AccountsTable({
       header: 'Apertura',
       cell: ({ row }) => (
         <span className="text-xs text-slate-500">
-          {new Date(row.original.openedAt).toLocaleDateString('es-EC')}
+          {formatEcuadorDate(row.original.openedAt)}
         </span>
       ),
     },
@@ -133,7 +133,7 @@ export function AccountsTable({
       header: () => <div className="text-right">Acciones</div>,
       cell: ({ row }) => {
         const account = row.original;
-        const isActive = account.status === 'ACTIVE';
+        const canManage = Boolean(onManageStatus && account.status !== 'CLOSED');
 
         return (
           <div className="text-right">
@@ -150,19 +150,12 @@ export function AccountsTable({
                   <Eye className="mr-2 h-4 w-4" />
                   Ver Ficha de Cuenta
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onToggleStatus(account)}>
-                  {isActive ? (
-                    <>
-                      <PowerOff className="mr-2 h-4 w-4 text-rose-500" />
-                      Bloquear Cuenta
-                    </>
-                  ) : (
-                    <>
-                      <Power className="mr-2 h-4 w-4 text-emerald-500" />
-                      Reactivar Cuenta
-                    </>
-                  )}
-                </DropdownMenuItem>
+                {canManage && onManageStatus && (
+                  <DropdownMenuItem onClick={() => onManageStatus(account)}>
+                    <ShieldCheck className="mr-2 h-4 w-4 text-emerald-600" />
+                    Gestionar Estado
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -185,12 +178,15 @@ export function AccountsTable({
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id} className="text-xs font-bold text-slate-600 dark:text-zinc-300 py-3.5">
+                  <TableHead
+                    key={header.id}
+                    className="text-xs font-bold text-slate-600 dark:text-zinc-300 py-3.5"
+                  >
                     {header.isPlaceholder
                       ? null
                       : flexRender(
                           header.column.columnDef.header,
-                          header.getContext()
+                          header.getContext(),
                         )}
                   </TableHead>
                 ))}
@@ -207,10 +203,7 @@ export function AccountsTable({
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id} className="py-3.5">
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext()
-                      )}
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
                 </TableRow>
@@ -233,12 +226,22 @@ export function AccountsTable({
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-zinc-400 px-2 py-3 border-t border-slate-100 dark:border-zinc-800">
           <div className="flex items-center gap-2">
             <span>
-              Página <span className="font-semibold text-slate-800 dark:text-zinc-200">{pagination.page}</span> de{' '}
-              <span className="font-semibold text-slate-800 dark:text-zinc-200">{Math.max(pagination.lastPage, 1)}</span>
+              Página{' '}
+              <span className="font-semibold text-slate-800 dark:text-zinc-200">
+                {pagination.page}
+              </span>{' '}
+              de{' '}
+              <span className="font-semibold text-slate-800 dark:text-zinc-200">
+                {Math.max(pagination.lastPage, 1)}
+              </span>
             </span>
             <span className="text-slate-300 dark:text-zinc-600">•</span>
             <span>
-              Total: <span className="font-semibold text-slate-800 dark:text-zinc-200">{pagination.total}</span> {pagination.total === 1 ? 'cuenta registrada' : 'cuentas registradas'}
+              Total:{' '}
+              <span className="font-semibold text-slate-800 dark:text-zinc-200">
+                {pagination.total}
+              </span>{' '}
+              {pagination.total === 1 ? 'cuenta registrada' : 'cuentas registradas'}
             </span>
           </div>
           <div className="flex items-center gap-2">

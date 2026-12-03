@@ -23,17 +23,21 @@ export interface User {
 
 // --- Clients / Socios ---
 export type PersonType = 'NATURAL' | 'LEGAL';
+export type IdentificationType = 'CEDULA' | 'RUC' | 'PASAPORTE';
 export type ClientStatus = 'ACTIVE' | 'INACTIVE' | 'BLOCKED' | 'SUSPENDED';
 
 export interface Client {
   id: string;
   personType?: PersonType;
   memberCode?: string;
-  identificationType: string;
+  identificationType: IdentificationType | string;
   identificationNumber: string;
   firstName: string;
   lastName: string;
-  phone?: string;
+  tradeName?: string | null;
+  legalRepresentativeName?: string | null;
+  legalRepresentativeId?: string | null;
+  phone?: string | null;
   secondaryPhone?: string;
   email?: string;
   address?: string;
@@ -81,6 +85,7 @@ export interface Client {
 
 // --- Financial Products ---
 export type ProductType = 'SAVINGS' | 'PROGRAMMED_SAVINGS' | 'TERM_DEPOSIT' | 'CONTRIBUTION';
+export type ProductStatus = 'ACTIVE' | 'INACTIVE';
 
 export interface FinancialProduct {
   id: string;
@@ -94,7 +99,7 @@ export interface FinancialProduct {
   accountingAccount?: string;
   accountingInterest?: string;
   accountingCash?: string;
-  status: string;
+  status: ProductStatus | string;
 }
 
 // --- Beneficiaries ---
@@ -123,7 +128,9 @@ export interface Account {
   agency?: string;
   balance: string | number;
   status: AccountStatus;
-  statusReason?: string;
+  statusReason?: string | null;
+  statusChangedAt?: string | null;
+  statusChangedBy?: string | null;
   openedAt: string;
   closedAt?: string | null;
   beneficiaries?: Beneficiary[];

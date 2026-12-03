@@ -1,7 +1,15 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AccountOpenDialog } from '../AccountOpenDialog';
+import api from '@/lib/axios';
+
+vi.mock('@/lib/axios', () => ({
+  default: {
+    get: vi.fn(),
+    post: vi.fn(),
+  },
+}));
 
 vi.mock('@/features/accounts/hooks/useFinancialProducts', () => ({
   useFinancialProducts: () => ({
@@ -12,7 +20,17 @@ vi.mock('@/features/accounts/hooks/useFinancialProducts', () => ({
         name: 'Ahorro Básico',
         interestRate: 2.5,
         minOpeningAmount: 10,
+        minBalance: 5,
         status: 'ACTIVE',
+      },
+      {
+        id: 'p-2',
+        code: 'AH-INACTIVO',
+        name: 'Producto Descontinuado',
+        interestRate: 1.0,
+        minOpeningAmount: 10,
+        minBalance: 5,
+        status: 'INACTIVE',
       },
     ],
     isLoading: false,
@@ -22,14 +40,25 @@ vi.mock('@/features/accounts/hooks/useFinancialProducts', () => ({
 }));
 
 describe('AccountOpenDialog component', () => {
+  const activeClient = {
+    id: 'client-1',
+    memberCode: 'SOC-000001',
+    firstName: 'Edison',
+    lastName: 'Pérez',
+    identificationType: 'CEDULA',
+    identificationNumber: '1752466951',
+    status: 'ACTIVE',
+  } as any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('renders step 1 safely without throwing products.find error', () => {
     render(
       <MemoryRouter>
-        <AccountOpenDialog
-          open={true}
-          onOpenChange={vi.fn()}
-        />
-      </MemoryRouter>
+        <AccountOpenDialog open={true} onOpenChange={vi.fn()} />
+      </MemoryRouter>,
     );
 
     expect(screen.getByText(/Apertura de Cuenta Financiera/i)).toBeInTheDocument();
@@ -37,61 +66,63 @@ describe('AccountOpenDialog component', () => {
     expect(screen.getByText(/Buscar Socio por Cédula/i)).toBeInTheDocument();
   });
 
-  it('preselects client when preselectedClient prop is provided', () => {
-    const mockClient = {
-      id: 'client-1',
-      memberCode: 'SOC-000001',
-      firstName: 'Edison',
-      lastName: 'Pérez',
-      identificationNumber: '1712345678',
-    } as any;
-
+  it('preselects ACTIVE client and hides INACTIVE financial products', () => {
     render(
       <MemoryRouter>
         <AccountOpenDialog
           open={true}
           onOpenChange={vi.fn()}
-          preselectedClient={mockClient}
+          preselectedClient={activeClient}
         />
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     expect(screen.getByText('Pérez Edison')).toBeInTheDocument();
     expect(screen.getByText('SOC-000001')).toBeInTheDocument();
+    expect(screen.getByText('Ahorro Básico')).toBeInTheDocument();
+    expect(screen.queryByText('Producto Descontinuado')).not.toBeInTheDocument();
   });
 
-  it('navigates to step 3 and manages beneficiaries with percentage calculations', () => {
-    const mockClient = {
-      id: 'client-1',
-      memberCode: 'SOC-000001',
-      firstName: 'Edison',
-      lastName: 'Pérez',
-      identificationNumber: '1712345678',
-    } as any;
-
+  it('does NOT preselect a BLOCKED client', () => {
     render(
       <MemoryRouter>
         <AccountOpenDialog
           open={true}
           onOpenChange={vi.fn()}
-          preselectedClient={mockClient}
+          preselectedClient={{ ...activeClient, status: 'BLOCKED' }}
         />
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
-    // Step 2: Click product card
-    const productCard = screen.getByText('Ahorro Básico');
-    fireEvent.click(productCard);
+    expect(screen.getByText(/Paso 1 de 3/i)).toBeInTheDocument();
+  });
 
-    // Click next
-    const nextBtn = screen.getByRole('button', { name: /siguiente/i });
-    fireEvent.click(nextBtn);
+  it('navigates to step 3, enforces $0.00 opening notice, manages beneficiaries accurately, and omits openingAmount from POST payload', async () => {
+    (api.post as any).mockResolvedValueOnce({
+      data: { id: 'acc-new', accountNumber: '210100000099' },
+    });
+    const onOpenChange = vi.fn();
+    const onSuccess = vi.fn();
 
-    // Now in Step 3
-    expect(screen.getByText(/Beneficiarios de la Cuenta/i)).toBeInTheDocument();
-    expect(screen.getByText('0% (Opcional)')).toBeInTheDocument();
+    render(
+      <MemoryRouter>
+        <AccountOpenDialog
+          open={true}
+          onOpenChange={onOpenChange}
+          preselectedClient={activeClient}
+          onSuccess={onSuccess}
+        />
+      </MemoryRouter>,
+    );
 
-    // Fill beneficiary form
+    fireEvent.click(screen.getByText('Ahorro Básico'));
+    fireEvent.click(screen.getByRole('button', { name: /siguiente/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Beneficiarios de la Cuenta/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Saldo de Apertura: \$0\.00/i)).toBeInTheDocument();
+
     const nameInput = screen.getByPlaceholderText(/Ej. Carmen Rodríguez/i);
     const relInput = screen.getByPlaceholderText(/Ej. Cónyuge, Hijo\/a/i);
     const percInput = screen.getByPlaceholderText(/Ej. 50/i);
@@ -102,13 +133,33 @@ describe('AccountOpenDialog component', () => {
     fireEvent.change(percInput, { target: { value: '60' } });
     fireEvent.click(addBtn);
 
-    // Verify beneficiary is listed and remainder is calculated
     expect(screen.getByText(/María López/i)).toBeInTheDocument();
-    expect(screen.getByText(/Parentesco:/i)).toBeInTheDocument();
     expect(screen.getByText(/Falta 40%/i)).toBeInTheDocument();
-
-    // The percentage input should automatically show the remaining 40%
     expect(percInput).toHaveValue(40);
+
+    // Add second beneficiary for remaining 40%
+    fireEvent.change(nameInput, { target: { value: 'Luis Pérez' } });
+    fireEvent.change(relInput, { target: { value: 'Hijo' } });
+    fireEvent.click(addBtn);
+
+    expect(screen.getByText(/100% Asignado/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Aperturar Cuenta/i }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/accounts',
+        expect.objectContaining({
+          clientId: 'client-1',
+          productId: 'p-1',
+          agency: 'Matriz',
+        }),
+      );
+    });
+
+    const sentPayload = (api.post as any).mock.calls[0][1];
+    expect(sentPayload).not.toHaveProperty('openingAmount');
+    expect(sentPayload.beneficiaries).toHaveLength(2);
+    expect(onSuccess).toHaveBeenCalled();
   });
 });
-

@@ -118,6 +118,7 @@ describe('ClientWizardDialog component', () => {
         <ClientWizardDialog
           open={true}
           onOpenChange={onOpenChange}
+          client={null}
           onSubmit={onSubmit}
           isLoading={false}
         />
@@ -148,5 +149,74 @@ describe('ClientWizardDialog component', () => {
     expect(provinceInput.value).toBe('Guayas');
     expect(cityInput.value).toBe('Guayaquil');
     expect(parishInput.value).toBe('Tarqui');
+  });
+
+  it('clears form completely when reopening in create mode after editing an existing client', async () => {
+    const onSubmit = vi.fn();
+    const onOpenChange = vi.fn();
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <ClientWizardDialog
+          open={true}
+          onOpenChange={onOpenChange}
+          client={mockClient}
+          onSubmit={onSubmit}
+          isLoading={false}
+        />
+      </MemoryRouter>,
+    );
+
+    expect((screen.getByPlaceholderText(/Ej. Edison Javier/i) as HTMLInputElement).value).toBe('Santiago');
+
+    // Reopen in create mode (client = null)
+    rerender(
+      <MemoryRouter>
+        <ClientWizardDialog
+          open={false}
+          onOpenChange={onOpenChange}
+          client={null}
+          onSubmit={onSubmit}
+          isLoading={false}
+        />
+      </MemoryRouter>,
+    );
+    rerender(
+      <MemoryRouter>
+        <ClientWizardDialog
+          open={true}
+          onOpenChange={onOpenChange}
+          client={null}
+          onSubmit={onSubmit}
+          isLoading={false}
+        />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect((screen.getByPlaceholderText(/Ej. Edison Javier/i) as HTMLInputElement).value).toBe('');
+      expect((screen.getByPlaceholderText(/Ej. Pérez Gómez/i) as HTMLInputElement).value).toBe('');
+    });
+  });
+
+  it('keeps LEGAL representative ID separate from emergencyContactPhone without collision', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <MemoryRouter>
+        <ClientWizardDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          client={null}
+          onSubmit={onSubmit}
+          isLoading={false}
+        />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Persona Jurídica/i }));
+
+    const repIdInput = screen.getByPlaceholderText(/10 dígitos \(ej\. 1712345678\)/i) as HTMLInputElement;
+    fireEvent.change(repIdInput, { target: { value: '1752466951' } });
+    expect(repIdInput.value).toBe('1752466951');
   });
 });

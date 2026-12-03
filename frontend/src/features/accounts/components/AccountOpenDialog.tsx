@@ -14,7 +14,6 @@ import {
   FormField,
   FormItem,
   FormLabel,
-  FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { UppercaseInput } from '@/components/ui/uppercase-input';
@@ -25,7 +24,8 @@ import { toast } from '@/stores/toast.store';
 import { useFinancialProducts } from '../hooks/useFinancialProducts';
 import type { Client } from '@/types';
 import api from '@/lib/axios';
-import { cn } from '@/lib/utils';
+import { cn, formatCurrency } from '@/lib/utils';
+import { validateEcuadorianCedula } from '@/utils/ecuadorianIdValidator';
 import {
   Wallet,
   User,
@@ -43,25 +43,40 @@ const beneficiarySchema = z.object({
   fullName: z.string().min(2, 'Nombre requerido'),
   identificationNumber: z.string().optional(),
   relationship: z.string().min(1, 'Parentesco requerido'),
-  percentage: z.coerce.number().min(1).max(100),
+  percentage: z.coerce.number().min(0.01).max(100),
 });
+
+const EMPTY_ACCOUNT_DEFAULTS = {
+  clientId: '',
+  productId: '',
+  agency: 'Matriz',
+  beneficiaries: [] as Array<{
+    fullName: string;
+    identificationNumber?: string;
+    relationship: string;
+    percentage: number;
+  }>,
+};
+
+function sumPercentageBasisPoints(items: Array<{ percentage: number }>): number {
+  return items.reduce((sum, b) => sum + Math.round((Number(b.percentage) || 0) * 100), 0);
+}
 
 const accountSchema = z
   .object({
     clientId: z.string().min(1, 'Debe seleccionar un socio'),
     productId: z.string().min(1, 'Debe seleccionar un producto financiero'),
-    openingAmount: z.coerce.number().min(0, 'El monto debe ser mayor o igual a 0').default(0),
     agency: z.string().default('Matriz'),
     beneficiaries: z.array(beneficiarySchema).default([]),
   })
   .superRefine((data, ctx) => {
     if (data.beneficiaries && data.beneficiaries.length > 0) {
-      const sum = data.beneficiaries.reduce((acc, b) => acc + (Number(b.percentage) || 0), 0);
-      if (sum !== 100) {
+      const totalBp = sumPercentageBasisPoints(data.beneficiaries);
+      if (totalBp !== 10000) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['beneficiaries'],
-          message: `La suma de porcentajes de beneficiarios debe ser exactamente 100% (actual: ${sum}%)`,
+          message: `La suma de porcentajes de beneficiarios debe ser exactamente 100% (actual: ${(totalBp / 100).toFixed(2)}%)`,
         });
       }
     }
@@ -85,8 +100,10 @@ export function AccountOpenDialog({
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { products } = useFinancialProducts();
-  const productsList = Array.isArray(products) ? products : [];
+  const { products, isLoading: isLoadingProducts, error: productsError } = useFinancialProducts();
+  const productsList = Array.isArray(products)
+    ? products.filter((p) => !p.status || p.status === 'ACTIVE')
+    : [];
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Client[]>([]);
@@ -103,13 +120,7 @@ export function AccountOpenDialog({
 
   const form = useForm<AccountFormValues>({
     resolver: zodResolver(accountSchema) as any,
-    defaultValues: {
-      clientId: '',
-      productId: '',
-      openingAmount: 10,
-      agency: 'Matriz',
-      beneficiaries: [],
-    },
+    defaultValues: EMPTY_ACCOUNT_DEFAULTS,
   });
 
   useEffect(() => {
@@ -120,13 +131,17 @@ export function AccountOpenDialog({
       setNewBenId('');
       setNewBenRelation('');
       setNewBenPercentage('100');
-      if (preselectedClient) {
+      setSearchQuery('');
+      setSearchResults([]);
+      form.reset(EMPTY_ACCOUNT_DEFAULTS);
+      form.clearErrors();
+
+      if (preselectedClient && preselectedClient.status === 'ACTIVE') {
         setSelectedClient(preselectedClient);
         form.setValue('clientId', preselectedClient.id);
-        setStep(2); // Jump to product selection
+        setStep(2);
       } else {
         setSelectedClient(null);
-        form.setValue('clientId', '');
       }
     }
   }, [open, preselectedClient, form]);
@@ -136,8 +151,11 @@ export function AccountOpenDialog({
       if (searchQuery.trim().length >= 2) {
         setIsSearching(true);
         try {
-          const res = await api.get(`/clients?search=${encodeURIComponent(searchQuery)}&limit=5`);
-          setSearchResults(res.data?.data || []);
+          const res = await api.get(
+            `/clients?search=${encodeURIComponent(searchQuery)}&status=ACTIVE&limit=10`,
+          );
+          const list = Array.isArray(res.data) ? res.data : res.data?.data || [];
+          setSearchResults(list.filter((c: Client) => c.status === 'ACTIVE'));
         } catch {
           setSearchResults([]);
         } finally {
@@ -152,28 +170,65 @@ export function AccountOpenDialog({
   }, [searchQuery]);
 
   const handleSelectClient = (client: Client) => {
+    if (client.status !== 'ACTIVE') {
+      toast.error('Socio no habilitado', 'Solo socios activos pueden aperturar cuentas.');
+      return;
+    }
     setSelectedClient(client);
-    form.setValue('clientId', client.id);
+    form.setValue('clientId', client.id, { shouldValidate: true });
+    form.clearErrors('clientId');
     setSearchQuery('');
     setSearchResults([]);
   };
 
+  const totalBasisPoints = sumPercentageBasisPoints(beneficiaries);
+  const totalPercentage = totalBasisPoints / 100;
+
   const handleAddBeneficiary = () => {
     if (!newBenName.trim() || !newBenRelation.trim() || !newBenPercentage) return;
     const perc = Number(newBenPercentage);
-    if (isNaN(perc) || perc <= 0) return;
-    if (perc > 100) {
-      toast.error('Porcentaje inválido', 'El porcentaje no puede ser mayor al 100%');
+    if (isNaN(perc) || perc <= 0) {
+      toast.error('Porcentaje inválido', 'El porcentaje debe ser mayor a 0%.');
       return;
+    }
+    const nextBp = totalBasisPoints + Math.round(perc * 100);
+    if (nextBp > 10000) {
+      toast.error(
+        'Porcentaje excedido',
+        `El total no puede superar 100% (disponible: ${((10000 - totalBasisPoints) / 100).toFixed(2)}%).`,
+      );
+      return;
+    }
+
+    const cleanBenId = newBenId.trim();
+    if (cleanBenId) {
+      if (/^\d{10}$/.test(cleanBenId)) {
+        const check = validateEcuadorianCedula(cleanBenId);
+        if (!check.isValid) {
+          toast.error('Cédula de beneficiario inválida', check.error || 'Verifica los 10 dígitos.');
+          return;
+        }
+      } else if (!/^[a-zA-Z0-9]{5,20}$/.test(cleanBenId)) {
+        toast.error(
+          'Identificación inválida',
+          'La identificación del beneficiario debe ser una cédula de 10 dígitos o pasaporte válido.',
+        );
+        return;
+      }
+
+      if (beneficiaries.some((b) => b.identificationNumber === cleanBenId)) {
+        toast.error('Beneficiario duplicado', 'Ya existe un beneficiario con esa identificación.');
+        return;
+      }
     }
 
     const updated = [
       ...beneficiaries,
       {
         fullName: newBenName.trim().toUpperCase(),
-        identificationNumber: newBenId.trim() ? newBenId.trim() : undefined,
+        identificationNumber: cleanBenId || undefined,
         relationship: newBenRelation.trim().toUpperCase(),
-        percentage: perc,
+        percentage: Math.round(perc * 100) / 100,
       },
     ];
     setBeneficiaries(updated);
@@ -182,9 +237,8 @@ export function AccountOpenDialog({
     setNewBenId('');
     setNewBenRelation('');
 
-    const newTotal = updated.reduce((sum, b) => sum + b.percentage, 0);
-    const rem = Math.max(0, 100 - newTotal);
-    setNewBenPercentage(rem > 0 ? String(rem) : '');
+    const remBp = Math.max(0, 10000 - sumPercentageBasisPoints(updated));
+    setNewBenPercentage(remBp > 0 ? String(remBp / 100) : '');
   };
 
   const handleRemoveBeneficiary = (index: number) => {
@@ -192,12 +246,9 @@ export function AccountOpenDialog({
     setBeneficiaries(updated);
     form.setValue('beneficiaries', updated, { shouldValidate: true });
 
-    const newTotal = updated.reduce((sum, b) => sum + b.percentage, 0);
-    const rem = Math.max(0, 100 - newTotal);
-    setNewBenPercentage(rem > 0 ? String(rem) : '');
+    const remBp = Math.max(0, 10000 - sumPercentageBasisPoints(updated));
+    setNewBenPercentage(remBp > 0 ? String(remBp / 100) : '');
   };
-
-  const totalPercentage = beneficiaries.reduce((sum, b) => sum + b.percentage, 0);
 
   const selectedProductId = form.watch('productId');
   const selectedProduct = productsList.find((p) => p.id === selectedProductId);
@@ -225,48 +276,53 @@ export function AccountOpenDialog({
 
   const onSubmit = async (values: AccountFormValues) => {
     if (step < 3) {
-      handleNext();
+      await handleNext();
       return;
     }
 
-    if (beneficiaries.length > 0 && totalPercentage !== 100) {
+    if (beneficiaries.length > 0 && totalBasisPoints !== 10000) {
       toast.error(
         'Porcentajes de beneficiarios incompletos',
-        `Los beneficiarios asignados deben sumar exactamente 100% (actualmente suma ${totalPercentage}%).`
+        `Los beneficiarios asignados deben sumar exactamente 100% (actualmente suma ${totalPercentage}%).`,
       );
-      return;
-    }
-
-    if (selectedProduct && Number(values.openingAmount || 0) < Number(selectedProduct.minOpeningAmount || 0)) {
-      form.setError('openingAmount', {
-        message: `El monto inicial no puede ser menor a $${Number(selectedProduct.minOpeningAmount).toFixed(2)}`,
-      });
       return;
     }
 
     try {
       setIsSubmitting(true);
       const payload = {
-        ...values,
+        clientId: values.clientId,
+        productId: values.productId,
+        agency: values.agency || 'Matriz',
         beneficiaries,
       };
       const response = await api.post('/accounts', payload);
       const newAccount = response.data;
       onOpenChange(false);
       onSuccess?.();
-      const clientName = selectedClient ? `${selectedClient.lastName} ${selectedClient.firstName}` : 'el socio';
+      const clientName = selectedClient
+        ? `${selectedClient.lastName} ${selectedClient.firstName}`
+        : 'el socio';
+      const minOpen = Number(selectedProduct?.minOpeningAmount || 0);
       toast.success(
-        '¡Cuenta Aperturada Exitosamente!',
-        `Se ha asignado la cuenta N° ${newAccount.accountNumber || ''} para ${clientName}. Saldo inicial: $${Number(values.openingAmount || 0).toFixed(2)}.`,
+        '¡Cuenta Aperturada en $0.00!',
+        `Cuenta N° ${newAccount.accountNumber || ''} creada para ${clientName}.${
+          minOpen > 0
+            ? ` Realiza el depósito inicial mínimo de ${formatCurrency(minOpen)} en Ventanilla de Caja.`
+            : ''
+        }`,
         {
           action: {
             label: 'Ver Cuenta',
             onClick: () => navigate(`/app/accounts/${newAccount.id}`),
           },
-        }
+        },
       );
     } catch (err: any) {
-      toast.error('Error al aperturar cuenta', err.response?.data?.message || 'Error en el servidor');
+      toast.error(
+        'Error al aperturar cuenta',
+        err.response?.data?.message || 'Error en el servidor',
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -437,13 +493,23 @@ export function AccountOpenDialog({
                   <h3 className="text-xs font-bold text-slate-800 mb-2">
                     Selecciona el Producto Financiero de Ahorro:
                   </h3>
+                  {isLoadingProducts ? (
+                    <p className="text-xs text-slate-400 py-4">Cargando productos financieros...</p>
+                  ) : productsError ? (
+                    <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                      {productsError}
+                    </div>
+                  ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {productsList.map((prod) => {
                       const isSelected = form.watch('productId') === prod.id;
                       return (
                         <div
                           key={prod.id}
-                          onClick={() => form.setValue('productId', prod.id)}
+                          onClick={() => {
+                            form.setValue('productId', prod.id, { shouldValidate: true });
+                            form.clearErrors('productId');
+                          }}
                           className={`p-4 rounded-xl border cursor-pointer transition-all ${
                             isSelected
                               ? 'border-emerald-600 bg-emerald-50/60 shadow-xs ring-2 ring-emerald-500/20'
@@ -462,13 +528,14 @@ export function AccountOpenDialog({
                             <strong className="text-emerald-700">{Number(prod.interestRate).toFixed(2)}%</strong>
                           </div>
                           <div className="flex justify-between text-[11px] mt-0.5">
-                            <span className="text-slate-400">Mínimo Apertura:</span>
-                            <span className="text-slate-700 font-semibold">${Number(prod.minOpeningAmount).toFixed(2)}</span>
+                            <span className="text-slate-400">Primer Depósito Mín.:</span>
+                            <span className="text-slate-700 font-semibold">{formatCurrency(prod.minOpeningAmount)}</span>
                           </div>
                         </div>
                       );
                     })}
                   </div>
+                  )}
                 </div>
               </div>
             )}
@@ -491,43 +558,18 @@ export function AccountOpenDialog({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="openingAmount"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                          Monto de Depósito Inicial (USD) *
-                        </FormLabel>
-                        <div className="relative">
-                          <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-400 dark:text-zinc-500">
-                            $
-                          </span>
-                          <FormControl>
-                            <Input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              placeholder="0.00"
-                              {...field}
-                              value={field.value ?? ''}
-                              onFocus={(e) => e.target.select()}
-                              onChange={(e) => {
-                                let val = e.target.value;
-                                if (val.length > 1 && val.startsWith('0') && val[1] !== '.') {
-                                  val = val.replace(/^0+/, '') || '0';
-                                  e.target.value = val;
-                                }
-                                field.onChange(val === '' ? '' : Number(val));
-                              }}
-                              className="pl-7 h-9 font-bold text-emerald-600 dark:text-emerald-400 text-sm"
-                            />
-                          </FormControl>
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div className="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 text-xs">
+                    <span className="font-bold text-emerald-800 dark:text-emerald-300 block">
+                      Saldo de Apertura: $0.00 (Control de Caja)
+                    </span>
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+                      La libreta se apertura en $0.00. El primer depósito en efectivo
+                      {Number(selectedProduct?.minOpeningAmount || 0) > 0
+                        ? ` (mínimo ${formatCurrency(selectedProduct?.minOpeningAmount)})`
+                        : ''}{' '}
+                      se registra en Ventanilla de Caja con comprobante oficial.
+                    </p>
+                  </div>
 
                   <FormField
                     control={form.control}

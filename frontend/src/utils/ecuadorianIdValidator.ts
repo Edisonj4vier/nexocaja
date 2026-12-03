@@ -423,22 +423,42 @@ export function validatePassport(passport: string): IdentificationValidationResu
 /**
  * Validador unificado según el tipo de documento seleccionado
  */
-export function validateIdentification(type: string, number: string): IdentificationValidationResult {
-  const normType = (type || '').toLowerCase();
-  if (normType.includes('cédula') || normType.includes('cedula')) {
-    return validateEcuadorianCedula(number);
+export function validateIdentification(
+  type: string,
+  number: string,
+  personType?: 'NATURAL' | 'LEGAL',
+): IdentificationValidationResult {
+  const normType = (type || '').trim().toLowerCase();
+  const cleanNumber = (number || '').trim();
+
+  if (personType === 'LEGAL' && normType !== 'ruc') {
+    return {
+      isValid: false,
+      error: 'Una persona jurídica debe registrarse únicamente con RUC',
+    };
   }
-  if (normType.includes('ruc')) {
-    return validateEcuadorianRuc(number);
+
+  if (normType === 'cédula' || normType === 'cedula' || normType === 'ci') {
+    return validateEcuadorianCedula(cleanNumber);
   }
-  if (normType.includes('pasaporte')) {
-    return validatePassport(number);
+  if (normType === 'ruc') {
+    const rucResult = validateEcuadorianRuc(cleanNumber);
+    if (!rucResult.isValid) {
+      return rucResult;
+    }
+    const thirdDigit = parseInt(cleanNumber[2], 10);
+    if (personType === 'LEGAL' && thirdDigit !== 6 && thirdDigit !== 9) {
+      return {
+        isValid: false,
+        error: 'El RUC jurídico debe tener 3er dígito 9 (sociedad privada) o 6 (entidad pública)',
+      };
+    }
+    return rucResult;
   }
-  // Default: si tiene al menos 5 caracteres
-  if (number && number.trim().length >= 5) {
-    return { isValid: true };
+  if (normType === 'pasaporte') {
+    return validatePassport(cleanNumber);
   }
-  return { isValid: false, error: 'Identificación no válida' };
+  return { isValid: false, error: 'Tipo de identificación no soportado (CEDULA, RUC o PASAPORTE)' };
 }
 
 /**

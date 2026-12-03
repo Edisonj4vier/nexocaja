@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useClients } from '../useClients';
+import { useClients, sanitizeClientPayload } from '../useClients';
 import api from '@/lib/axios';
 
 vi.mock('@/lib/axios', () => ({
@@ -12,6 +12,42 @@ vi.mock('@/lib/axios', () => ({
   },
 }));
 
+describe('sanitizeClientPayload', () => {
+  it('omits empty fields and strips totalContributions on create', () => {
+    const cleaned = sanitizeClientPayload(
+      {
+        firstName: 'MARIA',
+        email: '',
+        secondaryPhone: '',
+        totalContributions: 500,
+      },
+      false,
+    );
+
+    expect(cleaned).toEqual({ firstName: 'MARIA' });
+  });
+
+  it('converts cleared optional fields to explicit null on update so backend clears them', () => {
+    const cleaned = sanitizeClientPayload(
+      {
+        firstName: 'MARIA',
+        email: '',
+        secondaryPhone: '',
+        employerCompany: '',
+        totalContributions: 500,
+      },
+      true,
+    );
+
+    expect(cleaned).toEqual({
+      firstName: 'MARIA',
+      email: null,
+      secondaryPhone: null,
+      employerCompany: null,
+    });
+  });
+});
+
 describe('useClients hook', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -21,7 +57,7 @@ describe('useClients hook', () => {
     const { result } = renderHook(() => useClients());
 
     expect(result.current.clients).toEqual([]);
-    expect(result.current.pagination).toEqual({ total: 0, page: 1, lastPage: 1 });
+    expect(result.current.pagination).toEqual({ total: 0, page: 1, limit: 10, lastPage: 1 });
     expect(result.current.isLoading).toBe(false);
     expect(result.current.error).toBeNull();
   });
@@ -54,6 +90,7 @@ describe('useClients hook', () => {
     expect(result.current.pagination).toEqual({
       total: 21,
       page: 2,
+      limit: 10,
       lastPage: 3,
     });
     expect(result.current.error).toBeNull();
@@ -61,9 +98,7 @@ describe('useClients hook', () => {
 
   it('should handle flat array responses gracefully', async () => {
     const mockApiResponse = {
-      data: [
-        { id: '1', firstName: 'Carlos', lastName: 'Gómez' },
-      ],
+      data: [{ id: '1', firstName: 'Carlos', lastName: 'Gómez' }],
     };
 
     (api.get as any).mockResolvedValueOnce(mockApiResponse);
@@ -77,5 +112,29 @@ describe('useClients hook', () => {
     expect(result.current.clients).toHaveLength(1);
     expect(result.current.pagination.total).toBe(1);
     expect(result.current.pagination.lastPage).toBe(1);
+  });
+
+  it('sends PATCH /clients/:id/status with status and reason', async () => {
+    (api.patch as any).mockResolvedValueOnce({
+      data: { id: 'c-1', status: 'BLOCKED' },
+    });
+
+    const { result } = renderHook(() => useClients());
+
+    let response: any;
+    await act(async () => {
+      response = await result.current.updateClientStatus(
+        'c-1',
+        'BLOCKED',
+        'Bloqueo por auditoría',
+      );
+    });
+
+    expect(api.patch).toHaveBeenCalledWith('/clients/c-1/status', {
+      status: 'BLOCKED',
+      reason: 'Bloqueo por auditoría',
+    });
+    expect(response.error).toBeNull();
+    expect(response.data.status).toBe('BLOCKED');
   });
 });

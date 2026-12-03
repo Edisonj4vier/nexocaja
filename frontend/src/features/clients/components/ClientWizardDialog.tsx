@@ -37,17 +37,32 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
-import { validateIdentification, ECUADOR_DPA, getLocationByProvinceName } from '@/utils/ecuadorianIdValidator';
+import {
+  validateIdentification,
+  validateEcuadorianCedula,
+  ECUADOR_DPA,
+  getLocationByProvinceName,
+} from '@/utils/ecuadorianIdValidator';
 import { cn } from '@/lib/utils';
 import { UppercaseInput } from '@/components/ui/uppercase-input';
+import { toast } from '@/stores/toast.store';
+
+function normalizeIdType(raw?: string | null): 'CEDULA' | 'RUC' | 'PASAPORTE' {
+  const upper = (raw || '').trim().toUpperCase();
+  if (upper === 'RUC') return 'RUC';
+  if (upper === 'PASAPORTE') return 'PASAPORTE';
+  return 'CEDULA';
+}
 
 const clientSchema = z
   .object({
     personType: z.enum(['NATURAL', 'LEGAL']),
-    identificationType: z.string().min(1, 'Seleccione tipo de identificación'),
+    identificationType: z.enum(['CEDULA', 'RUC', 'PASAPORTE']),
     identificationNumber: z.string().min(1, 'El número de identificación es requerido'),
     firstName: z.string().min(2, 'El nombre debe tener al menos 2 caracteres'),
     lastName: z.string().min(2, 'El apellido debe tener al menos 2 caracteres'),
+    tradeName: z.string().optional(),
+    legalRepresentativeId: z.string().optional(),
     birthDate: z.string().optional(),
     gender: z.string().optional(),
     maritalStatus: z.string().optional(),
@@ -63,10 +78,9 @@ const clientSchema = z
       .refine((val) => !val || /^\d{7,10}$/.test(val), 'El teléfono secundario debe tener entre 7 y 10 dígitos numéricos'),
     email: z
       .string()
-      .email('Email inválido')
-      .optional()
-      .or(z.literal(''))
-      .transform((val) => (val ? val.trim().toLowerCase() : '')),
+      .transform((val) => (val ? val.trim().toLowerCase() : ''))
+      .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), 'Email inválido')
+      .optional(),
     province: z.string().optional(),
     city: z.string().optional(),
     parish: z.string().optional(),
@@ -76,7 +90,10 @@ const clientSchema = z
     occupation: z.string().optional(),
     profession: z.string().optional(),
     employerCompany: z.string().optional(),
-    monthlyIncome: z.coerce.number().min(0, 'El ingreso mensual debe ser mayor o igual a 0').default(0),
+    monthlyIncome: z.union([
+      z.literal(''),
+      z.coerce.number().min(0, 'El ingreso mensual debe ser mayor o igual a 0'),
+    ]).optional(),
     economicActivity: z.string().optional(),
     workAddress: z.string().optional(),
     emergencyContactName: z.string().optional(),
@@ -85,10 +102,13 @@ const clientSchema = z
 
     memberType: z.string().default('ACTIVO'),
     agency: z.string().default('Matriz'),
-    totalContributions: z.coerce.number().min(0, 'El monto debe ser mayor o igual a 0').default(0),
   })
   .superRefine((data, ctx) => {
-    const valResult = validateIdentification(data.identificationType, data.identificationNumber);
+    const valResult = validateIdentification(
+      data.identificationType,
+      data.identificationNumber,
+      data.personType,
+    );
     if (!valResult.isValid) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -112,16 +132,75 @@ const clientSchema = z
           message: 'El nombre del Representante Legal es requerido',
         });
       }
+      if (data.legalRepresentativeId && data.legalRepresentativeId.trim().length > 0) {
+        const repCheck = validateEcuadorianCedula(data.legalRepresentativeId.trim());
+        if (!repCheck.isValid) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['legalRepresentativeId'],
+            message: repCheck.error || 'Cédula del representante legal inválida',
+          });
+        }
+      }
     }
   });
 
 type ClientFormValues = z.infer<typeof clientSchema>;
 
+const EMPTY_CLIENT_DEFAULTS: ClientFormValues = {
+  personType: 'NATURAL',
+  identificationType: 'CEDULA',
+  identificationNumber: '',
+  firstName: '',
+  lastName: '',
+  tradeName: '',
+  legalRepresentativeId: '',
+  birthDate: '',
+  gender: 'MASCULINO',
+  maritalStatus: 'SOLTERO',
+  nationality: 'Ecuatoriana',
+  phone: '',
+  secondaryPhone: '',
+  email: '',
+  province: '',
+  city: '',
+  parish: '',
+  address: '',
+  addressReference: '',
+  occupation: '',
+  profession: '',
+  employerCompany: '',
+  monthlyIncome: '',
+  economicActivity: '',
+  workAddress: '',
+  emergencyContactName: '',
+  emergencyContactRelationship: '',
+  emergencyContactPhone: '',
+  memberType: 'ACTIVO',
+  agency: 'Matriz',
+};
+
+const STEP_FIELDS: Record<number, (keyof ClientFormValues)[]> = {
+  1: [
+    'personType',
+    'identificationType',
+    'identificationNumber',
+    'firstName',
+    'lastName',
+    'tradeName',
+    'legalRepresentativeId',
+    'birthDate',
+  ],
+  2: ['phone', 'secondaryPhone', 'email', 'province', 'city', 'parish', 'address'],
+  3: ['monthlyIncome', 'emergencyContactPhone'],
+  4: ['memberType', 'agency'],
+};
+
 interface ClientWizardDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   client: Client | null;
-  onSubmit: (data: any) => Promise<void>;
+  onSubmit: (data: Record<string, unknown>) => Promise<boolean | void>;
   isLoading: boolean;
 }
 
@@ -143,37 +222,7 @@ export function ClientWizardDialog({
 
   const form = useForm<ClientFormValues>({
     resolver: zodResolver(clientSchema) as any,
-    defaultValues: {
-      personType: 'NATURAL',
-      identificationType: 'Cédula',
-      identificationNumber: '',
-      firstName: '',
-      lastName: '',
-      birthDate: '',
-      gender: 'MASCULINO',
-      maritalStatus: 'SOLTERO',
-      nationality: 'Ecuatoriana',
-      phone: '',
-      secondaryPhone: '',
-      email: '',
-      province: 'Pichincha',
-      city: 'Quito',
-      parish: 'Iñaquito',
-      address: '',
-      addressReference: '',
-      occupation: '',
-      profession: '',
-      employerCompany: '',
-      monthlyIncome: '' as any,
-      economicActivity: '',
-      workAddress: '',
-      emergencyContactName: '',
-      emergencyContactRelationship: '',
-      emergencyContactPhone: '',
-      memberType: 'ACTIVO',
-      agency: 'Matriz',
-      totalContributions: '' as any,
-    },
+    defaultValues: EMPTY_CLIENT_DEFAULTS,
   });
 
   const personType = form.watch('personType') || 'NATURAL';
@@ -185,26 +234,33 @@ export function ClientWizardDialog({
       if (client) {
         form.reset({
           personType: client.personType || 'NATURAL',
-          identificationType: client.identificationType || 'Cédula',
+          identificationType: normalizeIdType(client.identificationType),
           identificationNumber: client.identificationNumber || '',
           firstName: client.firstName || '',
           lastName: client.lastName || '',
+          tradeName: client.tradeName || '',
+          legalRepresentativeId: client.legalRepresentativeId || '',
           birthDate: client.birthDate ? client.birthDate.split('T')[0] : '',
-          gender: client.gender || 'MASCULINO',
-          maritalStatus: client.maritalStatus || 'SOLTERO',
+          gender: client.gender || '',
+          maritalStatus: client.maritalStatus || '',
           nationality: client.nationality || 'Ecuatoriana',
           phone: client.phone || '',
           secondaryPhone: client.secondaryPhone || '',
           email: client.email || '',
-          province: client.province || 'Pichincha',
-          city: client.city || 'Quito',
+          province: client.province || '',
+          city: client.city || '',
           parish: client.parish || '',
           address: client.address || '',
           addressReference: client.addressReference || '',
           occupation: client.occupation || '',
           profession: client.profession || '',
           employerCompany: client.employerCompany || '',
-          monthlyIncome: client.monthlyIncome && Number(client.monthlyIncome) > 0 ? Number(client.monthlyIncome) : ('' as any),
+          monthlyIncome:
+            client.monthlyIncome !== undefined &&
+            client.monthlyIncome !== null &&
+            client.monthlyIncome !== ''
+              ? Number(client.monthlyIncome)
+              : '',
           economicActivity: client.economicActivity || '',
           workAddress: client.workAddress || '',
           emergencyContactName: client.emergencyContactName || '',
@@ -212,35 +268,39 @@ export function ClientWizardDialog({
           emergencyContactPhone: client.emergencyContactPhone || '',
           memberType: client.memberType || 'ACTIVO',
           agency: client.agency || 'Matriz',
-          totalContributions: client.totalContributions && Number(client.totalContributions) > 0 ? Number(client.totalContributions) : ('' as any),
         });
       } else {
-        form.reset();
+        form.reset(EMPTY_CLIENT_DEFAULTS);
       }
     }
   }, [open, client, form]);
 
-  const handleNextStep = async () => {
-    let isValid = false;
-    if (currentStep === 1) {
-      isValid = await form.trigger([
-        'personType',
-        'identificationType',
-        'identificationNumber',
-        'firstName',
-        'lastName',
-      ]);
-    } else if (currentStep === 2) {
-      isValid = await form.trigger(['phone', 'email']);
-    } else if (currentStep === 3) {
-      isValid = await form.trigger(['monthlyIncome']);
-    } else {
-      isValid = true;
-    }
+  const validateStep = async (stepNumber: number): Promise<boolean> => {
+    const fields = STEP_FIELDS[stepNumber];
+    if (!fields) return true;
+    return form.trigger(fields);
+  };
 
+  const handleNextStep = async () => {
+    const isValid = await validateStep(currentStep);
     if (isValid && currentStep < 4) {
       setCurrentStep((prev) => prev + 1);
     }
+  };
+
+  const handleStepSelect = async (targetStep: number) => {
+    if (targetStep <= currentStep) {
+      setCurrentStep(targetStep);
+      return;
+    }
+    for (let s = currentStep; s < targetStep; s++) {
+      const ok = await validateStep(s);
+      if (!ok) {
+        setCurrentStep(s);
+        return;
+      }
+    }
+    setCurrentStep(targetStep);
   };
 
   const handlePrevStep = () => {
@@ -250,7 +310,34 @@ export function ClientWizardDialog({
   };
 
   const onFormSubmit = async (values: ClientFormValues) => {
-    await onSubmit(values);
+    const payload: Record<string, unknown> = {
+      ...values,
+      ...(values.personType === 'LEGAL'
+        ? { legalRepresentativeName: values.firstName }
+        : {
+            tradeName: '',
+            legalRepresentativeName: '',
+            legalRepresentativeId: '',
+          }),
+    };
+    await onSubmit(payload);
+  };
+
+  const onInvalidSubmit = (errors: Record<string, { message?: string }>) => {
+    const errorKeys = Object.keys(errors) as (keyof ClientFormValues)[];
+    for (const stepNum of [1, 2, 3, 4]) {
+      const fields = STEP_FIELDS[stepNum];
+      const match = errorKeys.find((k) => fields.includes(k));
+      if (match) {
+        setCurrentStep(stepNum);
+        toast.error(
+          `Revisa el Paso ${stepNum}`,
+          errors[match]?.message || 'Hay campos con errores de validación.',
+        );
+        return;
+      }
+    }
+    toast.error('Formulario incompleto', 'Revisa los campos marcados en rojo.');
   };
 
   return (
@@ -282,7 +369,7 @@ export function ClientWizardDialog({
                 <button
                   type="button"
                   key={step.id}
-                  onClick={() => setCurrentStep(step.id)}
+                  onClick={() => void handleStepSelect(step.id)}
                   className={cn(
                     'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-left cursor-pointer select-none',
                     isActive
@@ -357,9 +444,7 @@ export function ClientWizardDialog({
                           size="sm"
                           onClick={() => {
                             field.onChange('LEGAL');
-                            if (form.getValues('identificationType') === 'Cédula') {
-                              form.setValue('identificationType', 'RUC');
-                            }
+                            form.setValue('identificationType', 'RUC', { shouldValidate: true });
                           }}
                           className={`text-xs h-8 ${
                             field.value === 'LEGAL'
@@ -381,16 +466,16 @@ export function ClientWizardDialog({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-xs font-semibold">Tipo de Identificación *</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger className="h-9">
                               <SelectValue placeholder="Seleccione" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="Cédula">Cédula de Identidad</SelectItem>
+                            <SelectItem value="CEDULA">Cédula de Identidad</SelectItem>
                             <SelectItem value="RUC">RUC</SelectItem>
-                            <SelectItem value="Pasaporte">Pasaporte</SelectItem>
+                            <SelectItem value="PASAPORTE">Pasaporte</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -402,34 +487,34 @@ export function ClientWizardDialog({
                     control={form.control}
                     name="identificationNumber"
                     render={({ field }) => {
-                      const selectedIdType = form.watch('identificationType') || 'Cédula';
-                      const valResult = validateIdentification(selectedIdType, field.value);
+                      const selectedIdType = form.watch('identificationType') || 'CEDULA';
+                      const valResult = validateIdentification(selectedIdType, field.value, personType);
                       const isComplete =
-                        (selectedIdType === 'Cédula' && field.value.length === 10) ||
+                        (selectedIdType === 'CEDULA' && field.value.length === 10) ||
                         (selectedIdType === 'RUC' && field.value.length === 13);
 
                       const handleNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
                         let val = e.target.value;
-                        if (selectedIdType === 'Cédula') {
+                        if (selectedIdType === 'CEDULA') {
                           val = val.replace(/\D/g, '').slice(0, 10);
                         } else if (selectedIdType === 'RUC') {
                           val = val.replace(/\D/g, '').slice(0, 13);
-                        } else if (selectedIdType === 'Pasaporte') {
+                        } else if (selectedIdType === 'PASAPORTE') {
                           val = val.replace(/[^a-zA-Z0-9]/g, '').slice(0, 20);
                         }
                         field.onChange(val);
 
-                        const isCedulaComplete = selectedIdType === 'Cédula' && val.length === 10;
+                        const isCedulaComplete = selectedIdType === 'CEDULA' && val.length === 10;
                         const isRucComplete = selectedIdType === 'RUC' && val.length === 13;
 
-                        if (isCedulaComplete || isRucComplete) {
-                          const check = validateIdentification(selectedIdType, val);
-                          if (check.isValid && check.province) {
+                        if ((isCedulaComplete || isRucComplete) && !client) {
+                          const check = validateIdentification(selectedIdType, val, personType);
+                          if (check.isValid && check.province && !form.getValues('province')) {
                             form.setValue('province', check.province, { shouldValidate: true, shouldDirty: true });
-                            if (check.city) {
+                            if (check.city && !form.getValues('city')) {
                               form.setValue('city', check.city, { shouldValidate: true, shouldDirty: true });
                             }
-                            if (check.parish) {
+                            if (check.parish && !form.getValues('parish')) {
                               form.setValue('parish', check.parish, { shouldValidate: true, shouldDirty: true });
                             }
                           }
@@ -440,7 +525,7 @@ export function ClientWizardDialog({
                         <FormItem>
                           <div className="flex items-center justify-between">
                             <FormLabel className="text-xs font-semibold">Número de Identificación *</FormLabel>
-                            {selectedIdType === 'Cédula' && (
+                            {selectedIdType === 'CEDULA' && (
                               <span className="text-[10px] text-slate-400 font-mono">
                                 {field.value?.length || 0}/10 dígitos
                               </span>
@@ -454,7 +539,7 @@ export function ClientWizardDialog({
                           <FormControl>
                             <Input
                               placeholder={
-                                selectedIdType === 'Cédula'
+                                selectedIdType === 'CEDULA'
                                   ? '10 dígitos (ej. 1752466951)'
                                   : selectedIdType === 'RUC'
                                   ? '13 dígitos (ej. 1752466951001)'
@@ -491,7 +576,7 @@ export function ClientWizardDialog({
                                   <span>{valResult.error}</span>
                                 </div>
                               )}
-                              {!isComplete && selectedIdType === 'Cédula' && (
+                              {!isComplete && selectedIdType === 'CEDULA' && (
                                 <div className="text-[10px] text-slate-400">
                                   Faltan {10 - field.value.length} dígitos para completar la cédula
                                 </div>
@@ -534,7 +619,7 @@ export function ClientWizardDialog({
 
                       <FormField
                         control={form.control}
-                        name="employerCompany"
+                        name="tradeName"
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel className="text-xs font-semibold">Nombre Comercial (Opcional)</FormLabel>
@@ -577,7 +662,7 @@ export function ClientWizardDialog({
 
                         <FormField
                           control={form.control}
-                          name="emergencyContactPhone"
+                          name="legalRepresentativeId"
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel className="text-[11px]">Cédula del Representante</FormLabel>
@@ -593,6 +678,7 @@ export function ClientWizardDialog({
                                   className="h-8 text-xs font-mono"
                                 />
                               </FormControl>
+                              <FormMessage />
                             </FormItem>
                           )}
                         />
@@ -664,7 +750,7 @@ export function ClientWizardDialog({
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel className="text-xs font-semibold">Género</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value || ''}>
                               <FormControl>
                                 <SelectTrigger className="h-9">
                                   <SelectValue placeholder="Seleccione" />
@@ -686,7 +772,7 @@ export function ClientWizardDialog({
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel className="text-xs font-semibold">Estado Civil</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value || ''}>
                               <FormControl>
                                 <SelectTrigger className="h-9">
                                   <SelectValue placeholder="Seleccione" />
@@ -759,6 +845,7 @@ export function ClientWizardDialog({
                             className="h-9 font-mono"
                           />
                         </FormControl>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -776,7 +863,10 @@ export function ClientWizardDialog({
                           placeholder="ejemplo@correo.com"
                           {...field}
                           className="h-9 lowercase"
-                          onChange={(e) => field.onChange(e.target.value.toLowerCase().trim())}
+                          onBlur={(e) => {
+                            field.onChange(e.target.value.trim().toLowerCase());
+                            field.onBlur();
+                          }}
                         />
                       </FormControl>
                       <FormMessage />
@@ -1149,7 +1239,7 @@ export function ClientWizardDialog({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-xs font-semibold">Tipo de Socio</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value || 'ACTIVO'}>
                           <FormControl>
                             <SelectTrigger className="h-9">
                               <SelectValue placeholder="Seleccione" />
@@ -1179,39 +1269,12 @@ export function ClientWizardDialog({
                   />
                 </div>
 
-                <FormField
-                  control={form.control}
-                  name="totalContributions"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs font-semibold">Aportación Social Inicial (USD)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          placeholder="Ej. 20.00"
-                          {...field}
-                          value={field.value ?? ''}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => {
-                            let val = e.target.value;
-                            if (val.length > 1 && val.startsWith('0') && val[1] !== '.') {
-                              val = val.replace(/^0+/, '') || '0';
-                              e.target.value = val;
-                            }
-                            field.onChange(val === '' ? '' : Number(val));
-                          }}
-                          className="h-9"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                      <p className="text-[11px] text-slate-400">
-                        Monto voluntario u obligatorio de capital social aportado al registrarse.
-                      </p>
-                    </FormItem>
-                  )}
-                />
+                <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200">
+                  <p className="font-semibold">Control Contable de Capital Social (Aportaciones)</p>
+                  <p className="text-[11px] mt-0.5 text-amber-800/90 dark:text-amber-300/90">
+                    Las aportaciones sociales se contabilizan automáticamente al aperturar la Cuenta de Aportaciones ($0.00) y recibir el depósito en efectivo en Ventanilla de Caja.
+                  </p>
+                </div>
 
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 space-y-2 text-xs">
                   <span className="font-bold text-slate-800 dark:text-zinc-200 block uppercase text-[10px] tracking-wider">
@@ -1251,7 +1314,7 @@ export function ClientWizardDialog({
                     <div>
                       <span className="text-slate-400 block text-[10px]">Domicilio:</span>
                       <span className="text-slate-700 dark:text-zinc-300 truncate block">
-                        {form.watch('city') || 'Quito'}, {form.watch('province') || 'Pichincha'}
+                        {[form.watch('city'), form.watch('province')].filter(Boolean).join(', ') || 'No registrado'}
                         {form.watch('parish') ? ` (${form.watch('parish')})` : ''}
                       </span>
                     </div>
@@ -1303,7 +1366,7 @@ export function ClientWizardDialog({
                     size="sm"
                     disabled={isLoading}
                     onClick={() => {
-                      form.handleSubmit(onFormSubmit)();
+                      void form.handleSubmit(onFormSubmit, onInvalidSubmit)();
                     }}
                     className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs font-semibold shadow-xs"
                   >
