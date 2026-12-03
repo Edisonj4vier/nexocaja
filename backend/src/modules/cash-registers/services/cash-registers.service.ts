@@ -3,6 +3,7 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { OpenCashRegisterDto } from '../dto/open-cash-register.dto';
 import { CloseCashRegisterDto } from '../dto/close-cash-register.dto';
@@ -12,61 +13,67 @@ export class CashRegistersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async open(userId: string, dto: OpenCashRegisterDto) {
-    const activeRegister = await this.prisma.cashRegister.findFirst({
-      where: { userId, status: 'OPEN' },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const activeRegister = await tx.cashRegister.findFirst({
+        where: { userId, status: 'OPEN' },
+      });
 
-    if (activeRegister) {
-      throw new ConflictException('Ya tienes una caja abierta.');
-    }
+      if (activeRegister) {
+        throw new ConflictException('Ya tienes una caja abierta.');
+      }
 
-    return this.prisma.cashRegister.create({
-      data: {
-        userId,
-        openingBalance: dto.openingBalance,
-        observations: dto.observations,
-      },
+      return tx.cashRegister.create({
+        data: {
+          userId,
+          openingBalance: new Prisma.Decimal(dto.openingBalance),
+          observations: dto.observations,
+        },
+      });
     });
   }
 
   async close(userId: string, dto: CloseCashRegisterDto) {
-    const activeRegister = await this.prisma.cashRegister.findFirst({
-      where: { userId, status: 'OPEN' },
-      include: {
-        movements: true,
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const activeRegister = await tx.cashRegister.findFirst({
+        where: { userId, status: 'OPEN' },
+        include: {
+          movements: true,
+        },
+      });
 
-    if (!activeRegister) {
-      throw new NotFoundException(
-        'No tienes ninguna caja abierta para cerrar.',
-      );
-    }
-
-    const openingBalance = Number(activeRegister.openingBalance);
-
-    let totalDeposits = 0;
-    let totalWithdrawals = 0;
-
-    activeRegister.movements.forEach((m) => {
-      const amount = Number(m.amount);
-      if (m.type === 'DEPOSIT') {
-        totalDeposits += amount;
-      } else if (m.type === 'WITHDRAWAL') {
-        totalWithdrawals += amount;
+      if (!activeRegister) {
+        throw new NotFoundException(
+          'No tienes ninguna caja abierta para cerrar.',
+        );
       }
-    });
 
-    const closingBalance = openingBalance + totalDeposits - totalWithdrawals;
+      const openingBalance = new Prisma.Decimal(activeRegister.openingBalance);
+      let totalDeposits = new Prisma.Decimal(0);
+      let totalWithdrawals = new Prisma.Decimal(0);
 
-    return this.prisma.cashRegister.update({
-      where: { id: activeRegister.id },
-      data: {
-        status: 'CLOSED',
-        closedAt: new Date(),
-        closingBalance,
-        observations: dto.observations || activeRegister.observations,
-      },
+      for (const m of activeRegister.movements) {
+        const amount = new Prisma.Decimal(m.amount);
+        if (m.type === 'DEPOSIT') {
+          totalDeposits = totalDeposits.plus(amount);
+        } else if (m.type === 'WITHDRAWAL') {
+          totalWithdrawals = totalWithdrawals.plus(amount);
+        }
+      }
+
+      const closingBalance = openingBalance
+        .plus(totalDeposits)
+        .minus(totalWithdrawals)
+        .toDecimalPlaces(2);
+
+      return tx.cashRegister.update({
+        where: { id: activeRegister.id },
+        data: {
+          status: 'CLOSED',
+          closedAt: new Date(),
+          closingBalance,
+          observations: dto.observations || activeRegister.observations,
+        },
+      });
     });
   }
 

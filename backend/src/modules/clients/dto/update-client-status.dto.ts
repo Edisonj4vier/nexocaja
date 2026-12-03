@@ -1,0 +1,18 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ClientStatus } from '@prisma/client';
+import { Transform } from 'class-transformer';
+import { IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+
+export class UpdateClientStatusDto {
+  @ApiProperty({ enum: ClientStatus })
+  @IsEnum(ClientStatus)
+  @IsNotEmpty()
+  status: ClientStatus;
+
+  @ApiPropertyOptional({ description: 'Motivo del cambio de estado (obligatorio si no es ACTIVE)' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(300)
+  @IsOptional()
+  reason?: string;
+}

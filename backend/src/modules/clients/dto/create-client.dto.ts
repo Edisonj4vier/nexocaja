@@ -7,9 +7,11 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Min,
+  ValidateIf,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { PersonType, ClientStatus, IdentificationType } from '@prisma/client';
+import { IdentificationType, PersonType } from '@prisma/client';
 
 function normalizeIdentificationType(value: unknown): unknown {
   if (typeof value !== 'string') return value;
@@ -26,16 +28,41 @@ function normalizeIdentificationType(value: unknown): unknown {
   return upper;
 }
 
+function nullableUpperString(value: unknown): unknown {
+  if (value === null) return null;
+  if (value === undefined) return undefined;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed === '' ? null : trimmed.toUpperCase();
+  }
+  return value;
+}
+
+function nullableTrimmedString(value: unknown): unknown {
+  if (value === null) return null;
+  if (value === undefined) return undefined;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed === '' ? null : trimmed;
+  }
+  return value;
+}
+
+function nullableEmail(value: unknown): unknown {
+  if (value === null) return null;
+  if (value === undefined) return undefined;
+  if (typeof value === 'string') {
+    const trimmed = value.trim().toLowerCase();
+    return trimmed === '' ? null : trimmed;
+  }
+  return value;
+}
+
 export class CreateClientDto {
   @ApiPropertyOptional({ enum: PersonType, default: PersonType.NATURAL })
   @IsEnum(PersonType)
   @IsOptional()
   personType?: PersonType;
-
-  @ApiPropertyOptional({ description: 'Código de socio asignado (ej. SOC-000101)' })
-  @IsString()
-  @IsOptional()
-  memberCode?: string;
 
   @ApiProperty({
     enum: IdentificationType,
@@ -67,143 +94,158 @@ export class CreateClientDto {
   lastName: string;
 
   @ApiPropertyOptional({ description: 'Nombre comercial (Persona Jurídica)' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }) => nullableUpperString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
   tradeName?: string | null;
 
   @ApiPropertyOptional({ description: 'Nombre completo del representante legal (Persona Jurídica)' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }) => nullableUpperString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
   legalRepresentativeName?: string | null;
 
   @ApiPropertyOptional({ description: 'Identificación del representante legal (Persona Jurídica)' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }) => nullableTrimmedString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
   legalRepresentativeId?: string | null;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => nullableTrimmedString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  phone?: string;
+  phone?: string | null;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => nullableTrimmedString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  secondaryPhone?: string;
+  secondaryPhone?: string | null;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (value === '' || value === null || value === undefined ? undefined : typeof value === 'string' ? value.trim().toLowerCase() : value))
-  @IsEmail()
-  @IsOptional()
-  email?: string;
+  @Transform(({ value }) => nullableEmail(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsEmail({}, { message: 'El correo electrónico no es válido.' })
+  email?: string | null;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }) => nullableUpperString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  address?: string;
+  address?: string | null;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => nullableTrimmedString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  province?: string;
+  province?: string | null;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => nullableTrimmedString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  city?: string;
+  city?: string | null;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => nullableTrimmedString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  parish?: string;
+  parish?: string | null;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }) => nullableUpperString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  addressReference?: string;
+  addressReference?: string | null;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (value === '' ? undefined : value))
-  @IsDateString()
-  @IsOptional()
-  birthDate?: string;
+  @Transform(({ value }) => (value === '' ? null : value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsDateString({}, { message: 'La fecha de nacimiento debe tener formato válido.' })
+  birthDate?: string | null;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => nullableTrimmedString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  gender?: string;
+  gender?: string | null;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => nullableTrimmedString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  maritalStatus?: string;
+  maritalStatus?: string | null;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => nullableTrimmedString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  nationality?: string;
+  nationality?: string | null;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }) => nullableUpperString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  occupation?: string;
+  occupation?: string | null;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }) => nullableUpperString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  profession?: string;
+  profession?: string | null;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }) => nullableUpperString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  employerCompany?: string;
+  employerCompany?: string | null;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (value === '' || value === null ? undefined : Number(value)))
-  @IsNumber()
-  @IsOptional()
-  monthlyIncome?: number;
+  @Transform(({ value }) => {
+    if (value === '' || value === null) return null;
+    if (value === undefined) return undefined;
+    return Number(value);
+  })
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0, { message: 'El ingreso mensual no puede ser negativo.' })
+  monthlyIncome?: number | null;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }) => nullableUpperString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  economicActivity?: string;
+  economicActivity?: string | null;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }) => nullableUpperString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  workAddress?: string;
+  workAddress?: string | null;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }) => nullableUpperString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  emergencyContactName?: string;
+  emergencyContactName?: string | null;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }) => nullableUpperString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  emergencyContactRelationship?: string;
+  emergencyContactRelationship?: string | null;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => nullableTrimmedString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  emergencyContactPhone?: string;
+  emergencyContactPhone?: string | null;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) => nullableTrimmedString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
   memberType?: string;
 
   @ApiPropertyOptional()
@@ -213,18 +255,8 @@ export class CreateClientDto {
   affiliationDate?: string;
 
   @ApiPropertyOptional()
-  @Transform(({ value }) => (value === '' || value === null ? undefined : Number(value)))
-  @IsNumber()
-  @IsOptional()
-  totalContributions?: number;
-
-  @ApiPropertyOptional()
+  @Transform(({ value }) => nullableTrimmedString(value))
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
-  @IsOptional()
-  agency?: string;
-
-  @ApiPropertyOptional({ enum: ClientStatus })
-  @IsEnum(ClientStatus)
-  @IsOptional()
-  status?: ClientStatus;
+  agency?: string | null;
 }

@@ -2,10 +2,12 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Patch,
   Param,
   Query,
+  ParseUUIDPipe,
   UseGuards,
   Res,
 } from '@nestjs/common';
@@ -14,9 +16,19 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AccountsService } from '../services/accounts.service';
 import { CreateAccountDto } from '../dto/create-account.dto';
 import { QueryAccountDto } from '../dto/query-account.dto';
+import { UpdateAccountStatusDto } from '../dto/update-account-status.dto';
+import { UpdateBeneficiariesDto } from '../dto/update-beneficiaries.dto';
+import { StatementQueryDto } from '../dto/statement-query.dto';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { CurrentUser } from '../../auth/decorators/current-user.decorators';
+
+interface AuthenticatedUser {
+  id: string;
+  email: string;
+  role: string;
+}
 
 @ApiTags('Accounts')
 @ApiBearerAuth()
@@ -25,18 +37,22 @@ import { Roles } from '../../auth/decorators/roles.decorator';
 export class AccountsController {
   constructor(private readonly accountsService: AccountsService) {}
 
-  @Roles('ADMIN', 'CASHIER')
+  @Roles('ADMIN', 'CASHIER', 'CUSTOMER_SERVICE')
   @Post()
-  create(@Body() dto: CreateAccountDto) {
-    return this.accountsService.create(dto);
+  create(
+    @Body() dto: CreateAccountDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.accountsService.create(dto, user?.id);
   }
 
-  @Roles('ADMIN', 'CASHIER')
+  @Roles('ADMIN', 'CASHIER', 'CUSTOMER_SERVICE')
   @Get()
   findAll(@Query() query: QueryAccountDto) {
     return this.accountsService.findAll(query);
   }
 
+  @Roles('ADMIN')
   @Get('export/excel')
   async exportExcel(@Query() query: QueryAccountDto, @Res() res: Response) {
     const buffer = await this.accountsService.export(query, 'excel');
@@ -48,6 +64,7 @@ export class AccountsController {
     res.send(buffer);
   }
 
+  @Roles('ADMIN')
   @Get('export/pdf')
   async exportPdf(@Query() query: QueryAccountDto, @Res() res: Response) {
     const buffer = await this.accountsService.export(query, 'pdf');
@@ -59,31 +76,37 @@ export class AccountsController {
     res.send(buffer);
   }
 
-  @Roles('ADMIN', 'CASHIER')
+  @Roles('ADMIN', 'CASHIER', 'CUSTOMER_SERVICE')
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.accountsService.findOne(id);
   }
 
-  @Roles('ADMIN', 'CASHIER')
+  @Roles('ADMIN', 'CASHIER', 'CUSTOMER_SERVICE')
   @Get(':id/statement')
   getStatement(
-    @Param('id') id: string,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: StatementQueryDto,
   ) {
-    return this.accountsService.getAccountStatement(id, startDate, endDate);
+    return this.accountsService.getAccountStatement(
+      id,
+      query.startDate,
+      query.endDate,
+    );
   }
 
-  @Roles('ADMIN', 'CASHIER')
+  @Roles('ADMIN', 'CASHIER', 'CUSTOMER_SERVICE')
   @Get(':id/statement/pdf')
   async exportStatementPdf(
-    @Param('id') id: string,
-    @Query('startDate') startDate: string,
-    @Query('endDate') endDate: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: StatementQueryDto,
     @Res() res: Response,
   ) {
-    const buffer = await this.accountsService.exportStatementPdf(id, startDate, endDate);
+    const buffer = await this.accountsService.exportStatementPdf(
+      id,
+      query.startDate,
+      query.endDate,
+    );
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename=estado-cuenta-${id}.pdf`,
@@ -92,10 +115,23 @@ export class AccountsController {
     res.send(buffer);
   }
 
+  @Roles('ADMIN', 'CASHIER', 'CUSTOMER_SERVICE')
+  @Put(':id/beneficiaries')
+  updateBeneficiaries(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateBeneficiariesDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.accountsService.updateBeneficiaries(id, dto, user?.id);
+  }
+
   @Roles('ADMIN')
   @Patch(':id/status')
-  toggleStatus(@Param('id') id: string) {
-    return this.accountsService.toggleStatus(id);
+  updateStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateAccountStatusDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.accountsService.updateStatus(id, dto, user?.id);
   }
 }
-

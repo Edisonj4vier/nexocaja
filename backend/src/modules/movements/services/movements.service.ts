@@ -3,12 +3,39 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import {
+  AccountStatus,
+  ClientStatus,
+  Prisma,
+  ProductType,
+} from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ExportService, ExportColumn } from '../../export/export.service';
 import { CreateMovementDto } from '../dto/create-movement.dto';
 import { QueryMovementDto } from '../dto/query-movement.dto';
-import { Prisma } from '@prisma/client';
 import { startOfEcuadorDay, endOfEcuadorDay } from '../../../common/utils/date.util';
+
+const ZERO = new Prisma.Decimal(0);
+
+function getEcuadorYear(date: Date): string {
+  return new Intl.DateTimeFormat('es-EC', {
+    timeZone: 'America/Guayaquil',
+    year: 'numeric',
+  }).format(date);
+}
+
+function getAccountInactiveMessage(status: AccountStatus): string {
+  switch (status) {
+    case AccountStatus.BLOCKED:
+      return 'La cuenta se encuentra bloqueada.';
+    case AccountStatus.CLOSED:
+      return 'La cuenta está cerrada y no admite movimientos.';
+    case AccountStatus.FROZEN:
+      return 'La cuenta se encuentra congelada y no admite movimientos.';
+    default:
+      return 'La cuenta está inactiva.';
+  }
+}
 
 @Injectable()
 export class MovementsService {
@@ -29,21 +56,59 @@ export class MovementsService {
     return register;
   }
 
+  private async lockAndValidateAccount(
+    tx: Prisma.TransactionClient,
+    accountId: string,
+  ) {
+    await tx.$executeRaw`SELECT id FROM "accounts" WHERE id = ${accountId} FOR UPDATE`;
+
+    const account = await tx.account.findUnique({
+      where: { id: accountId },
+      include: {
+        client: true,
+        product: true,
+        _count: { select: { movements: true } },
+      },
+    });
+
+    if (!account) {
+      throw new NotFoundException('Cuenta no encontrada.');
+    }
+
+    if (account.status !== AccountStatus.ACTIVE) {
+      throw new BadRequestException(getAccountInactiveMessage(account.status));
+    }
+
+    if (account.client.status !== ClientStatus.ACTIVE) {
+      throw new BadRequestException(
+        'El socio titular no se encuentra activo para realizar transacciones.',
+      );
+    }
+
+    return account;
+  }
+
   async deposit(userId: string, dto: CreateMovementDto) {
     const cashRegister = await this.getActiveRegister(userId);
-
-    const account = await this.prisma.account.findUnique({
-      where: { id: dto.accountId },
-    });
-    if (!account) throw new NotFoundException('Cuenta no encontrada.');
-    if (account.status !== 'ACTIVE')
-      throw new BadRequestException('La cuenta está inactiva.');
+    const amountDecimal = new Prisma.Decimal(dto.amount);
 
     const movement = await this.prisma.$transaction(async (tx) => {
+      const account = await this.lockAndValidateAccount(tx, dto.accountId);
+      const currentBalance = new Prisma.Decimal(account.balance);
+      const minOpeningAmount = new Prisma.Decimal(account.product.minOpeningAmount);
+
+      const isFirstDeposit =
+        account._count.movements === 0 && currentBalance.equals(ZERO);
+      if (isFirstDeposit && minOpeningAmount.gt(ZERO) && amountDecimal.lt(minOpeningAmount)) {
+        throw new BadRequestException(
+          `El primer depósito para ${account.product.name} debe ser de al menos $${minOpeningAmount.toFixed(2)}.`,
+        );
+      }
+
       const created = await tx.movement.create({
         data: {
           type: 'DEPOSIT',
-          amount: dto.amount,
+          amount: amountDecimal,
           accountId: account.id,
           cashRegisterId: cashRegister.id,
           userId,
@@ -55,10 +120,21 @@ export class MovementsService {
         where: { id: account.id },
         data: {
           balance: {
-            increment: dto.amount,
+            increment: amountDecimal,
           },
         },
       });
+
+      if (account.product.type === ProductType.CONTRIBUTION) {
+        await tx.client.update({
+          where: { id: account.clientId },
+          data: {
+            totalContributions: {
+              increment: amountDecimal,
+            },
+          },
+        });
+      }
 
       return created;
     });
@@ -68,25 +144,42 @@ export class MovementsService {
 
   async withdrawal(userId: string, dto: CreateMovementDto) {
     const cashRegister = await this.getActiveRegister(userId);
-
-    const account = await this.prisma.account.findUnique({
-      where: { id: dto.accountId },
-    });
-    if (!account) throw new NotFoundException('Cuenta no encontrada.');
-    if (account.status !== 'ACTIVE')
-      throw new BadRequestException('La cuenta está inactiva.');
-
-    if (Number(account.balance) < dto.amount) {
-      throw new BadRequestException(
-        'Saldo insuficiente en la cuenta para realizar el retiro.',
-      );
-    }
+    const amountDecimal = new Prisma.Decimal(dto.amount);
 
     const movement = await this.prisma.$transaction(async (tx) => {
+      const account = await this.lockAndValidateAccount(tx, dto.accountId);
+
+      if (account.product.type === ProductType.CONTRIBUTION) {
+        throw new BadRequestException(
+          'Las cuentas de aportaciones (capital social) no admiten retiros libres en ventanilla.',
+        );
+      }
+
+      if (account.product.type === ProductType.TERM_DEPOSIT) {
+        throw new BadRequestException(
+          'Los depósitos a plazo fijo no admiten retiros anticipados en ventanilla.',
+        );
+      }
+
+      const currentBalance = new Prisma.Decimal(account.balance);
+      if (currentBalance.lt(amountDecimal)) {
+        throw new BadRequestException(
+          'Saldo insuficiente en la cuenta para realizar el retiro.',
+        );
+      }
+
+      const minBalance = new Prisma.Decimal(account.product.minBalance);
+      const remainingBalance = currentBalance.minus(amountDecimal);
+      if (minBalance.gt(ZERO) && remainingBalance.lt(minBalance)) {
+        throw new BadRequestException(
+          `El retiro incumple el saldo mínimo obligatorio de $${minBalance.toFixed(2)} para ${account.product.name}.`,
+        );
+      }
+
       const created = await tx.movement.create({
         data: {
           type: 'WITHDRAWAL',
-          amount: dto.amount,
+          amount: amountDecimal,
           accountId: account.id,
           cashRegisterId: cashRegister.id,
           userId,
@@ -98,7 +191,7 @@ export class MovementsService {
         where: { id: account.id },
         data: {
           balance: {
-            decrement: dto.amount,
+            decrement: amountDecimal,
           },
         },
       });
@@ -196,6 +289,7 @@ export class MovementsService {
     const movements = await this.prisma.movement.findMany({
       where,
       orderBy: { createdAt: 'desc' },
+      take: 5000,
       include: {
         user: true,
         account: {
@@ -209,7 +303,7 @@ export class MovementsService {
       type: m.type === 'DEPOSIT' ? 'Depósito' : 'Retiro',
       accountNumber: m.account.accountNumber,
       client: `${m.account.client.lastName} ${m.account.client.firstName}`,
-      amount: `$${Number(m.amount).toFixed(2)}`,
+      amount: `$${new Prisma.Decimal(m.amount).toFixed(2)}`,
       user: `${m.user.lastName} ${m.user.firstName}`,
     }));
 
@@ -264,33 +358,34 @@ export class MovementsService {
       select: { type: true, amount: true },
     });
 
-    const openingAmount = Number(movement.account.openingAmount || 0);
+    const openingAmount = new Prisma.Decimal(movement.account.openingAmount || 0);
     const priorNet = priorMovements.reduce((acc, m) => {
-      const amt = Number(m.amount);
-      return m.type === 'DEPOSIT' ? acc + amt : acc - amt;
-    }, 0);
+      const amt = new Prisma.Decimal(m.amount);
+      return m.type === 'DEPOSIT' ? acc.plus(amt) : acc.minus(amt);
+    }, ZERO);
 
-    const previousBalance = openingAmount + priorNet;
+    const previousBalanceDec = openingAmount.plus(priorNet);
     const isDeposit = movement.type === 'DEPOSIT';
-    const amountNum = Number(movement.amount);
-    const newBalance = isDeposit ? previousBalance + amountNum : previousBalance - amountNum;
+    const amountDec = new Prisma.Decimal(movement.amount);
+    const newBalanceDec = isDeposit
+      ? previousBalanceDec.plus(amountDec)
+      : previousBalanceDec.minus(amountDec);
 
-    const created = new Date(movement.createdAt);
-    const year = created.getFullYear();
+    const year = getEcuadorYear(new Date(movement.createdAt));
     const documentNumber = `VCH-${year}-${movement.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
     return {
       id: movement.id,
       documentNumber,
       type: movement.type,
-      amount: amountNum,
-      previousBalance,
-      newBalance,
+      amount: amountDec.toDecimalPlaces(2).toNumber(),
+      previousBalance: previousBalanceDec.toDecimalPlaces(2).toNumber(),
+      newBalance: newBalanceDec.toDecimalPlaces(2).toNumber(),
       observations: movement.observations,
       createdAt: movement.createdAt,
       accountId: movement.accountId,
       accountNumber: movement.account.accountNumber,
-      productName: movement.account.product?.name || 'Ahorros Ordinaria',
+      productName: movement.account.product?.name || 'Sin producto asignado',
       agency: movement.account.agency || 'Matriz',
       clientId: movement.account.client.id,
       clientName: `${movement.account.client.lastName} ${movement.account.client.firstName}`,
@@ -306,4 +401,3 @@ export class MovementsService {
     return this.exportService.generateTransactionVoucherPdf(voucher);
   }
 }
-

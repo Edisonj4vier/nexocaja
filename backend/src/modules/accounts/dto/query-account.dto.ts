@@ -1,7 +1,18 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { AccountStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
+
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 export class QueryAccountDto {
   @ApiPropertyOptional()
@@ -16,6 +27,7 @@ export class QueryAccountDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   limit?: number = 10;
 
   @ApiPropertyOptional({ enum: AccountStatus })
@@ -29,7 +41,7 @@ export class QueryAccountDto {
   accountNumber?: string;
 
   @ApiPropertyOptional({ description: 'Filtrar por ID del cliente' })
-  @IsString()
+  @IsUUID()
   @IsOptional()
   clientId?: string;
 
@@ -38,13 +50,13 @@ export class QueryAccountDto {
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Fecha inicio (YYYY-MM-DD)' })
   @IsOptional()
-  @IsString()
+  @Matches(ISO_DATE_REGEX, { message: 'startDate debe tener formato YYYY-MM-DD' })
   startDate?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Fecha fin (YYYY-MM-DD)' })
   @IsOptional()
-  @IsString()
+  @Matches(ISO_DATE_REGEX, { message: 'endDate debe tener formato YYYY-MM-DD' })
   endDate?: string;
 }

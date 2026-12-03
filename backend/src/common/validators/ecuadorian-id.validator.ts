@@ -207,23 +207,51 @@ export function validateEcuadorianRuc(ruc: string): IdentificationValidationResu
 /**
  * Validador unificado
  */
-export function validateIdentification(type: string, number: string): IdentificationValidationResult {
-  const normType = (type || '').toLowerCase();
-  if (normType.includes('cédula') || normType.includes('cedula')) {
-    return validateEcuadorianCedula(number);
+export function validateIdentification(
+  type: string,
+  number: string,
+  personType?: 'NATURAL' | 'LEGAL',
+): IdentificationValidationResult {
+  const normType = (type || '').trim().toLowerCase();
+  const cleanNumber = (number || '').trim();
+
+  if (personType === 'LEGAL' && normType !== 'ruc') {
+    return {
+      isValid: false,
+      error: 'Una persona jurídica debe registrarse únicamente con RUC.',
+    };
   }
-  if (normType.includes('ruc')) {
-    return validateEcuadorianRuc(number);
+
+  if (normType === 'cédula' || normType === 'cedula' || normType === 'ci') {
+    return validateEcuadorianCedula(cleanNumber);
   }
-  if (normType.includes('pasaporte')) {
-    const clean = (number || '').trim();
-    if (clean.length < 5 || clean.length > 20 || !/^[a-zA-Z0-9]+$/.test(clean)) {
+  if (normType === 'ruc') {
+    const rucResult = validateEcuadorianRuc(cleanNumber);
+    if (!rucResult.isValid) {
+      return rucResult;
+    }
+    const thirdDigit = parseInt(cleanNumber[2], 10);
+    if (personType === 'LEGAL' && thirdDigit !== 6 && thirdDigit !== 9) {
+      return {
+        isValid: false,
+        error: 'El RUC de persona jurídica debe corresponder a sociedad privada (3er dígito 9) o entidad pública (3er dígito 6).',
+      };
+    }
+    return rucResult;
+  }
+  if (normType === 'pasaporte') {
+    if (
+      cleanNumber.length < 5 ||
+      cleanNumber.length > 20 ||
+      !/^[a-zA-Z0-9]+$/.test(cleanNumber)
+    ) {
       return { isValid: false, error: 'Pasaporte debe ser alfanumérico entre 5 y 20 caracteres' };
     }
     return { isValid: true };
   }
-  if (number && number.trim().length >= 5) {
-    return { isValid: true };
-  }
-  return { isValid: false, error: 'Número de identificación no válido' };
+
+  return {
+    isValid: false,
+    error: 'Tipo de identificación no soportado (use CEDULA, RUC o PASAPORTE)',
+  };
 }

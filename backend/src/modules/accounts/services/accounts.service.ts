@@ -1,10 +1,45 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  AccountStatus,
+  ClientStatus,
+  Prisma,
+  ProductStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateAccountDto } from '../dto/create-account.dto';
 import { QueryAccountDto } from '../dto/query-account.dto';
+import { UpdateAccountStatusDto } from '../dto/update-account-status.dto';
+import { UpdateBeneficiariesDto } from '../dto/update-beneficiaries.dto';
 import { ExportService, ExportColumn } from '../../export/export.service';
-import { Prisma, AccountStatus } from '@prisma/client';
-import { startOfEcuadorDay, endOfEcuadorDay, formatEcuadorDateYMD } from '../../../common/utils/date.util';
+import {
+  startOfEcuadorDay,
+  endOfEcuadorDay,
+  formatEcuadorDateYMD,
+} from '../../../common/utils/date.util';
+import {
+  validateAccountStatusTransition,
+  validateBeneficiaries,
+} from '../domain/account-status.rules';
+
+const ZERO = new Prisma.Decimal(0);
+const MAX_EXPORT_ROWS = 5000;
+
+function formatAccountStatusLabel(status: AccountStatus | string): string {
+  switch (status) {
+    case AccountStatus.ACTIVE:
+      return 'Activa';
+    case AccountStatus.BLOCKED:
+      return 'Bloqueada';
+    case AccountStatus.INACTIVE:
+      return 'Inactiva';
+    case AccountStatus.FROZEN:
+      return 'Congelada';
+    case AccountStatus.CLOSED:
+      return 'Cerrada';
+    default:
+      return status;
+  }
+}
 
 @Injectable()
 export class AccountsService {
@@ -14,6 +49,19 @@ export class AccountsService {
   ) {}
 
   private async generateUniqueAccountNumber(): Promise<string> {
+    if (typeof this.prisma.$queryRaw === 'function') {
+      try {
+        const rows = await this.prisma.$queryRaw<Array<{ seq: bigint | number }>>`
+          SELECT nextval('account_number_seq') AS seq
+        `;
+        if (rows?.[0]?.seq !== undefined) {
+          return `2101${String(Number(rows[0].seq)).padStart(8, '0')}`;
+        }
+      } catch {
+        // Fallback when sequence is not yet initialized in local dev DB
+      }
+    }
+
     const count = await this.prisma.account.count();
     let seq = count + 1;
     let accountNumber = `2101${String(seq).padStart(8, '0')}`;
@@ -32,85 +80,11 @@ export class AccountsService {
     return accountNumber;
   }
 
-  async create(dto: CreateAccountDto) {
-    const client = await this.prisma.client.findUnique({
-      where: { id: dto.clientId },
-    });
+  private buildWhereClause(query: QueryAccountDto): Prisma.AccountWhereInput {
+    const { status, accountNumber, clientId, search, startDate, endDate } = query || {};
 
-    if (!client) {
-      throw new NotFoundException('Socio no encontrado.');
-    }
-
-    if (dto.beneficiaries && dto.beneficiaries.length > 0) {
-      const totalPct = dto.beneficiaries.reduce((sum, b) => sum + Number(b.percentage), 0);
-      if (totalPct !== 100) {
-        throw new BadRequestException(
-          `El porcentaje total de los beneficiarios debe ser exactamente 100% (actual: ${totalPct}%).`,
-        );
-      }
-    }
-
-    const accountNumber = await this.generateUniqueAccountNumber();
-
-    let interestRate = 0;
-    if (dto.productId) {
-      const product = await this.prisma.financialProduct.findUnique({
-        where: { id: dto.productId },
-      });
-      if (product) {
-        interestRate = Number(product.interestRate);
-      }
-    }
-
-    const openingBalance = dto.openingAmount ? Number(dto.openingAmount) : 0;
-
-    const account = await this.prisma.account.create({
-      data: {
-        clientId: dto.clientId,
-        productId: dto.productId,
-        accountNumber,
-        balance: openingBalance,
-        openingAmount: openingBalance,
-        interestRate,
-        agency: dto.agency || 'Matriz',
-        status: AccountStatus.ACTIVE,
-        beneficiaries:
-          dto.beneficiaries && dto.beneficiaries.length > 0
-            ? {
-                create: dto.beneficiaries.map((b) => ({
-                  fullName: b.fullName,
-                  identificationNumber: b.identificationNumber,
-                  relationship: b.relationship,
-                  percentage: new Prisma.Decimal(b.percentage),
-                })),
-              }
-            : undefined,
-      },
-      include: {
-        client: true,
-        product: true,
-        beneficiaries: true,
-      },
-    });
-
-    return account;
-  }
-
-  async findAll(query: QueryAccountDto) {
-    const {
-      page = 1,
-      limit = 10,
-      status,
-      accountNumber,
-      clientId,
-      search,
-      startDate,
-      endDate,
-    } = query;
-    const skip = (page - 1) * limit;
-
-    const where: Prisma.AccountWhereInput = {
-      ...(status && { status: status as AccountStatus }),
+    return {
+      ...(status && { status }),
       ...(accountNumber && { accountNumber }),
       ...(clientId && { clientId }),
       ...(search && {
@@ -129,6 +103,79 @@ export class AccountsService {
         },
       }),
     };
+  }
+
+  async create(dto: CreateAccountDto, actorUserId?: string) {
+    const client = await this.prisma.client.findUnique({
+      where: { id: dto.clientId },
+    });
+
+    if (!client) {
+      throw new NotFoundException('Socio no encontrado.');
+    }
+
+    if (client.status !== ClientStatus.ACTIVE) {
+      throw new BadRequestException(
+        'Solo socios en estado ACTIVO pueden aperturar nuevas cuentas.',
+      );
+    }
+
+    const product = await this.prisma.financialProduct.findUnique({
+      where: { id: dto.productId },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Producto financiero no encontrado.');
+    }
+
+    if (product.status !== ProductStatus.ACTIVE) {
+      throw new BadRequestException(
+        'El producto financiero seleccionado se encuentra inactivo.',
+      );
+    }
+
+    if (dto.beneficiaries && dto.beneficiaries.length > 0) {
+      validateBeneficiaries(dto.beneficiaries);
+    }
+
+    const accountNumber = await this.generateUniqueAccountNumber();
+
+    return this.prisma.account.create({
+      data: {
+        clientId: dto.clientId,
+        productId: product.id,
+        accountNumber,
+        balance: ZERO,
+        openingAmount: ZERO,
+        interestRate: new Prisma.Decimal(product.interestRate),
+        agency: dto.agency || 'Matriz',
+        status: AccountStatus.ACTIVE,
+        createdById: actorUserId,
+        updatedById: actorUserId,
+        beneficiaries:
+          dto.beneficiaries && dto.beneficiaries.length > 0
+            ? {
+                create: dto.beneficiaries.map((b) => ({
+                  fullName: b.fullName,
+                  identificationNumber: b.identificationNumber,
+                  relationship: b.relationship,
+                  percentage: new Prisma.Decimal(b.percentage),
+                })),
+              }
+            : undefined,
+      },
+      include: {
+        client: true,
+        product: true,
+        beneficiaries: true,
+      },
+    });
+  }
+
+  async findAll(query: QueryAccountDto) {
+    const { page = 1, limit = 10 } = query;
+    const skip = (page - 1) * limit;
+    const where = this.buildWhereClause(query);
 
     const [total, data] = await Promise.all([
       this.prisma.account.count({ where }),
@@ -145,6 +192,7 @@ export class AccountsService {
               lastName: true,
               identificationNumber: true,
               memberCode: true,
+              status: true,
             },
           },
           product: {
@@ -154,6 +202,8 @@ export class AccountsService {
               name: true,
               type: true,
               interestRate: true,
+              minOpeningAmount: true,
+              minBalance: true,
             },
           },
           _count: {
@@ -200,16 +250,31 @@ export class AccountsService {
     return account;
   }
 
-  async toggleStatus(id: string) {
+  async updateStatus(
+    id: string,
+    dto: UpdateAccountStatusDto,
+    actorUserId?: string,
+  ) {
     const account = await this.findOne(id);
-    const newStatus =
-      account.status === AccountStatus.ACTIVE
-        ? AccountStatus.BLOCKED
-        : AccountStatus.ACTIVE;
 
+    validateAccountStatusTransition(
+      account.status,
+      dto.status,
+      account.balance,
+      dto.reason,
+    );
+
+    const now = new Date();
     return this.prisma.account.update({
       where: { id },
-      data: { status: newStatus },
+      data: {
+        status: dto.status,
+        statusReason: dto.reason?.trim() || null,
+        statusChangedAt: now,
+        statusChangedBy: actorUserId ?? null,
+        updatedById: actorUserId,
+        ...(dto.status === AccountStatus.CLOSED && { closedAt: now }),
+      },
       include: {
         product: true,
         client: true,
@@ -217,32 +282,56 @@ export class AccountsService {
     });
   }
 
-  async export(param1: any, param2: any) {
-    const format: 'excel' | 'pdf' = typeof param1 === 'string' ? param1 : param2;
-    const query: QueryAccountDto = typeof param1 === 'object' ? param1 : param2;
-    const { status, search, startDate, endDate } = query || {};
+  async updateBeneficiaries(
+    id: string,
+    dto: UpdateBeneficiariesDto,
+    actorUserId?: string,
+  ) {
+    const account = await this.findOne(id);
 
-    const where: Prisma.AccountWhereInput = {
-      ...(status && { status: status as AccountStatus }),
-      ...(search && {
-        OR: [
-          { accountNumber: { contains: search, mode: 'insensitive' } },
-          { client: { firstName: { contains: search, mode: 'insensitive' } } },
-          { client: { lastName: { contains: search, mode: 'insensitive' } } },
-          { client: { identificationNumber: { contains: search, mode: 'insensitive' } } },
-        ],
-      }),
-      ...((startDate || endDate) && {
-        createdAt: {
-          ...(startDate && { gte: startOfEcuadorDay(startDate) }),
-          ...(endDate && { lte: endOfEcuadorDay(endDate) }),
+    if (account.status === AccountStatus.CLOSED) {
+      throw new BadRequestException(
+        'No se pueden modificar los beneficiarios de una cuenta cerrada.',
+      );
+    }
+
+    validateBeneficiaries(dto.beneficiaries);
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.beneficiary.deleteMany({ where: { accountId: id } });
+
+      return tx.account.update({
+        where: { id },
+        data: {
+          updatedById: actorUserId,
+          beneficiaries:
+            dto.beneficiaries.length > 0
+              ? {
+                  create: dto.beneficiaries.map((b) => ({
+                    fullName: b.fullName,
+                    identificationNumber: b.identificationNumber,
+                    relationship: b.relationship,
+                    percentage: new Prisma.Decimal(b.percentage),
+                  })),
+                }
+              : undefined,
         },
-      }),
-    };
+        include: {
+          beneficiaries: true,
+          product: true,
+          client: true,
+        },
+      });
+    });
+  }
+
+  async export(query: QueryAccountDto, format: 'excel' | 'pdf') {
+    const where = this.buildWhereClause(query);
 
     const accounts = await this.prisma.account.findMany({
       where,
       orderBy: { createdAt: 'desc' },
+      take: MAX_EXPORT_ROWS,
       include: {
         client: true,
         product: true,
@@ -259,38 +348,24 @@ export class AccountsService {
       { header: 'FECHA APERTURA', key: 'openedAt', width: 15, align: 'center' },
     ];
 
-    const formatStatus = (s: string) => {
-      switch (s) {
-        case 'ACTIVE':
-          return 'Activa';
-        case 'BLOCKED':
-          return 'Bloqueada';
-        case 'INACTIVE':
-          return 'Inactiva';
-        default:
-          return s;
-      }
-    };
-
     const data = accounts.map((a) => ({
       accountNumber: a.accountNumber,
-      productName: a.product?.name || 'Ahorros Ordinaria',
+      productName: a.product?.name || 'Sin producto',
       clientName: `${a.client.lastName} ${a.client.firstName}`.toUpperCase(),
       clientDni: a.client.identificationNumber,
-      balance: `$${Number(a.balance).toFixed(2)}`,
-      status: formatStatus(a.status),
+      balance: `$${new Prisma.Decimal(a.balance).toFixed(2)}`,
+      status: formatAccountStatusLabel(a.status),
       openedAt: formatEcuadorDateYMD(a.openedAt),
     }));
 
     if (format === 'excel') {
       return this.exportService.generateExcel(columns, data, 'Cuentas Financieras');
-    } else {
-      return this.exportService.generatePdf(
-        'Listado Oficial de Cuentas Financieras',
-        columns,
-        data,
-      );
     }
+    return this.exportService.generatePdf(
+      'Listado Oficial de Cuentas Financieras',
+      columns,
+      data,
+    );
   }
 
   async getAccountStatement(accountId: string, startDate?: string, endDate?: string) {
@@ -309,8 +384,15 @@ export class AccountsService {
     const start = startDate ? startOfEcuadorDay(startDate) : null;
     const end = endDate ? endOfEcuadorDay(endDate) : null;
 
-    const openingAmount = Number(account.openingAmount || 0);
-    let saldoAnterior = openingAmount;
+    if (start && end && start > end) {
+      throw new BadRequestException(
+        'La fecha de inicio no puede ser posterior a la fecha de fin.',
+      );
+    }
+
+    const legacyOpeningAmount = new Prisma.Decimal(account.openingAmount || 0);
+    const includeLegacyOpening = !start || start >= new Date(account.openedAt);
+    let saldoAnteriorDec = includeLegacyOpening ? legacyOpeningAmount : ZERO;
 
     if (start) {
       const priorMovements = await this.prisma.movement.findMany({
@@ -325,11 +407,11 @@ export class AccountsService {
       });
 
       const priorNet = priorMovements.reduce((acc, m) => {
-        const amt = Number(m.amount);
-        return m.type === 'DEPOSIT' ? acc + amt : acc - amt;
-      }, 0);
+        const amt = new Prisma.Decimal(m.amount);
+        return m.type === 'DEPOSIT' ? acc.plus(amt) : acc.minus(amt);
+      }, ZERO);
 
-      saldoAnterior = openingAmount + priorNet;
+      saldoAnteriorDec = saldoAnteriorDec.plus(priorNet);
     }
 
     const movements = await this.prisma.movement.findMany({
@@ -342,7 +424,8 @@ export class AccountsService {
           },
         }),
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: MAX_EXPORT_ROWS,
       include: {
         user: {
           select: { firstName: true, lastName: true },
@@ -350,22 +433,20 @@ export class AccountsService {
       },
     });
 
-    let currentRunningBalance = saldoAnterior;
-    let totalCreditos = 0;
-    let totalDebitos = 0;
+    let currentRunningBalanceDec = saldoAnteriorDec;
+    let totalCreditosDec = ZERO;
+    let totalDebitosDec = ZERO;
 
     const statementMovements = movements.map((m) => {
-      const amount = Number(m.amount);
+      const amountDec = new Prisma.Decimal(m.amount);
       const isDeposit = m.type === 'DEPOSIT';
-      const debit = isDeposit ? 0 : amount;
-      const credit = isDeposit ? amount : 0;
 
       if (isDeposit) {
-        currentRunningBalance += amount;
-        totalCreditos += amount;
+        currentRunningBalanceDec = currentRunningBalanceDec.plus(amountDec);
+        totalCreditosDec = totalCreditosDec.plus(amountDec);
       } else {
-        currentRunningBalance -= amount;
-        totalDebitos += amount;
+        currentRunningBalanceDec = currentRunningBalanceDec.minus(amountDec);
+        totalDebitosDec = totalDebitosDec.plus(amountDec);
       }
 
       const created = new Date(m.createdAt);
@@ -392,6 +473,7 @@ export class AccountsService {
 
       const docNumber = `VCH-${year}-${m.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
       const cashierName = m.user ? `${m.user.firstName} ${m.user.lastName}` : 'Cajero';
+      const amountNum = amountDec.toDecimalPlaces(2).toNumber();
 
       return {
         id: m.id,
@@ -400,31 +482,42 @@ export class AccountsService {
         createdAt: m.createdAt,
         type: m.type,
         transaction: isDeposit ? 'DEPÓSITO EN EFECTIVO' : 'RETIRO CON LIBRETA',
-        detail: m.observations || `${isDeposit ? 'Depósito en ventanilla' : 'Retiro en ventanilla'} (${cashierName})`,
+        detail:
+          m.observations ||
+          `${isDeposit ? 'Depósito en ventanilla' : 'Retiro en ventanilla'} (${cashierName})`,
         document: docNumber,
-        debit,
-        credit,
-        amount,
-        balance: currentRunningBalance,
+        debit: isDeposit ? 0 : amountNum,
+        credit: isDeposit ? amountNum : 0,
+        amount: amountNum,
+        balance: currentRunningBalanceDec.toDecimalPlaces(2).toNumber(),
         cashierName,
       };
     });
 
-    const formatDateYMD = (d: Date) =>
-      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guayaquil' }).format(d);
+    const formattedStartDate =
+      startDate ||
+      (movements.length > 0
+        ? formatEcuadorDateYMD(new Date(movements[0].createdAt))
+        : formatEcuadorDateYMD(new Date(account.openedAt)));
+    const formattedEndDate = endDate || formatEcuadorDateYMD(new Date());
 
-    const formattedStartDate = startDate || (movements.length > 0 ? statementMovements[0].date : formatDateYMD(new Date(account.openedAt)));
-    const formattedEndDate = endDate || formatDateYMD(new Date());
+    const fallbackAddress = [account.client.city, account.client.province]
+      .filter(Boolean)
+      .join(', ');
 
     return {
       account: {
         id: account.id,
         accountNumber: account.accountNumber,
-        productName: account.product?.name || 'Ahorros Ordinaria',
+        productName: account.product?.name || 'Sin producto asignado',
         productType: account.product?.type || 'SAVINGS',
         agency: account.agency || 'Matriz',
         status: account.status,
-        interestRate: Number(account.interestRate || account.product?.interestRate || 0),
+        interestRate: new Prisma.Decimal(
+          account.interestRate || account.product?.interestRate || 0,
+        )
+          .toDecimalPlaces(2)
+          .toNumber(),
         openedAt: account.openedAt,
       },
       client: {
@@ -433,22 +526,26 @@ export class AccountsService {
         firstName: account.client.firstName,
         lastName: account.client.lastName,
         identificationNumber: account.client.identificationNumber,
-        phone: account.client.phone || account.client.secondaryPhone || 'S/N',
-        address: account.client.address || (account.client.city ? `${account.client.city}, ${account.client.province || ''}` : 'Quito, Ecuador'),
+        phone: account.client.phone || account.client.secondaryPhone || 'No registrado',
+        address: account.client.address || fallbackAddress || 'No registrada',
         city: account.client.city,
         province: account.client.province,
-        memberCode: account.client.memberCode || 'SOC-000000',
+        memberCode: account.client.memberCode || 'S/N',
       },
       period: {
         startDate: formattedStartDate,
         endDate: formattedEndDate,
       },
       conciliation: {
-        saldoAnterior,
-        totalCreditos,
-        totalDebitos,
-        saldoActual: currentRunningBalance,
-        saldoPromedio: (saldoAnterior + currentRunningBalance) / 2,
+        saldoAnterior: saldoAnteriorDec.toDecimalPlaces(2).toNumber(),
+        totalCreditos: totalCreditosDec.toDecimalPlaces(2).toNumber(),
+        totalDebitos: totalDebitosDec.toDecimalPlaces(2).toNumber(),
+        saldoActual: currentRunningBalanceDec.toDecimalPlaces(2).toNumber(),
+        saldoPromedio: saldoAnteriorDec
+          .plus(currentRunningBalanceDec)
+          .div(2)
+          .toDecimalPlaces(2)
+          .toNumber(),
       },
       movements: statementMovements,
     };
@@ -459,4 +556,3 @@ export class AccountsService {
     return this.exportService.generateCooperativeStatementPdf(statement);
   }
 }
-
