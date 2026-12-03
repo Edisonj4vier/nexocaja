@@ -39,10 +39,10 @@ export class CreateAccountDto {
   @IsNotEmpty()
   clientId: string;
 
-  @ApiPropertyOptional({ description: 'ID del producto financiero (opcional)' })
+  @ApiProperty({ description: 'ID del producto financiero' })
   @IsUUID()
-  @IsOptional()
-  productId?: string;
+  @IsNotEmpty()
+  productId: string;
 
   @ApiPropertyOptional({ description: 'Monto de apertura inicial' })
   @IsNumber()

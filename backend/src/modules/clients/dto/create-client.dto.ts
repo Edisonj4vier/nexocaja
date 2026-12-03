@@ -9,7 +9,22 @@ import {
   IsString,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { PersonType, ClientStatus } from '@prisma/client';
+import { PersonType, ClientStatus, IdentificationType } from '@prisma/client';
+
+function normalizeIdentificationType(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const upper = value.trim().toUpperCase();
+  if (upper === 'CÉDULA' || upper === 'CEDULA' || upper === 'CI') {
+    return IdentificationType.CEDULA;
+  }
+  if (upper === 'RUC') {
+    return IdentificationType.RUC;
+  }
+  if (upper === 'PASAPORTE') {
+    return IdentificationType.PASAPORTE;
+  }
+  return upper;
+}
 
 export class CreateClientDto {
   @ApiPropertyOptional({ enum: PersonType, default: PersonType.NATURAL })
@@ -23,13 +38,18 @@ export class CreateClientDto {
   memberCode?: string;
 
   @ApiProperty({
-    description: 'Tipo de identificación (ej. Cédula, RUC, Pasaporte)',
+    enum: IdentificationType,
+    description: 'Tipo de identificación (CEDULA, RUC, PASAPORTE)',
   })
-  @IsString()
+  @Transform(({ value }) => normalizeIdentificationType(value))
+  @IsEnum(IdentificationType, {
+    message: 'El tipo de identificación debe ser CEDULA, RUC o PASAPORTE.',
+  })
   @IsNotEmpty()
-  identificationType: string;
+  identificationType: IdentificationType;
 
   @ApiProperty({ description: 'Número de identificación único' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   identificationNumber: string;
@@ -45,6 +65,24 @@ export class CreateClientDto {
   @IsString()
   @IsNotEmpty()
   lastName: string;
+
+  @ApiPropertyOptional({ description: 'Nombre comercial (Persona Jurídica)' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @IsString()
+  @IsOptional()
+  tradeName?: string | null;
+
+  @ApiPropertyOptional({ description: 'Nombre completo del representante legal (Persona Jurídica)' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @IsString()
+  @IsOptional()
+  legalRepresentativeName?: string | null;
+
+  @ApiPropertyOptional({ description: 'Identificación del representante legal (Persona Jurídica)' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsOptional()
+  legalRepresentativeId?: string | null;
 
   @ApiPropertyOptional()
   @IsString()

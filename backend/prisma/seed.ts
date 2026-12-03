@@ -1,4 +1,4 @@
-import { PrismaClient, UserStatus, ProductType, PersonType } from '@prisma/client';
+import { PrismaClient, UserStatus, ProductType, ProductStatus, PersonType } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
@@ -64,7 +64,7 @@ async function main() {
       accountingAccount: '210101 - Depósitos de Ahorro',
       accountingInterest: '510201 - Gastos por Intereses de Ahorro',
       accountingCash: '110101 - Caja General',
-      status: 'ACTIVE',
+      status: ProductStatus.ACTIVE,
     },
     {
       code: 'AH-JUVENIL',
@@ -77,7 +77,7 @@ async function main() {
       accountingAccount: '210102 - Depósitos de Ahorro Menores',
       accountingInterest: '510201 - Gastos por Intereses de Ahorro',
       accountingCash: '110101 - Caja General',
-      status: 'ACTIVE',
+      status: ProductStatus.ACTIVE,
     },
     {
       code: 'AH-PROG',
@@ -90,7 +90,7 @@ async function main() {
       accountingAccount: '210103 - Depósitos de Ahorro Programado',
       accountingInterest: '510202 - Gastos Intereses Ahorro Programado',
       accountingCash: '110101 - Caja General',
-      status: 'ACTIVE',
+      status: ProductStatus.ACTIVE,
     },
     {
       code: 'APORTACIONES',
@@ -103,7 +103,7 @@ async function main() {
       accountingAccount: '310101 - Capital Social / Aportaciones',
       accountingInterest: null,
       accountingCash: '110101 - Caja General',
-      status: 'ACTIVE',
+      status: ProductStatus.ACTIVE,
     },
   ];
 
@@ -115,15 +115,25 @@ async function main() {
     });
   }
 
-  // Update existing clients without memberCode
+  // Update existing clients without memberCode using next available sequence
+  const clientsWithCode = await prisma.client.findMany({
+    where: { memberCode: { not: null } },
+    select: { memberCode: true },
+  });
+  let maxSeq = clientsWithCode.reduce((max, row) => {
+    const match = row.memberCode?.match(/^SOC-(\d+)$/);
+    const num = match ? parseInt(match[1], 10) : 0;
+    return Math.max(max, num);
+  }, 0);
+
   const existingClients = await prisma.client.findMany({
     where: { memberCode: null },
     orderBy: { createdAt: 'asc' },
   });
 
-  for (let i = 0; i < existingClients.length; i++) {
-    const client = existingClients[i];
-    const code = `SOC-${String(i + 1).padStart(6, '0')}`;
+  for (const client of existingClients) {
+    maxSeq += 1;
+    const code = `SOC-${String(maxSeq).padStart(6, '0')}`;
     await prisma.client.update({
       where: { id: client.id },
       data: {
