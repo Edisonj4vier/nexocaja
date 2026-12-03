@@ -95,8 +95,8 @@ describe('ClientWizardDialog component', () => {
       expect(screen.getByText(/Paso 3 de 4/i)).toBeInTheDocument();
     });
 
-    // Find monthlyIncome input
-    const incomeInput = screen.getByPlaceholderText(/Ej. 850.00/i);
+    // Find monthlyIncome input (CurrencyInput)
+    const incomeInput = screen.getByPlaceholderText(/Ej\. 1,000\.00/i);
     fireEvent.change(incomeInput, { target: { value: '5000' } });
 
     // Press Enter in input
@@ -218,5 +218,73 @@ describe('ClientWizardDialog component', () => {
     const repIdInput = screen.getByPlaceholderText(/10 dígitos \(ej\. 1712345678\)/i) as HTMLInputElement;
     fireEvent.change(repIdInput, { target: { value: '1752466951' } });
     expect(repIdInput.value).toBe('1752466951');
+  });
+
+  it('auto-formats monthlyIncome (1,000.00) and persists clean numeric value on edit submit', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(true);
+    const realLikeClient = {
+      ...mockClient,
+      monthlyIncome: null,
+    };
+
+    render(
+      <MemoryRouter>
+        <ClientWizardDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          client={realLikeClient}
+          onSubmit={onSubmit}
+          isLoading={false}
+        />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByText(/Socioeconómico/i));
+    await waitFor(() => {
+      expect(screen.getByText(/Paso 3 de 4/i)).toBeInTheDocument();
+    });
+
+    const incomeInput = screen.getByPlaceholderText(/Ej\. 1,000\.00/i) as HTMLInputElement;
+    fireEvent.focus(incomeInput);
+    fireEvent.change(incomeInput, { target: { value: '1.000,50' } });
+    expect(incomeInput.value).toBe('1,000.50');
+    fireEvent.blur(incomeInput);
+    expect(incomeInput.value).toBe('1,000.50');
+
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Paso 4 de 4/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Guardar Cambios/i }));
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          monthlyIncome: 1000.5,
+        }),
+      );
+    });
+  });
+
+  it('pre-formats existing monthlyIncome on edit load (e.g. "1250.50" -> "1,250.50")', async () => {
+    render(
+      <MemoryRouter>
+        <ClientWizardDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          client={{ ...mockClient, monthlyIncome: '1250.50' }}
+          onSubmit={vi.fn()}
+          isLoading={false}
+        />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByText(/Socioeconómico/i));
+    await waitFor(() => {
+      expect(screen.getByText(/Paso 3 de 4/i)).toBeInTheDocument();
+    });
+
+    const incomeInput = screen.getByPlaceholderText(/Ej\. 1,000\.00/i) as HTMLInputElement;
+    expect(incomeInput.value).toBe('1,250.50');
   });
 });

@@ -45,6 +45,7 @@ import {
 } from '@/utils/ecuadorianIdValidator';
 import { cn } from '@/lib/utils';
 import { UppercaseInput } from '@/components/ui/uppercase-input';
+import { CurrencyInput } from '@/components/ui/currency-input';
 import { toast } from '@/stores/toast.store';
 
 function normalizeIdType(raw?: string | null): 'CEDULA' | 'RUC' | 'PASAPORTE' {
@@ -1050,22 +1051,13 @@ export function ClientWizardDialog({
                           {isLegal ? 'Facturación / Ingresos Mensuales Estimados (USD)' : 'Ingresos Mensuales Estimados (USD)'}
                         </FormLabel>
                         <FormControl>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            placeholder="Ej. 850.00"
-                            {...field}
-                            value={field.value ?? ''}
-                            onFocus={(e) => e.target.select()}
-                            onChange={(e) => {
-                              let val = e.target.value;
-                              if (val.length > 1 && val.startsWith('0') && val[1] !== '.') {
-                                val = val.replace(/^0+/, '') || '0';
-                                e.target.value = val;
-                              }
-                              field.onChange(val === '' ? '' : Number(val));
-                            }}
+                          <CurrencyInput
+                            placeholder="Ej. 1,000.00"
+                            name={field.name}
+                            ref={field.ref}
+                            value={field.value}
+                            onValueChange={(val) => field.onChange(val)}
+                            onBlur={field.onBlur}
                             className="h-9"
                           />
                         </FormControl>
