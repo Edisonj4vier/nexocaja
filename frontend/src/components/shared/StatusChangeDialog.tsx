@@ -93,7 +93,7 @@ export function StatusChangeDialog({
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">Nuevo Estado *</Label>
             <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-              <SelectTrigger className="h-9 text-xs">
+              <SelectTrigger className="h-9 w-full text-xs">
                 <SelectValue placeholder="Seleccione estado destino" />
               </SelectTrigger>
               <SelectContent>

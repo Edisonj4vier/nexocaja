@@ -95,7 +95,7 @@ export const CurrencyInput = React.forwardRef<HTMLInputElement, CurrencyInputPro
     };
 
     return (
-      <div className="relative">
+      <div className="relative w-full">
         {showPrefix && (
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
             $

@@ -62,12 +62,31 @@ describe('ClientWizardDialog component', () => {
       expect(screen.getByText(/Paso 4 de 4/i)).toBeInTheDocument();
     });
 
-    // Should NOT have submitted yet!
+    // Should NOT have submitted yet and Guardar Cambios must stay disabled when no fields changed
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /Guardar Cambios/i })).toBeInTheDocument();
+    const saveButton = screen.getByRole('button', { name: /Guardar Cambios/i });
+    expect(saveButton).toBeDisabled();
+    expect(screen.getByText(/Sin cambios pendientes/i)).toBeInTheDocument();
+
+    // Go back to Step 1, edit a field, and return to Step 4 to confirm saving unlocks
+    fireEvent.click(screen.getByText(/Datos Personales/i));
+    await waitFor(() => {
+      expect(screen.getByText(/Paso 1 de 4/i)).toBeInTheDocument();
+    });
+
+    const firstNameInput = screen.getByPlaceholderText(/Ej. Edison Javier/i);
+    fireEvent.change(firstNameInput, { target: { value: 'Santiago Andrés' } });
+
+    fireEvent.click(screen.getByText(/Afiliación de Socio/i));
+    await waitFor(() => {
+      expect(screen.getByText(/Paso 4 de 4/i)).toBeInTheDocument();
+    });
+
+    const enabledSaveButton = screen.getByRole('button', { name: /Guardar Cambios/i });
+    expect(enabledSaveButton).not.toBeDisabled();
 
     // Now click Guardar Cambios on Step 4
-    fireEvent.click(screen.getByRole('button', { name: /Guardar Cambios/i }));
+    fireEvent.click(enabledSaveButton);
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalled();
     });
@@ -311,5 +330,79 @@ describe('ClientWizardDialog component', () => {
 
     const incomeInput = screen.getByPlaceholderText(/Ej\. 1,000\.00/i) as HTMLInputElement;
     expect(incomeInput.value).toBe('1,250.50');
+  });
+
+  it('provides emergency relationship autocomplete options and keeps Enter working on Select triggers', async () => {
+    if (!HTMLElement.prototype.scrollIntoView) {
+      HTMLElement.prototype.scrollIntoView = vi.fn();
+    }
+
+    render(
+      <MemoryRouter>
+        <ClientWizardDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          client={mockClient}
+          onSubmit={vi.fn()}
+          isLoading={false}
+        />
+      </MemoryRouter>,
+    );
+
+    // Go to Step 2 and press Enter on Provincia SelectTrigger — should open Select and NOT skip to Step 3
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Paso 2 de 4/i)).toBeInTheDocument();
+    });
+
+    const provinceTrigger = screen.getByLabelText('Provincia');
+    expect(provinceTrigger.className).toContain('w-full');
+    fireEvent.keyDown(provinceTrigger, { key: 'Enter', code: 'Enter' });
+    expect(screen.getByText(/Paso 2 de 4/i)).toBeInTheDocument();
+    // Close Select dropdown before clicking Siguiente
+    fireEvent.keyDown(document.activeElement || provinceTrigger, { key: 'Escape', code: 'Escape' });
+
+    // Go to Step 3 and verify emergency contact relationship datalist
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Paso 3 de 4/i)).toBeInTheDocument();
+    });
+
+    const relationInput = screen.getByPlaceholderText(/Ej\. Madre \/ Cónyuge/i);
+    expect(relationInput).toHaveAttribute('list', 'emergency-relationships-list');
+    const datalist = document.getElementById('emergency-relationships-list');
+    expect(datalist).not.toBeNull();
+    const options = Array.from(datalist?.querySelectorAll('option') ?? []).map(
+      (opt) => opt.getAttribute('value'),
+    );
+    expect(options).toEqual(
+      expect.arrayContaining(['CÓNYUGE', 'MADRE', 'PADRE', 'HIJO/A', 'HERMANO/A']),
+    );
+  });
+
+  it('prevents closing on outside click and avoids horizontal overflow on dialog content', () => {
+    const onOpenChange = vi.fn();
+    render(
+      <MemoryRouter>
+        <ClientWizardDialog
+          open={true}
+          onOpenChange={onOpenChange}
+          client={mockClient}
+          onSubmit={vi.fn()}
+          isLoading={false}
+        />
+      </MemoryRouter>,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.className).toContain('overflow-hidden');
+
+    // Simulate pointerdown outside the dialog (on document.body / overlay)
+    fireEvent.pointerDown(document.body);
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    // Explicit Cancelar button still closes the modal
+    fireEvent.click(screen.getByRole('button', { name: /Cancelar/i }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

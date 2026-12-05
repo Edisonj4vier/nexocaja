@@ -234,6 +234,8 @@ export function ClientWizardDialog({
 
   const personType = form.watch('personType') || 'NATURAL';
   const isLegal = personType === 'LEGAL';
+  const { isDirty } = form.formState;
+  const isEditWithoutChanges = Boolean(client) && !isDirty;
 
   useEffect(() => {
     if (open) {
@@ -324,6 +326,9 @@ export function ClientWizardDialog({
   };
 
   const onFormSubmit = async (values: ClientFormValues) => {
+    if (client && !isDirty) {
+      return;
+    }
     const payload: Record<string, unknown> = {
       ...values,
       ...(values.personType === 'LEGAL'
@@ -356,8 +361,11 @@ export function ClientWizardDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl sm:max-w-3xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader className="border-b border-slate-100 dark:border-zinc-800 pb-3">
+      <DialogContent
+        preventOutsideClose
+        className="max-w-2xl sm:max-w-3xl max-h-[92vh] flex flex-col gap-0 p-0 overflow-hidden"
+      >
+        <DialogHeader className="shrink-0 border-b border-slate-100 dark:border-zinc-800 px-6 pt-5 pb-3 pr-12">
           <div className="flex flex-wrap items-center gap-2.5">
             <User className="w-5 h-5 text-emerald-600 shrink-0" />
             <DialogTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
@@ -385,7 +393,7 @@ export function ClientWizardDialog({
                   key={step.id}
                   onClick={() => void handleStepSelect(step.id)}
                   className={cn(
-                    'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-left cursor-pointer select-none',
+                    'min-w-0 flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-left cursor-pointer select-none',
                     isActive
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
                       : isCompleted
@@ -420,6 +428,14 @@ export function ClientWizardDialog({
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
+                const target = e.target as HTMLElement | null;
+                if (
+                  target?.closest(
+                    'button, [role="combobox"], [role="option"], textarea, select, a',
+                  )
+                ) {
+                  return;
+                }
                 e.preventDefault();
                 e.stopPropagation();
                 if (currentStep < 4) {
@@ -427,8 +443,9 @@ export function ClientWizardDialog({
                 }
               }
             }}
-            className="space-y-6 pt-2"
+            className="min-w-0 flex-1 min-h-0 flex flex-col overflow-hidden"
           >
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-6 py-4">
             {/* STEP 1: INFORMACIÓN PERSONAL */}
             {currentStep === 1 && (
               <div className="space-y-4">
@@ -438,7 +455,7 @@ export function ClientWizardDialog({
                   render={({ field }) => (
                     <FormItem className="space-y-1">
                       <FormLabel className="text-xs font-semibold">Tipo de Persona *</FormLabel>
-                      <div className="flex gap-2 pt-1">
+                      <div className="flex flex-wrap gap-2 pt-1">
                         <Button
                           type="button"
                           variant={field.value === 'NATURAL' ? 'default' : 'outline'}
@@ -482,7 +499,7 @@ export function ClientWizardDialog({
                         <FormLabel className="text-xs font-semibold">Tipo de Identificación *</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
-                            <SelectTrigger className="h-9">
+                            <SelectTrigger className="h-9 w-full">
                               <SelectValue placeholder="Seleccione" />
                             </SelectTrigger>
                           </FormControl>
@@ -748,7 +765,7 @@ export function ClientWizardDialog({
                             <FormLabel className="text-xs font-semibold">Género</FormLabel>
                             <Select onValueChange={field.onChange} value={field.value || ''}>
                               <FormControl>
-                                <SelectTrigger className="h-9">
+                                <SelectTrigger className="h-9 w-full">
                                   <SelectValue placeholder="Seleccione" />
                                 </SelectTrigger>
                               </FormControl>
@@ -770,7 +787,7 @@ export function ClientWizardDialog({
                             <FormLabel className="text-xs font-semibold">Estado Civil</FormLabel>
                             <Select onValueChange={field.onChange} value={field.value || ''}>
                               <FormControl>
-                                <SelectTrigger className="h-9">
+                                <SelectTrigger className="h-9 w-full">
                                   <SelectValue placeholder="Seleccione" />
                                 </SelectTrigger>
                               </FormControl>
@@ -895,7 +912,7 @@ export function ClientWizardDialog({
                         control={form.control}
                         name="province"
                         render={({ field }) => (
-                          <FormItem>
+                          <FormItem className="min-w-0">
                             <FormLabel className="text-xs font-semibold">Provincia</FormLabel>
                             <Select
                               value={field.value || ''}
@@ -906,7 +923,7 @@ export function ClientWizardDialog({
                               }}
                             >
                               <FormControl>
-                                <SelectTrigger className="h-9" aria-label="Provincia">
+                                <SelectTrigger className="h-9 w-full" aria-label="Provincia">
                                   <SelectValue placeholder="Seleccione provincia" />
                                 </SelectTrigger>
                               </FormControl>
@@ -931,7 +948,7 @@ export function ClientWizardDialog({
                         control={form.control}
                         name="city"
                         render={({ field }) => (
-                          <FormItem>
+                          <FormItem className="min-w-0">
                             <FormLabel className="text-xs font-semibold">Ciudad / Cantón</FormLabel>
                             <Select
                               value={field.value || ''}
@@ -942,7 +959,7 @@ export function ClientWizardDialog({
                               }}
                             >
                               <FormControl>
-                                <SelectTrigger className="h-9" aria-label="Ciudad / Cantón">
+                                <SelectTrigger className="h-9 w-full" aria-label="Ciudad / Cantón">
                                   <SelectValue
                                     placeholder={
                                       selectedProvince
@@ -971,7 +988,7 @@ export function ClientWizardDialog({
                         control={form.control}
                         name="parish"
                         render={({ field }) => (
-                          <FormItem>
+                          <FormItem className="min-w-0">
                             <FormLabel className="text-xs font-semibold">Parroquia</FormLabel>
                             <Select
                               value={field.value || ''}
@@ -979,7 +996,7 @@ export function ClientWizardDialog({
                               onValueChange={field.onChange}
                             >
                               <FormControl>
-                                <SelectTrigger className="h-9" aria-label="Parroquia">
+                                <SelectTrigger className="h-9 w-full" aria-label="Parroquia">
                                   <SelectValue
                                     placeholder={
                                       selectedCity
@@ -1044,9 +1061,9 @@ export function ClientWizardDialog({
             )}
 
             {currentStep === 3 && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {!isLegal && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <FormField
                       control={form.control}
                       name="occupation"
@@ -1079,7 +1096,7 @@ export function ClientWizardDialog({
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {!isLegal && (
                     <FormField
                       control={form.control}
@@ -1135,7 +1152,7 @@ export function ClientWizardDialog({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-3">
                   <FormField
                     control={form.control}
                     name="economicActivity"
@@ -1148,8 +1165,9 @@ export function ClientWizardDialog({
                           <UppercaseInput
                             placeholder={isLegal ? 'EJ. COMERCIO AL POR MAYOR' : 'EJ. SUELDOS Y SALARIOS'}
                             list="economic-activities-list"
+                            title={field.value || undefined}
                             {...field}
-                            className="h-9"
+                            className="h-9 w-full"
                           />
                         </FormControl>
                       </FormItem>
@@ -1167,8 +1185,9 @@ export function ClientWizardDialog({
                         <FormControl>
                           <UppercaseInput
                             placeholder="Calle Principal, Secundaria, N° de local"
+                            title={field.value || undefined}
                             {...field}
-                            className="h-9"
+                            className="h-9 w-full"
                           />
                         </FormControl>
                       </FormItem>
@@ -1189,17 +1208,17 @@ export function ClientWizardDialog({
                   <option value="OTRA ACTIVIDAD LÍCITA" />
                 </datalist>
 
-                <div className="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-300 space-y-1">
+                <div className="px-3 py-2 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-300 space-y-0.5">
                   <div className="flex items-center gap-1.5 font-bold">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>Declaración de Origen Lícito de Fondos (Ley UAFE / SEPS)</span>
                   </div>
-                  <p className="text-[10px] text-emerald-700/90 dark:text-emerald-400/90 leading-relaxed">
+                  <p className="text-[10px] text-emerald-700/90 dark:text-emerald-400/90 leading-snug">
                     El socio o su representante certifica que los fondos y aportaciones manejados en la Cooperativa provienen de actividades lícitas y verificables.
                   </p>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 space-y-3">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 space-y-2">
                   <p className="text-xs font-bold text-slate-800 dark:text-zinc-200">
                     Contacto de Emergencia / Referencia Familiar
                   </p>
@@ -1211,7 +1230,11 @@ export function ClientWizardDialog({
                         <FormItem>
                           <FormLabel className="text-[11px]">Nombres y Apellidos</FormLabel>
                           <FormControl>
-                            <UppercaseInput placeholder="Ej. María Gómez" {...field} className="h-8 text-xs" />
+                            <UppercaseInput
+                              placeholder="Ej. María Gómez"
+                              {...field}
+                              className="h-9 w-full text-xs"
+                            />
                           </FormControl>
                         </FormItem>
                       )}
@@ -1224,7 +1247,12 @@ export function ClientWizardDialog({
                         <FormItem>
                           <FormLabel className="text-[11px]">Parentesco</FormLabel>
                           <FormControl>
-                            <UppercaseInput placeholder="Ej. Madre / Cónyuge" {...field} className="h-8 text-xs" />
+                            <UppercaseInput
+                              placeholder="Ej. Madre / Cónyuge"
+                              list="emergency-relationships-list"
+                              {...field}
+                              className="h-9 w-full text-xs"
+                            />
                           </FormControl>
                         </FormItem>
                       )}
@@ -1245,13 +1273,26 @@ export function ClientWizardDialog({
                                 const val = e.target.value.replace(/\D/g, '').slice(0, 10);
                                 field.onChange(val);
                               }}
-                              className="h-8 text-xs font-mono"
+                              className="h-9 w-full text-xs font-mono"
                             />
                           </FormControl>
                         </FormItem>
                       )}
                     />
                   </div>
+                  <datalist id="emergency-relationships-list">
+                    <option value="CÓNYUGE" />
+                    <option value="MADRE" />
+                    <option value="PADRE" />
+                    <option value="HIJO/A" />
+                    <option value="HERMANO/A" />
+                    <option value="ABUELO/A" />
+                    <option value="TÍO/A" />
+                    <option value="SOBRINO/A" />
+                    <option value="NIETO/A" />
+                    <option value="AMIGO/A" />
+                    <option value="OTRO" />
+                  </datalist>
                 </div>
               </div>
             )}
@@ -1286,7 +1327,7 @@ export function ClientWizardDialog({
                         <FormLabel className="text-xs font-semibold">Tipo de Socio</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value || 'ACTIVO'}>
                           <FormControl>
-                            <SelectTrigger className="h-9">
+                            <SelectTrigger className="h-9 w-full">
                               <SelectValue placeholder="Seleccione" />
                             </SelectTrigger>
                           </FormControl>
@@ -1368,7 +1409,9 @@ export function ClientWizardDialog({
               </div>
             )}
 
-            <div className="flex items-center justify-between border-t border-slate-100 dark:border-zinc-800 pt-4">
+            </div>
+
+            <div className="shrink-0 flex items-center justify-between border-t border-slate-100 dark:border-zinc-800 bg-slate-50/40 dark:bg-zinc-900/40 px-6 py-3.5">
               {currentStep > 1 ? (
                 <Button
                   type="button"
@@ -1406,17 +1449,29 @@ export function ClientWizardDialog({
                     <ChevronRight className="w-4 h-4" />
                   </Button>
                 ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={isLoading}
-                    onClick={() => {
-                      void form.handleSubmit(onFormSubmit, onInvalidSubmit)();
-                    }}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs font-semibold shadow-xs"
-                  >
-                    {isLoading ? 'Guardando...' : client ? 'Guardar Cambios' : 'Registrar Socio'}
-                  </Button>
+                  <>
+                    {isEditWithoutChanges && (
+                      <span className="hidden sm:inline text-[11px] text-slate-400 mr-1">
+                        Sin cambios pendientes
+                      </span>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isLoading || isEditWithoutChanges}
+                      title={
+                        isEditWithoutChanges
+                          ? 'No hay cambios pendientes por guardar'
+                          : undefined
+                      }
+                      onClick={() => {
+                        void form.handleSubmit(onFormSubmit, onInvalidSubmit)();
+                      }}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs font-semibold shadow-xs disabled:opacity-50"
+                    >
+                      {isLoading ? 'Guardando...' : client ? 'Guardar Cambios' : 'Registrar Socio'}
+                    </Button>
+                  </>
                 )}
               </div>
             </div>

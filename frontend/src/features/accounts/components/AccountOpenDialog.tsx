@@ -330,7 +330,10 @@ export function AccountOpenDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[96vw] max-w-[96vw] sm:max-w-3xl lg:max-w-4xl max-h-[92vh] overflow-y-auto p-5 sm:p-7">
+      <DialogContent
+        preventOutsideClose
+        className="w-[96vw] max-w-[96vw] sm:max-w-3xl lg:max-w-4xl max-h-[92vh] overflow-y-auto overflow-x-hidden p-5 sm:p-7"
+      >
         <DialogHeader className="border-b border-slate-100 dark:border-zinc-800 pb-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <Wallet className="w-5 h-5 text-emerald-600 shrink-0" />
