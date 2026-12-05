@@ -44,8 +44,12 @@ model User {
 
   lastLogin DateTime? @map("last_login")
 
-  cashRegisters CashRegister[]
-  movements     Movement[]
+  cashRegisters   CashRegister[]
+  movements       Movement[]
+  clientsCreated  Client[]       @relation("ClientCreatedBy")
+  clientsUpdated  Client[]       @relation("ClientUpdatedBy")
+  accountsCreated Account[]      @relation("AccountCreatedBy")
+  accountsUpdated Account[]      @relation("AccountUpdatedBy")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -66,14 +70,28 @@ enum PersonType {
   LEGAL
 }
 
+enum IdentificationType {
+  CEDULA
+  RUC
+  PASAPORTE
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
 model Client {
-  id                   String       @id @default(uuid())
-  personType           PersonType   @default(NATURAL) @map("person_type")
-  memberCode           String?      @unique @map("member_code")
-  identificationType   String       @map("identification_type")
-  identificationNumber String       @unique @map("identification_number")
-  firstName            String       @map("first_name")
-  lastName             String       @map("last_name")
+  id                   String             @id @default(uuid())
+  personType           PersonType         @default(NATURAL) @map("person_type")
+  memberCode           String?            @unique @map("member_code")
+  identificationType   IdentificationType @map("identification_type")
+  identificationNumber String             @unique @map("identification_number")
+  firstName            String             @map("first_name")
+  lastName             String             @map("last_name")
+  tradeName            String?            @map("trade_name")
+  legalRepresentativeName String?         @map("legal_representative_name")
+  legalRepresentativeId   String?         @map("legal_representative_id")
   phone                String?
   secondaryPhone       String?      @map("secondary_phone")
   email                String?
@@ -111,6 +129,10 @@ model Client {
   statusReason         String?      @map("status_reason")
   statusChangedAt      DateTime?    @map("status_changed_at")
   statusChangedBy      String?      @map("status_changed_by")
+  createdById          String?      @map("created_by_id")
+  createdBy            User?        @relation("ClientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById          String?      @map("updated_by_id")
+  updatedBy            User?        @relation("ClientUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
 
   createdAt            DateTime     @default(now()) @map("created_at")
   updatedAt            DateTime     @updatedAt @map("updated_at")
@@ -144,7 +166,7 @@ model FinancialProduct {
   accountingInterest  String?     @map("accounting_interest")
   accountingCash      String?     @map("accounting_cash")
 
-  status              String      @default("ACTIVE")
+  status              ProductStatus @default(ACTIVE)
 
   accounts            Account[]
 
@@ -168,19 +190,25 @@ model Account {
   clientId      String            @map("client_id")
   client        Client            @relation(fields: [clientId], references: [id])
   
-  productId     String?           @map("product_id")
-  product       FinancialProduct? @relation(fields: [productId], references: [id])
+  productId     String            @map("product_id")
+  product       FinancialProduct  @relation(fields: [productId], references: [id])
 
   currency      String            @default("USD")
   openingAmount Decimal           @default(0) @map("opening_amount") @db.Decimal(12, 2)
   interestRate  Decimal           @default(0) @map("interest_rate") @db.Decimal(5, 2)
   agency        String?           @default("Matriz")
 
-  balance       Decimal           @default(0) @db.Decimal(12, 2)
-  status        AccountStatus     @default(ACTIVE)
-  statusReason  String?           @map("status_reason")
-  openedAt      DateTime          @default(now()) @map("opened_at")
-  closedAt      DateTime?         @map("closed_at")
+  balance         Decimal           @default(0) @db.Decimal(12, 2)
+  status          AccountStatus     @default(ACTIVE)
+  statusReason    String?           @map("status_reason")
+  statusChangedAt DateTime?         @map("status_changed_at")
+  statusChangedBy String?           @map("status_changed_by")
+  createdById     String?           @map("created_by_id")
+  createdBy       User?             @relation("AccountCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById     String?           @map("updated_by_id")
+  updatedBy       User?             @relation("AccountUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  openedAt        DateTime          @default(now()) @map("opened_at")
+  closedAt        DateTime?         @map("closed_at")
 
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")

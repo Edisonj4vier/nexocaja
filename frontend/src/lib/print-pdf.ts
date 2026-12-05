@@ -1,75 +1,106 @@
 /**
  * Utility to print or save a PDF buffer using the browser's native print preview dialog.
- * Embeds the target filename in the hash fragment and metadata to ensure "Save as PDF"
- * suggests the proper document name instead of generic viewer names.
+ * Returns a Promise that resolves once the print dialog has been triggered or fallback handled,
+ * and guarantees iframe/Blob URL cleanup even if onload never fires.
  */
-export function printPdf(buffer: BlobPart, filename?: string): void {
-  const safeFilename = filename && filename.toLowerCase().endsWith('.pdf')
-    ? filename
-    : `${filename || 'documento_nexocaja'}.pdf`;
+export function printPdf(buffer: BlobPart, filename?: string): Promise<void> {
+  const safeFilename =
+    filename && filename.toLowerCase().endsWith('.pdf')
+      ? filename
+      : `${filename || 'documento_nexocaja'}.pdf`;
 
-  const blob = buffer instanceof Blob ? buffer : new Blob([buffer], { type: 'application/pdf' });
+  const blob =
+    buffer instanceof Blob ? buffer : new Blob([buffer], { type: 'application/pdf' });
   const blobUrl = URL.createObjectURL(blob);
-  // Pass filename in hash fragment so PDF.js and Chromium/Edge PDF viewer extract it
   const viewerUrl = `${blobUrl}#${safeFilename}`;
 
-  const iframe = document.createElement('iframe');
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  iframe.name = safeFilename;
-  iframe.title = safeFilename;
-  iframe.src = viewerUrl;
+  return new Promise<void>((resolve) => {
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.name = safeFilename;
+    iframe.title = safeFilename;
+    iframe.src = viewerUrl;
 
-  document.body.appendChild(iframe);
+    let settled = false;
+    let cleaned = false;
 
-  const cleanup = () => {
-    setTimeout(() => {
-      try {
-        iframe.remove();
-        URL.revokeObjectURL(blobUrl);
-      } catch {
-        // Safe cleanup
-      }
-    }, 60000);
-  };
-
-  iframe.onload = () => {
-    setTimeout(() => {
-      const originalTitle = document.title;
-      try {
-        document.title = safeFilename;
-        const win = iframe.contentWindow as any;
-        if (win) {
-          if (win.document) {
-            win.document.title = safeFilename;
-          }
-          if (win.PDFViewerApplication) {
-            win.PDFViewerApplication.setTitleUsingUrl?.(safeFilename);
-            win.PDFViewerApplication.setTitle?.(safeFilename);
-          }
+    const cleanup = (delayMs = 60000) => {
+      if (cleaned) return;
+      cleaned = true;
+      setTimeout(() => {
+        try {
+          iframe.remove();
+          URL.revokeObjectURL(blobUrl);
+        } catch {
+          // Safe cleanup
         }
-      } catch {
-        // Cross-origin safety
-      }
+      }, delayMs);
+    };
 
-      try {
-        iframe.focus();
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-      } catch (err) {
-        console.error('Error invoking print dialog on iframe:', err);
-        window.open(viewerUrl, '_blank');
-      } finally {
-        setTimeout(() => {
-          document.title = originalTitle;
-        }, 3000);
-        cleanup();
+    const finish = () => {
+      if (!settled) {
+        settled = true;
+        resolve();
       }
-    }, 450);
-  };
+    };
+
+    const failSafeTimeout = setTimeout(() => {
+      cleanup(1000);
+      finish();
+    }, 10000);
+
+    iframe.onerror = () => {
+      clearTimeout(failSafeTimeout);
+      cleanup(1000);
+      finish();
+    };
+
+    iframe.onload = () => {
+      clearTimeout(failSafeTimeout);
+      setTimeout(() => {
+        const originalTitle = document.title;
+        try {
+          document.title = safeFilename;
+          const win = iframe.contentWindow as Window & {
+            PDFViewerApplication?: {
+              setTitleUsingUrl?: (t: string) => void;
+              setTitle?: (t: string) => void;
+            };
+          };
+          if (win) {
+            if (win.document) {
+              win.document.title = safeFilename;
+            }
+            if (win.PDFViewerApplication) {
+              win.PDFViewerApplication.setTitleUsingUrl?.(safeFilename);
+              win.PDFViewerApplication.setTitle?.(safeFilename);
+            }
+          }
+        } catch {
+          // Cross-origin safety
+        }
+
+        try {
+          iframe.focus();
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } catch {
+          window.open(viewerUrl, '_blank', 'noopener,noreferrer');
+        } finally {
+          setTimeout(() => {
+            document.title = originalTitle;
+          }, 3000);
+          cleanup(60000);
+          finish();
+        }
+      }, 450);
+    };
+
+    document.body.appendChild(iframe);
+  });
 }
-

@@ -69,14 +69,15 @@ export default function MainLayout() {
       ? user.role
       : (user?.role as any)?.name || '';
   const isAdmin = roleName === 'ADMIN';
+  const canOperateCash = roleName === 'ADMIN' || roleName === 'CASHIER';
 
   const menuItems = [
     { name: 'Dashboard', icon: Home, path: '/app/dashboard', module: 'DASHBOARD', allowed: true },
     { name: 'Usuarios', icon: Users, path: '/app/users', module: 'ADMINISTRACION', allowed: isAdmin },
     { name: 'Clientes', icon: UserCheck, path: '/app/clients', module: 'ATENCION_CLIENTE', allowed: true },
     { name: 'Cuentas', icon: Wallet, path: '/app/accounts', module: 'ATENCION_CLIENTE', allowed: true },
-    { name: 'Caja', icon: Landmark, path: '/app/cash-register', module: 'CAJAS', allowed: true },
-    { name: 'Movimientos', icon: ArrowRightLeft, path: '/app/movements', module: 'CAJAS', allowed: true },
+    { name: 'Caja', icon: Landmark, path: '/app/cash-register', module: 'CAJAS', allowed: canOperateCash },
+    { name: 'Movimientos', icon: ArrowRightLeft, path: '/app/movements', module: 'CAJAS', allowed: canOperateCash },
     { name: 'Reportes', icon: FileText, path: '/app/reports', module: 'REPORTES', allowed: true },
   ].filter((item) => item.allowed && item.module === effectiveModule);
 

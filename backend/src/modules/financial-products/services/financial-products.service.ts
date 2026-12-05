@@ -1,20 +1,8 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Prisma, ProductStatus, ProductType } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { ProductType } from '@prisma/client';
-
-export interface CreateFinancialProductDto {
-  code: string;
-  name: string;
-  type: ProductType;
-  interestRate?: number;
-  interestPeriodicity?: string;
-  minOpeningAmount?: number;
-  minBalance?: number;
-  accountingAccount?: string;
-  accountingInterest?: string;
-  accountingCash?: string;
-  status?: string;
-}
+import { CreateFinancialProductDto } from '../dto/create-financial-product.dto';
+import { UpdateFinancialProductDto } from '../dto/update-financial-product.dto';
 
 @Injectable()
 export class FinancialProductsService {
@@ -28,7 +16,7 @@ export class FinancialProductsService {
 
   async findActive() {
     return this.prisma.financialProduct.findMany({
-      where: { status: 'ACTIVE' },
+      where: { status: ProductStatus.ACTIVE },
       orderBy: { name: 'asc' },
     });
   }
@@ -64,14 +52,48 @@ export class FinancialProductsService {
         code: dto.code,
         name: dto.name,
         type: dto.type || ProductType.SAVINGS,
-        interestRate: dto.interestRate ?? 0,
+        interestRate: new Prisma.Decimal(dto.interestRate ?? 0),
         interestPeriodicity: dto.interestPeriodicity || 'MENSUAL',
-        minOpeningAmount: dto.minOpeningAmount ?? 0,
-        minBalance: dto.minBalance ?? 0,
+        minOpeningAmount: new Prisma.Decimal(dto.minOpeningAmount ?? 0),
+        minBalance: new Prisma.Decimal(dto.minBalance ?? 0),
         accountingAccount: dto.accountingAccount,
         accountingInterest: dto.accountingInterest,
         accountingCash: dto.accountingCash,
-        status: dto.status || 'ACTIVE',
+        status: dto.status ?? ProductStatus.ACTIVE,
+      },
+    });
+  }
+
+  async update(id: string, dto: UpdateFinancialProductDto) {
+    await this.findOne(id);
+
+    return this.prisma.financialProduct.update({
+      where: { id },
+      data: {
+        ...(dto.name !== undefined && { name: dto.name }),
+        ...(dto.type !== undefined && { type: dto.type }),
+        ...(dto.interestRate !== undefined && {
+          interestRate: new Prisma.Decimal(dto.interestRate),
+        }),
+        ...(dto.interestPeriodicity !== undefined && {
+          interestPeriodicity: dto.interestPeriodicity,
+        }),
+        ...(dto.minOpeningAmount !== undefined && {
+          minOpeningAmount: new Prisma.Decimal(dto.minOpeningAmount),
+        }),
+        ...(dto.minBalance !== undefined && {
+          minBalance: new Prisma.Decimal(dto.minBalance),
+        }),
+        ...(dto.accountingAccount !== undefined && {
+          accountingAccount: dto.accountingAccount,
+        }),
+        ...(dto.accountingInterest !== undefined && {
+          accountingInterest: dto.accountingInterest,
+        }),
+        ...(dto.accountingCash !== undefined && {
+          accountingCash: dto.accountingCash,
+        }),
+        ...(dto.status !== undefined && { status: dto.status }),
       },
     });
   }

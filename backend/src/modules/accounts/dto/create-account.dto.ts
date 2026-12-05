@@ -6,6 +6,8 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
@@ -18,6 +20,9 @@ export class CreateBeneficiaryDto {
   fullName: string;
 
   @ApiPropertyOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() || undefined : value,
+  )
   @IsString()
   @IsOptional()
   identificationNumber?: string;
@@ -28,8 +33,10 @@ export class CreateBeneficiaryDto {
   @IsNotEmpty()
   relationship: string;
 
-  @ApiProperty({ description: 'Porcentaje asignado (ej. 50)' })
-  @IsNumber()
+  @ApiProperty({ description: 'Porcentaje asignado (> 0 y <= 100)' })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(100)
   percentage: number;
 }
 
@@ -39,17 +46,13 @@ export class CreateAccountDto {
   @IsNotEmpty()
   clientId: string;
 
-  @ApiPropertyOptional({ description: 'ID del producto financiero (opcional)' })
+  @ApiProperty({ description: 'ID del producto financiero' })
   @IsUUID()
-  @IsOptional()
-  productId?: string;
-
-  @ApiPropertyOptional({ description: 'Monto de apertura inicial' })
-  @IsNumber()
-  @IsOptional()
-  openingAmount?: number;
+  @IsNotEmpty()
+  productId: string;
 
   @ApiPropertyOptional({ description: 'Agencia de apertura' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsOptional()
   agency?: string;

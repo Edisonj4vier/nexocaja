@@ -15,7 +15,7 @@ export class CreateMovementDto {
   accountId: string;
 
   @ApiProperty({ description: 'Monto de la transacción' })
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
   amount: number;
 

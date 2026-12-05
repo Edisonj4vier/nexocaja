@@ -4,14 +4,19 @@ import { useClient360 } from './hooks/useClient360';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { StatusBadge } from '@/components/shared/StatusBadge';
+import { StatusChangeDialog, type StatusOption } from '@/components/shared/StatusChangeDialog';
 import { ClientWizardDialog } from './components/ClientWizardDialog';
 import { AccountOpenDialog } from '@/features/accounts/components/AccountOpenDialog';
 import { AccountStatementDialog } from '@/features/accounts/components/AccountStatementDialog';
 import { TransactionVoucherModal } from '@/features/movements/components/TransactionVoucherModal';
 import { useClients } from './hooks/useClients';
+import { useAuthStore } from '@/stores/auth.store';
 import { useUiStore } from '@/stores/ui.store';
 import { toast } from '@/stores/toast.store';
-import type { TransactionVoucher } from '@/types';
+import { formatCurrency, getUserRoleName } from '@/lib/utils';
+import { formatEcuadorDate, formatEcuadorDateTime } from '@/utils/date';
+import type { ClientStatus, Movement, TransactionVoucher } from '@/types';
 import api from '@/lib/axios';
 import {
   ArrowLeft,
@@ -22,22 +27,30 @@ import {
   ShieldAlert,
   Calendar,
   MapPin,
-  CheckCircle2,
   Plus,
   Pencil,
   ArrowUpRight,
   ArrowDownLeft,
   Receipt,
+  ShieldCheck,
 } from 'lucide-react';
 
 export default function ClientProfilePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { client, isLoading, error, refetch } = useClient360(id);
-  const { updateClient } = useClients();
+  const user = useAuthStore((state) => state.user);
+  const roleName = getUserRoleName(user);
+  const isAdmin = roleName === 'ADMIN';
+  const canOperateCash = roleName === 'ADMIN' || roleName === 'CASHIER';
 
-  const [activeTab, setActiveTab] = useState<'accounts' | 'movements' | 'dossier' | 'documents' | 'audit'>('accounts');
+  const { client, isLoading, error, refetch } = useClient360(id);
+  const { updateClient, updateClientStatus, isSubmitting } = useClients();
+
+  const [activeTab, setActiveTab] = useState<
+    'accounts' | 'movements' | 'dossier' | 'documents' | 'audit'
+  >('accounts');
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isStatusOpen, setIsStatusOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
 
   const [statementAccountId, setStatementAccountId] = useState<string | null>(null);
@@ -52,21 +65,25 @@ export default function ClientProfilePage() {
 
   const handleOpenVoucher = async (movementId: string) => {
     try {
-      const response = await api.get(`/movements/${movementId}/voucher`);
+      const response = await api.get<TransactionVoucher>(`/movements/${movementId}/voucher`);
       setSelectedVoucher(response.data);
       setIsVoucherOpen(true);
-    } catch (err) {
-      console.error('Error al cargar voucher', err);
+    } catch {
+      toast.error(
+        'Error al cargar comprobante',
+        'No se pudo obtener el comprobante de esta transacción.',
+      );
     }
   };
-
 
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-3">
           <div className="w-8 h-8 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs text-slate-500 font-medium">Cargando expediente 360° del socio...</p>
+          <p className="text-xs text-slate-500 font-medium">
+            Cargando expediente 360° del socio...
+          </p>
         </div>
       </div>
     );
@@ -78,9 +95,18 @@ export default function ClientProfilePage() {
         <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
           <ShieldAlert className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Socio no encontrado</h2>
-        <p className="text-xs text-slate-500">{error || 'El socio solicitado no existe en el sistema.'}</p>
-        <Button variant="outline" size="sm" onClick={() => navigate('/app/clients')} className="gap-2">
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+          Socio no encontrado
+        </h2>
+        <p className="text-xs text-slate-500">
+          {error || 'El socio solicitado no existe en el sistema.'}
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => navigate('/app/clients')}
+          className="gap-2"
+        >
           <ArrowLeft className="w-4 h-4" />
           Volver a la lista
         </Button>
@@ -88,23 +114,70 @@ export default function ClientProfilePage() {
     );
   }
 
-  const handleEditSubmit = async (values: any) => {
-    const res = await updateClient(client.id, values);
-    if (res) {
-      toast.success('¡Ficha Actualizada!', 'Los cambios del socio se guardaron exitosamente.');
+  const handleEditSubmit = async (values: Record<string, unknown>): Promise<boolean> => {
+    const { data: updated, error: errMsg } = await updateClient(client.id, values);
+    if (!updated) {
+      toast.error(
+        'No se pudo actualizar la ficha',
+        errMsg || 'Revisa los datos ingresados.',
+      );
+      return false;
     }
+    toast.success('¡Ficha Actualizada!', 'Los cambios del socio se guardaron exitosamente.');
     setIsEditOpen(false);
-    refetch();
+    await refetch();
+    return true;
   };
 
-  const isBlocked = client.status === 'BLOCKED';
+  const handleStatusConfirm = async (
+    nextStatus: string,
+    reason: string,
+  ): Promise<boolean> => {
+    const { data: updated, error: errMsg } = await updateClientStatus(
+      client.id,
+      nextStatus as ClientStatus,
+      reason,
+    );
+    if (!updated) {
+      toast.error(
+        'No se pudo cambiar el estado del socio',
+        errMsg || 'Operación rechazada por reglas de dominio.',
+      );
+      return false;
+    }
+    toast.success('Estado actualizado', `El socio ahora se encuentra en estado ${nextStatus}.`);
+    await refetch();
+    return true;
+  };
+
+  const isClientActive = client.status === 'ACTIVE';
+  const isLegal = client.personType === 'LEGAL';
   const totalSavings = Number(client.summary?.totalSavings || 0);
   const totalContributions = Number(client.summary?.totalContributions || 0);
+  const hasOpenOrFundedAccounts = (client.accounts || []).some(
+    (a) => a.status !== 'CLOSED' || Number(a.balance) !== 0,
+  );
+
+  const clientStatusOptions: StatusOption[] = [
+    { value: 'ACTIVE', label: 'Activo' },
+    { value: 'BLOCKED', label: 'Bloqueado (impide operar)' },
+    { value: 'SUSPENDED', label: 'Suspendido (temporal)' },
+    {
+      value: 'INACTIVE',
+      label: 'Inactivo (retiro definitivo)',
+      disabled: hasOpenOrFundedAccounts,
+      disabledReason: 'requiere todas las cuentas cerradas en $0.00',
+    },
+  ];
+
+  const locationDisplay = [client.city, client.province].filter(Boolean).join(', ');
+  const fullLocationDisplay = locationDisplay
+    ? `${locationDisplay}${client.parish ? ` (${client.parish})` : ''}`
+    : 'No registrada';
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Top Breadcrumb / Back Navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           onClick={() => navigate('/app/clients')}
           className="flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
@@ -113,7 +186,18 @@ export default function ClientProfilePage() {
           <span>Volver al Directorio de Socios</span>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsStatusOpen(true)}
+              className="text-xs gap-1.5 h-8 font-medium"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Gestionar Estado
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -125,8 +209,14 @@ export default function ClientProfilePage() {
           </Button>
           <Button
             size="sm"
+            disabled={!isClientActive}
+            title={
+              !isClientActive
+                ? 'Solo socios en estado ACTIVO pueden aperturar cuentas'
+                : undefined
+            }
             onClick={() => setIsAccountOpen(true)}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 h-8 font-semibold shadow-xs"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 h-8 font-semibold shadow-xs disabled:opacity-50"
           >
             <Plus className="w-3.5 h-3.5" />
             Abrir Nueva Cuenta
@@ -139,58 +229,68 @@ export default function ClientProfilePage() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
             <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center font-bold text-xl shadow-md shadow-emerald-500/20 uppercase">
-              {client.lastName?.[0]}{client.firstName?.[0]}
+              {client.lastName?.[0]}
+              {client.firstName?.[0]}
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-xl lg:text-2xl font-bold text-slate-900 dark:text-white uppercase">
-                  {client.lastName} {client.firstName}
+                  {isLegal ? client.lastName : `${client.lastName} ${client.firstName}`}
                 </h1>
                 <Badge
                   variant="outline"
                   className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 border-emerald-200"
                 >
-                  {client.memberCode || 'SOC-000000'}
+                  {client.memberCode || 'S/N'}
                 </Badge>
-                <Badge
-                  variant="outline"
-                  className={`text-[11px] font-semibold ${
-                    isBlocked
-                      ? 'text-rose-700 bg-rose-50 border-rose-200'
-                      : 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                  }`}
-                >
-                  {client.status}
-                </Badge>
+                <StatusBadge status={client.status} />
               </div>
+
+              {isLegal && (
+                <p className="text-xs text-slate-500 mt-1">
+                  Rep. Legal:{' '}
+                  <strong className="text-slate-700 dark:text-zinc-300">
+                    {client.legalRepresentativeName || client.firstName}
+                  </strong>
+                  {client.tradeName ? ` • Nombre Comercial: ${client.tradeName}` : ''}
+                </p>
+              )}
 
               <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 mt-2">
                 <span className="flex items-center gap-1 font-mono">
-                  <span className="text-slate-500 dark:text-zinc-400">{client.identificationType}:</span>
-                  <strong className="text-slate-700 dark:text-zinc-300">{client.identificationNumber}</strong>
+                  <span className="text-slate-500 dark:text-zinc-400">
+                    {client.identificationType}:
+                  </span>
+                  <strong className="text-slate-700 dark:text-zinc-300">
+                    {client.identificationNumber}
+                  </strong>
                 </span>
                 <span>•</span>
                 <span className="flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
-                  <span>{client.city || 'Quito'}, {client.province || 'Pichincha'}</span>
+                  <span>{locationDisplay || 'Ubicación no registrada'}</span>
                 </span>
                 <span>•</span>
                 <span className="flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Afiliado: {client.affiliationDate ? new Date(client.affiliationDate).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }) : 'Reciente'}</span>
+                  <span>
+                    Afiliado:{' '}
+                    {client.affiliationDate
+                      ? formatEcuadorDate(client.affiliationDate)
+                      : 'No registrada'}
+                  </span>
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Quick KPI Financial Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 border-t lg:border-t-0 lg:border-l border-slate-100 dark:border-zinc-800 pt-4 lg:pt-0 lg:pl-8">
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-100 dark:border-zinc-800">
               <span className="text-[11px] font-semibold text-slate-400 block uppercase">
                 Total Ahorrado
               </span>
               <span className="text-lg font-bold text-emerald-600 mt-0.5 block">
-                ${totalSavings.toFixed(2)}
+                {formatCurrency(totalSavings)}
               </span>
               <span className="text-[10px] text-slate-400">
                 {client.summary?.activeAccountsCount ?? 0} cuenta(s) activa(s)
@@ -202,11 +302,9 @@ export default function ClientProfilePage() {
                 Aportaciones
               </span>
               <span className="text-lg font-bold text-slate-800 dark:text-zinc-200 mt-0.5 block">
-                ${totalContributions.toFixed(2)}
+                {formatCurrency(totalContributions)}
               </span>
-              <span className="text-[10px] text-slate-400">
-                Capital social
-              </span>
+              <span className="text-[10px] text-slate-400">Capital social en cuentas</span>
             </div>
 
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-100 dark:border-zinc-800 col-span-2 sm:col-span-1">
@@ -217,7 +315,7 @@ export default function ClientProfilePage() {
                 {client.agency || 'Matriz'}
               </span>
               <span className="text-[10px] text-emerald-600 font-medium">
-                {client.memberType || 'Socio Activo'}
+                {client.memberType || 'ACTIVO'}
               </span>
             </div>
           </div>
@@ -225,10 +323,10 @@ export default function ClientProfilePage() {
       </div>
 
       {/* Tabs Navigation */}
-      <div className="flex border-b border-slate-200 dark:border-zinc-800 gap-6 text-xs font-bold">
+      <div className="flex border-b border-slate-200 dark:border-zinc-800 gap-6 text-xs font-bold overflow-x-auto">
         <button
           onClick={() => setActiveTab('accounts')}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-all ${
+          className={`pb-3 flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
             activeTab === 'accounts'
               ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -240,7 +338,7 @@ export default function ClientProfilePage() {
 
         <button
           onClick={() => setActiveTab('movements')}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-all ${
+          className={`pb-3 flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
             activeTab === 'movements'
               ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -252,7 +350,7 @@ export default function ClientProfilePage() {
 
         <button
           onClick={() => setActiveTab('dossier')}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-all ${
+          className={`pb-3 flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
             activeTab === 'dossier'
               ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -264,7 +362,7 @@ export default function ClientProfilePage() {
 
         <button
           onClick={() => setActiveTab('documents')}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-all ${
+          className={`pb-3 flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
             activeTab === 'documents'
               ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -276,7 +374,7 @@ export default function ClientProfilePage() {
 
         <button
           onClick={() => setActiveTab('audit')}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-all ${
+          className={`pb-3 flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
             activeTab === 'audit'
               ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -296,8 +394,9 @@ export default function ClientProfilePage() {
             </h2>
             <Button
               size="sm"
+              disabled={!isClientActive}
               onClick={() => setIsAccountOpen(true)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 h-8"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 h-8 disabled:opacity-50"
             >
               <Plus className="w-3.5 h-3.5" />
               Aperturar Cuenta
@@ -306,96 +405,110 @@ export default function ClientProfilePage() {
 
           {client.accounts && client.accounts.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {client.accounts.map((acc) => (
-                <div
-                  key={acc.id}
-                  className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <Badge variant="outline" className="text-xs font-semibold text-emerald-700 bg-emerald-50 border-emerald-200">
-                        {acc.product?.name || 'Ahorro Básico'}
-                      </Badge>
-                      <Badge
-                        variant="outline"
-                        className={`text-[10px] font-semibold ${
-                          acc.status === 'ACTIVE'
-                            ? 'text-emerald-700 bg-emerald-50/50'
-                            : 'text-amber-700 bg-amber-50/50'
-                        }`}
-                      >
-                        {acc.status}
-                      </Badge>
+              {client.accounts.map((acc) => {
+                const canTransactAccount =
+                  canOperateCash && isClientActive && acc.status === 'ACTIVE';
+                return (
+                  <div
+                    key={acc.id}
+                    className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-4 gap-2">
+                        <Badge
+                          variant="outline"
+                          className="text-xs font-semibold text-emerald-700 bg-emerald-50 border-emerald-200"
+                        >
+                          {acc.product?.name || 'Sin producto'}
+                        </Badge>
+                        <StatusBadge status={acc.status} />
+                      </div>
+
+                      <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                        Número de Cuenta
+                      </p>
+                      <p className="font-mono text-base font-bold text-slate-900 dark:text-white tracking-wider mt-0.5">
+                        {acc.accountNumber}
+                      </p>
+
+                      <div className="mt-5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
+                        <span className="text-[10px] uppercase font-semibold text-slate-400 block">
+                          Saldo Disponible
+                        </span>
+                        <span className="text-2xl font-bold text-emerald-600 block mt-0.5">
+                          {formatCurrency(acc.balance)}
+                        </span>
+                        <span className="text-[10px] text-slate-400 mt-1 block">
+                          Tasa interés:{' '}
+                          {Number(acc.interestRate || acc.product?.interestRate || 0).toFixed(2)}%
+                          anual
+                        </span>
+                      </div>
                     </div>
 
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                      Número de Cuenta
-                    </p>
-                    <p className="font-mono text-base font-bold text-slate-900 dark:text-white tracking-wider mt-0.5">
-                      {acc.accountNumber}
-                    </p>
-
-                    <div className="mt-5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
-                      <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                        Saldo Disponible
-                      </span>
-                      <span className="text-2xl font-bold text-emerald-600 block mt-0.5">
-                        ${Number(acc.balance).toFixed(2)}
-                      </span>
-                      <span className="text-[10px] text-slate-400 mt-1 block">
-                        Tasa interés: {Number(acc.interestRate || acc.product?.interestRate || 0).toFixed(2)}% anual
-                      </span>
+                    <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-3">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => navigate(`/app/accounts/${acc.id}`)}
+                          className="text-xs text-emerald-600 hover:text-emerald-700 p-0 font-semibold flex items-center gap-1"
+                        >
+                          <span>Ficha</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleOpenStatement(acc.id)}
+                          className="text-xs text-slate-600 hover:text-emerald-700 p-0 font-semibold flex items-center gap-1"
+                          title="Ver Estado de Cuenta Oficial"
+                        >
+                          <Receipt className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Estado Cta.</span>
+                        </Button>
+                      </div>
+                      {canOperateCash && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={!canTransactAccount}
+                          title={
+                            !canTransactAccount
+                              ? 'Solo cuentas y socios activos pueden operar en ventanilla'
+                              : undefined
+                          }
+                          onClick={() => {
+                            useUiStore.getState().setActiveModule('CAJAS');
+                            navigate(
+                              `/app/movements?account=${acc.accountNumber}&action=deposit`,
+                            );
+                          }}
+                          className="text-[11px] h-7 px-2.5"
+                        >
+                          Operar
+                        </Button>
+                      )}
                     </div>
                   </div>
-
-                  <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => navigate(`/app/accounts/${acc.id}`)}
-                        className="text-xs text-emerald-600 hover:text-emerald-700 p-0 font-semibold flex items-center gap-1"
-                      >
-                        <span>Ficha</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleOpenStatement(acc.id)}
-                        className="text-xs text-slate-600 hover:text-emerald-700 p-0 font-semibold flex items-center gap-1"
-                        title="Ver Estado de Cuenta Oficial"
-                      >
-                        <Receipt className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Estado Cta.</span>
-                      </Button>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        useUiStore.getState().setActiveModule('CAJAS');
-                        navigate(`/app/movements?account=${acc.accountNumber}&action=deposit`);
-                      }}
-                      className="text-[11px] h-7 px-2.5"
-                    >
-                      Operar
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="bg-white dark:bg-zinc-900 border border-dashed border-slate-200 rounded-2xl p-8 text-center space-y-3">
               <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
                 <Wallet className="w-6 h-6" />
               </div>
-              <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">El socio no tiene cuentas registradas</h3>
+              <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
+                El socio no tiene cuentas registradas
+              </h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                Apertura una libreta de ahorros o cuenta de aportaciones para comenzar a registrar depósitos.
+                Apertura una libreta de ahorros o cuenta de aportaciones en $0.00 y luego registra
+                el primer depósito en Ventanilla de Caja.
               </p>
               <Button
                 size="sm"
+                disabled={!isClientActive}
                 onClick={() => setIsAccountOpen(true)}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5"
               >
@@ -430,10 +543,10 @@ export default function ClientProfilePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                {client.recentMovements.map((m: any) => (
+                {client.recentMovements.map((m: Movement) => (
                   <tr key={m.id} className="hover:bg-slate-50/50">
                     <td className="py-3 px-4 text-slate-500">
-                      {new Date(m.createdAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' })} {new Date(m.createdAt).toLocaleTimeString('es-EC', { timeZone: 'America/Guayaquil', hour: '2-digit', minute: '2-digit' })}
+                      {formatEcuadorDateTime(m.createdAt)}
                     </td>
                     <td className="py-3 px-4 font-mono font-medium text-slate-700 dark:text-zinc-300">
                       {m.account?.accountNumber || 'Cuenta'}
@@ -455,7 +568,7 @@ export default function ClientProfilePage() {
                       </span>
                     </td>
                     <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
-                      ${Number(m.amount).toFixed(2)}
+                      {formatCurrency(m.amount)}
                     </td>
                     <td className="py-3 px-4 text-slate-500">
                       {m.observations || 'Sin observaciones'}
@@ -466,10 +579,10 @@ export default function ClientProfilePage() {
                         size="sm"
                         onClick={() => handleOpenVoucher(m.id)}
                         className="h-7 px-2 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 font-semibold gap-1"
-                        title="Ver Boucher de esta operación"
+                        title="Ver comprobante de esta operación"
                       >
                         <Receipt className="w-3.5 h-3.5" />
-                        <span>Boucher</span>
+                        <span>Comprobante</span>
                       </Button>
                     </td>
                   </tr>
@@ -490,33 +603,77 @@ export default function ClientProfilePage() {
           <Card>
             <CardHeader className="pb-3 border-b border-slate-100">
               <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Información Personal y Civil
+                {isLegal ? 'Información Corporativa y Representante' : 'Información Personal y Civil'}
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-4 space-y-3 text-xs">
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Tipo de Persona</span>
-                <strong className="text-slate-700">{client.personType || 'NATURAL'}</strong>
+                <strong className="text-slate-700">
+                  {isLegal ? 'Persona Jurídica' : 'Persona Natural'}
+                </strong>
               </div>
-              <div className="flex justify-between py-1 border-b border-slate-50">
-                <span className="text-slate-400">Nombres y Apellidos</span>
-                <strong className="text-slate-700">{client.lastName} {client.firstName}</strong>
-              </div>
+              {isLegal ? (
+                <>
+                  <div className="flex justify-between py-1 border-b border-slate-50">
+                    <span className="text-slate-400">Razón Social</span>
+                    <strong className="text-slate-700">{client.lastName}</strong>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-50">
+                    <span className="text-slate-400">Nombre Comercial</span>
+                    <strong className="text-slate-700">
+                      {client.tradeName || 'No registrado'}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-50">
+                    <span className="text-slate-400">Representante Legal</span>
+                    <strong className="text-slate-700">
+                      {client.legalRepresentativeName || client.firstName}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-50">
+                    <span className="text-slate-400">Cédula del Representante</span>
+                    <strong className="text-slate-700 font-mono">
+                      {client.legalRepresentativeId || 'No registrada'}
+                    </strong>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex justify-between py-1 border-b border-slate-50">
+                    <span className="text-slate-400">Apellidos y Nombres</span>
+                    <strong className="text-slate-700">
+                      {client.lastName} {client.firstName}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-50">
+                    <span className="text-slate-400">Género / Estado Civil</span>
+                    <strong className="text-slate-700">
+                      {[client.gender, client.maritalStatus].filter(Boolean).join(' • ') ||
+                        'No registrado'}
+                    </strong>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Identificación</span>
-                <strong className="text-slate-700 font-mono">{client.identificationType}: {client.identificationNumber}</strong>
+                <strong className="text-slate-700 font-mono">
+                  {client.identificationType}: {client.identificationNumber}
+                </strong>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-50">
-                <span className="text-slate-400">Fecha de Nacimiento</span>
-                <strong className="text-slate-700">{client.birthDate ? new Date(client.birthDate).toLocaleDateString('es-EC', { timeZone: 'UTC' }) : 'No especificada'}</strong>
-              </div>
-              <div className="flex justify-between py-1 border-b border-slate-50">
-                <span className="text-slate-400">Género / Estado Civil</span>
-                <strong className="text-slate-700">{client.gender || 'MASCULINO'} • {client.maritalStatus || 'SOLTERO'}</strong>
+                <span className="text-slate-400">
+                  {isLegal ? 'Fecha de Constitución' : 'Fecha de Nacimiento'}
+                </span>
+                <strong className="text-slate-700">
+                  {client.birthDate ? formatEcuadorDate(client.birthDate) : 'No especificada'}
+                </strong>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Nacionalidad</span>
-                <strong className="text-slate-700">{client.nationality || 'Ecuatoriana'}</strong>
+                <strong className="text-slate-700">
+                  {client.nationality || 'No registrada'}
+                </strong>
               </div>
             </CardContent>
           </Card>
@@ -534,7 +691,9 @@ export default function ClientProfilePage() {
               </div>
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Teléfono Secundario</span>
-                <strong className="text-slate-700">{client.secondaryPhone || 'No registrado'}</strong>
+                <strong className="text-slate-700">
+                  {client.secondaryPhone || 'No registrado'}
+                </strong>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Correo Electrónico</span>
@@ -542,7 +701,7 @@ export default function ClientProfilePage() {
               </div>
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Ubicación Territorial</span>
-                <strong className="text-slate-700">{client.city || 'Quito'}, {client.province || 'Pichincha'} ({client.parish || 'Central'})</strong>
+                <strong className="text-slate-700">{fullLocationDisplay}</strong>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Dirección</span>
@@ -550,7 +709,9 @@ export default function ClientProfilePage() {
               </div>
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Referencia</span>
-                <strong className="text-slate-700">{client.addressReference || 'Sin referencia'}</strong>
+                <strong className="text-slate-700">
+                  {client.addressReference || 'Sin referencia'}
+                </strong>
               </div>
             </CardContent>
           </Card>
@@ -563,8 +724,10 @@ export default function ClientProfilePage() {
             </CardHeader>
             <CardContent className="pt-4 space-y-3 text-xs">
               <div className="flex justify-between py-1 border-b border-slate-50">
-                <span className="text-slate-400">Ocupación</span>
-                <strong className="text-slate-700">{client.occupation || 'No registrada'}</strong>
+                <span className="text-slate-400">Ocupación / Actividad</span>
+                <strong className="text-slate-700">
+                  {client.occupation || client.economicActivity || 'No registrada'}
+                </strong>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Profesión</span>
@@ -572,11 +735,17 @@ export default function ClientProfilePage() {
               </div>
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Empresa / Empleador</span>
-                <strong className="text-slate-700">{client.employerCompany || 'Independiente'}</strong>
+                <strong className="text-slate-700">
+                  {client.employerCompany || 'No registrada'}
+                </strong>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Ingresos Mensuales Estimados</span>
-                <strong className="text-emerald-600 font-bold">${Number(client.monthlyIncome || 0).toFixed(2)}</strong>
+                <strong className="text-emerald-600 font-bold">
+                  {client.monthlyIncome !== null && client.monthlyIncome !== undefined
+                    ? formatCurrency(client.monthlyIncome)
+                    : 'No declarado'}
+                </strong>
               </div>
             </CardContent>
           </Card>
@@ -590,149 +759,123 @@ export default function ClientProfilePage() {
             <CardContent className="pt-4 space-y-3 text-xs">
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Nombres</span>
-                <strong className="text-slate-700">{client.emergencyContactName || 'No registrado'}</strong>
+                <strong className="text-slate-700">
+                  {client.emergencyContactName || 'No registrado'}
+                </strong>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Parentesco</span>
-                <strong className="text-slate-700">{client.emergencyContactRelationship || 'No registrado'}</strong>
+                <strong className="text-slate-700">
+                  {client.emergencyContactRelationship || 'No registrado'}
+                </strong>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-50">
                 <span className="text-slate-400">Teléfono</span>
-                <strong className="text-slate-700">{client.emergencyContactPhone || 'No registrado'}</strong>
+                <strong className="text-slate-700">
+                  {client.emergencyContactPhone || 'No registrado'}
+                </strong>
               </div>
             </CardContent>
           </Card>
         </div>
       )}
 
-      {/* TAB CONTENT: DOCUMENTOS DIGITALES */}
+      {/* TAB CONTENT: DOCUMENTOS DIGITALES (Honest empty/unimplemented state — no fabricated KYC badges) */}
       {activeTab === 'documents' && (
-        <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                Expediente Digital del Socio
-              </h3>
-              <p className="text-xs text-slate-400">Requisitos de cumplimiento normativo y KYC.</p>
-            </div>
-            <Button size="sm" variant="outline" className="text-xs gap-1.5 h-8">
-              <Plus className="w-3.5 h-3.5" />
-              Adjuntar Archivo
-            </Button>
+        <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-8 shadow-xs text-center space-y-3">
+          <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500 flex items-center justify-center mx-auto">
+            <FileText className="w-6 h-6" />
           </div>
-
-          <div className="border border-slate-200/80 rounded-xl overflow-hidden">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-100">
-                <tr>
-                  <th className="py-3 px-4">TIPO DE DOCUMENTO</th>
-                  <th className="py-3 px-4">NOMBRE DE ARCHIVO</th>
-                  <th className="py-3 px-4">ESTADO</th>
-                  <th className="py-3 px-4 text-right">ACCIONES</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                <tr>
-                  <td className="py-3 px-4 font-semibold text-slate-700">Cédula de Identidad</td>
-                  <td className="py-3 px-4 font-mono text-slate-500">cedula_{client.identificationNumber}.pdf</td>
-                  <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full text-[10px]">
-                      <CheckCircle2 className="w-3 h-3" /> Validado
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <Button variant="ghost" size="sm" className="text-xs text-slate-500 hover:text-slate-800">
-                      Ver PDF
-                    </Button>
-                  </td>
-                </tr>
-
-                <tr>
-                  <td className="py-3 px-4 font-semibold text-slate-700">Comprobante de Domicilio</td>
-                  <td className="py-3 px-4 font-mono text-slate-500">planilla_servicios.pdf</td>
-                  <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full text-[10px]">
-                      <CheckCircle2 className="w-3 h-3" /> Validado
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <Button variant="ghost" size="sm" className="text-xs text-slate-500 hover:text-slate-800">
-                      Ver PDF
-                    </Button>
-                  </td>
-                </tr>
-
-                <tr>
-                  <td className="py-3 px-4 font-semibold text-slate-700">Contrato de Afiliación de Socio</td>
-                  <td className="py-3 px-4 font-mono text-slate-500">contrato_adhesion_{client.memberCode || '001'}.pdf</td>
-                  <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full text-[10px]">
-                      Firmado
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <Button variant="ghost" size="sm" className="text-xs text-slate-500 hover:text-slate-800">
-                      Descargar
-                    </Button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
+            Sin documentos digitales cargados
+          </h3>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            El gestor documental KYC (cédula escaneada, planilla de servicios básicos y contrato
+            de adhesión firmado) aún no está habilitado en el backend. Por seguridad normativa no se
+            muestran validaciones simuladas.
+          </p>
         </div>
       )}
 
       {/* TAB CONTENT: AUDITORÍA */}
       {activeTab === 'audit' && (
         <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-4">
-          <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-            Registro de Seguridad y Auditoría
-          </h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
+              Registro de Seguridad y Auditoría
+            </h3>
+            {isAdmin && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsStatusOpen(true)}
+                className="text-xs h-8"
+              >
+                Cambiar Estado
+              </Button>
+            )}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800 space-y-2">
               <span className="text-slate-400 block">Estado Actual del Socio</span>
-              <Badge variant="outline" className="text-xs font-bold text-emerald-700 bg-emerald-50">
-                {client.status}
-              </Badge>
+              <div>
+                <StatusBadge status={client.status} />
+              </div>
               <p className="text-slate-500 text-[11px] pt-1">
-                {client.statusReason || 'Expediente al día y habilitado para todas las operaciones.'}
+                {client.statusReason ||
+                  (isClientActive
+                    ? 'Expediente habilitado para aperturas y operaciones.'
+                    : 'Sin motivo registrado.')}
               </p>
+              {client.statusChangedAt && (
+                <p className="text-[11px] text-slate-400">
+                  Último cambio de estado: {formatEcuadorDateTime(client.statusChangedAt)}
+                </p>
+              )}
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800 space-y-2">
               <span className="text-slate-400 block">Fechas Clave de Auditoría</span>
-              <p className="text-slate-700">
-                <strong>Registro Inicial:</strong> {new Date(client.createdAt).toLocaleString('es-EC', { timeZone: 'America/Guayaquil' })}
+              <p className="text-slate-700 dark:text-zinc-300">
+                <strong>Registro Inicial:</strong> {formatEcuadorDateTime(client.createdAt)}
               </p>
-              <p className="text-slate-700">
-                <strong>Última Modificación:</strong> {new Date(client.updatedAt).toLocaleString('es-EC', { timeZone: 'America/Guayaquil' })}
+              <p className="text-slate-700 dark:text-zinc-300">
+                <strong>Última Modificación:</strong> {formatEcuadorDateTime(client.updatedAt)}
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {/* Edit Dialog */}
       <ClientWizardDialog
         open={isEditOpen}
         onOpenChange={setIsEditOpen}
         client={client}
         onSubmit={handleEditSubmit}
-        isLoading={false}
+        isLoading={isSubmitting}
       />
 
-      {/* Open Account Dialog */}
+      <StatusChangeDialog
+        open={isStatusOpen}
+        onOpenChange={setIsStatusOpen}
+        title="Gestionar Estado del Socio"
+        description={`Socio: ${client.lastName} ${client.firstName} (${client.memberCode || client.identificationNumber})`}
+        currentStatus={client.status}
+        options={clientStatusOptions}
+        isLoading={isSubmitting}
+        onConfirm={handleStatusConfirm}
+      />
+
       <AccountOpenDialog
         open={isAccountOpen}
         onOpenChange={setIsAccountOpen}
         preselectedClient={client}
         onSuccess={() => {
           setIsAccountOpen(false);
-          refetch();
+          void refetch();
         }}
       />
 
-      {/* Account Statement Dialog */}
       {statementAccountId && (
         <AccountStatementDialog
           open={isStatementOpen}
@@ -741,7 +884,6 @@ export default function ClientProfilePage() {
         />
       )}
 
-      {/* Standalone Voucher Modal */}
       {selectedVoucher && (
         <TransactionVoucherModal
           open={isVoucherOpen}
@@ -752,4 +894,3 @@ export default function ClientProfilePage() {
     </div>
   );
 }
-

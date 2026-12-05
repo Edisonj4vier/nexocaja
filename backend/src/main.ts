@@ -15,8 +15,12 @@ async function bootstrap() {
 
   const configService = app.get(ConfigService);
 
+  const corsOrigins = configService.get<string[]>('corsOrigins') ?? [
+    'http://localhost:5173',
+  ];
+
   app.enableCors({
-    origin: true,
+    origin: corsOrigins,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
   });

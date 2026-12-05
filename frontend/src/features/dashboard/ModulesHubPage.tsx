@@ -59,6 +59,7 @@ export default function ModulesHubPage() {
       ? user.role
       : (user?.role as any)?.name || 'USUARIO';
   const isAdmin = roleName === 'ADMIN';
+  const canOperateCash = roleName === 'ADMIN' || roleName === 'CASHIER';
 
   // Greeting by hour
   const getGreeting = () => {
@@ -191,22 +192,26 @@ export default function ModulesHubPage() {
               <UserPlus className="w-4 h-4" />
               Nuevo Socio
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => handleNavigate('CAJAS', '/app/movements')}
-              className="border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs h-9 px-3.5 gap-1.5 font-medium rounded-lg"
-            >
-              <ArrowRightLeft className="w-4 h-4 text-emerald-600" />
-              Operación en Ventanilla
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => handleNavigate('CAJAS', '/app/cash-register')}
-              className="border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs h-9 px-3.5 gap-1.5 font-medium rounded-lg"
-            >
-              <Wallet className="w-4 h-4 text-slate-500" />
-              {isCashOpen ? 'Arqueo de Caja' : 'Abrir Caja'}
-            </Button>
+            {canOperateCash && (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => handleNavigate('CAJAS', '/app/movements')}
+                  className="border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs h-9 px-3.5 gap-1.5 font-medium rounded-lg"
+                >
+                  <ArrowRightLeft className="w-4 h-4 text-emerald-600" />
+                  Operación en Ventanilla
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => handleNavigate('CAJAS', '/app/cash-register')}
+                  className="border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs h-9 px-3.5 gap-1.5 font-medium rounded-lg"
+                >
+                  <Wallet className="w-4 h-4 text-slate-500" />
+                  {isCashOpen ? 'Arqueo de Caja' : 'Abrir Caja'}
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -338,6 +343,7 @@ export default function ModulesHubPage() {
             </div>
 
             {/* Card 2: Operaciones de Caja */}
+            {canOperateCash && (
             <div
               onClick={() => handleNavigate('CAJAS', '/app/cash-register')}
               className="group cursor-pointer bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-6 shadow-xs hover:shadow-lg hover:border-teal-400/80 dark:hover:border-teal-600 transition-all duration-300 flex flex-col justify-between"
@@ -391,6 +397,7 @@ export default function ModulesHubPage() {
                 <span>Ir a Ventanilla de Caja</span>
               </div>
             </div>
+            )}
 
             {/* Card 3: Reportes y Auditoría */}
             <div

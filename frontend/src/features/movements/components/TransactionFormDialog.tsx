@@ -61,8 +61,25 @@ export function TransactionFormDialog({
 
       if (accounts.length > 0) {
         const acc = accounts[0];
-        if (acc.status === 'INACTIVE' || acc.status === 'BLOCKED') {
-          setSearchError(`La cuenta está ${acc.status === 'BLOCKED' ? 'bloqueada' : 'inactiva'}`);
+        if (acc.status !== 'ACTIVE') {
+          const statusLabels: Record<string, string> = {
+            BLOCKED: 'bloqueada',
+            INACTIVE: 'inactiva',
+            CLOSED: 'cerrada',
+            FROZEN: 'congelada',
+          };
+          setSearchError(
+            `La cuenta está ${statusLabels[acc.status] || acc.status} y no admite operaciones`,
+          );
+        } else if (acc.client?.status && acc.client.status !== 'ACTIVE') {
+          setSearchError('El socio titular no se encuentra activo para operar en ventanilla');
+        } else if (
+          type === 'withdrawal' &&
+          (acc.product?.type === 'CONTRIBUTION' || acc.product?.type === 'TERM_DEPOSIT')
+        ) {
+          setSearchError(
+            'Este producto financiero (Aportaciones / Plazo Fijo) no admite retiros libres en ventanilla',
+          );
         } else {
           setFoundAccount(acc);
         }

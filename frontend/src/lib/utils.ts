@@ -1,8 +1,23 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import type { User } from "@/types"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
+}
+
+export function formatCurrency(amount: number | string | null | undefined): string {
+  const num = Number(amount ?? 0);
+  const safe = Number.isFinite(num) ? num : 0;
+  return `$${safe.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function getUserRoleName(user: Partial<User> | null | undefined): string {
+  if (!user?.role) return '';
+  return typeof user.role === 'string' ? user.role : user.role.name || '';
 }
 
 export function downloadFile(buffer: BlobPart, filename: string, contentType: string) {

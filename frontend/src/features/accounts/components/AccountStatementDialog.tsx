@@ -19,11 +19,27 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import api from '@/lib/axios';
-import { downloadFile } from '@/lib/utils';
+import { downloadFile, formatCurrency } from '@/lib/utils';
 import { printPdf } from '@/lib/print-pdf';
 import { TransactionVoucherModal } from '@/features/movements/components/TransactionVoucherModal';
-import { formatEcuadorDateYMD } from '@/utils/date';
+import { getEcuadorPresetRange } from '@/utils/date';
 import { DateFilterInput } from '@/components/shared/DateFilterInput';
+import { toast } from '@/stores/toast.store';
+
+function formatProductTypeLabel(type?: string): string {
+  switch (type) {
+    case 'SAVINGS':
+      return 'Ahorro a la Vista';
+    case 'PROGRAMMED_SAVINGS':
+      return 'Ahorro Programado';
+    case 'TERM_DEPOSIT':
+      return 'Depósito a Plazo Fijo';
+    case 'CONTRIBUTION':
+      return 'Aportaciones Sociales (Capital)';
+    default:
+      return type || 'No especificado';
+  }
+}
 
 interface AccountStatementDialogProps {
   open: boolean;
@@ -70,45 +86,40 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
 
   useEffect(() => {
     if (open && accountId) {
-      // Default to current month
-      const now = new Date();
-      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-      const startStr = formatEcuadorDateYMD(firstDay);
-      const endStr = formatEcuadorDateYMD(now);
+      setStatement(null);
+      const { startDate: startStr, endDate: endStr } = getEcuadorPresetRange('month');
       setStartDate(startStr);
       setEndDate(endStr);
-      fetchStatement(startStr, endStr);
+      void fetchStatement(startStr, endStr);
     }
   }, [open, accountId, fetchStatement]);
 
   const handleApplyFilter = () => {
-    fetchStatement(startDate, endDate);
+    if (startDate && endDate && startDate > endDate) {
+      toast.error(
+        'Rango de fechas inválido',
+        'La fecha de inicio no puede ser posterior a la fecha de fin.',
+      );
+      return;
+    }
+    void fetchStatement(startDate, endDate);
   };
 
   const handlePreset = (type: 'thisMonth' | 'prevMonth' | 'quarter' | 'all') => {
-    const now = new Date();
     let start = '';
-    let end = formatEcuadorDateYMD(now);
+    let end = '';
 
     if (type === 'thisMonth') {
-      start = formatEcuadorDateYMD(new Date(now.getFullYear(), now.getMonth(), 1));
+      ({ startDate: start, endDate: end } = getEcuadorPresetRange('month'));
     } else if (type === 'prevMonth') {
-      const firstDayPrev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const lastDayPrev = new Date(now.getFullYear(), now.getMonth(), 0);
-      start = formatEcuadorDateYMD(firstDayPrev);
-      end = formatEcuadorDateYMD(lastDayPrev);
+      ({ startDate: start, endDate: end } = getEcuadorPresetRange('lastMonth'));
     } else if (type === 'quarter') {
-      const threeMonthsAgo = new Date();
-      threeMonthsAgo.setMonth(now.getMonth() - 3);
-      start = formatEcuadorDateYMD(threeMonthsAgo);
-    } else if (type === 'all') {
-      start = '';
-      end = '';
+      ({ startDate: start, endDate: end } = getEcuadorPresetRange('quarter'));
     }
 
     setStartDate(start);
     setEndDate(end);
-    fetchStatement(start, end);
+    void fetchStatement(start, end);
   };
 
   const handlePrint = async () => {
@@ -125,8 +136,11 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
       });
       const filename = `estado-cuenta-${statement?.account.accountNumber || accountId}.pdf`;
       await printPdf(response.data, filename);
-    } catch (err) {
-      console.error('Error al imprimir estado de cuenta PDF', err);
+    } catch {
+      toast.error(
+        'Error al imprimir estado de cuenta',
+        'No se pudo generar el PDF para impresión.',
+      );
     } finally {
       setIsPrinting(false);
     }
@@ -147,8 +161,11 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
 
       const filename = `estado-cuenta-${statement?.account.accountNumber || accountId}.pdf`;
       downloadFile(response.data, filename, 'application/pdf');
-    } catch (err) {
-      console.error('Error al descargar PDF del estado de cuenta', err);
+    } catch {
+      toast.error(
+        'Error al descargar estado de cuenta',
+        'No se pudo descargar el archivo PDF.',
+      );
     } finally {
       setIsExporting(false);
     }
@@ -156,11 +173,14 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
 
   const handleOpenVoucher = async (movementId: string) => {
     try {
-      const response = await api.get(`/movements/${movementId}/voucher`);
+      const response = await api.get<TransactionVoucher>(`/movements/${movementId}/voucher`);
       setSelectedVoucher(response.data);
       setIsVoucherOpen(true);
-    } catch (err) {
-      console.error('Error al cargar voucher', err);
+    } catch {
+      toast.error(
+        'Error al cargar comprobante',
+        'No se pudo consultar el comprobante de la operación.',
+      );
     }
   };
 
@@ -168,30 +188,6 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="w-[96vw] max-w-[96vw] sm:max-w-5xl lg:max-w-6xl xl:max-w-7xl max-h-[94vh] flex flex-col p-0 overflow-hidden bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-3xl shadow-2xl">
-          {/* Print Styles for Account Statement */}
-          <style>{`
-            @media print {
-              body * {
-                visibility: hidden !important;
-              }
-              #printable-statement, #printable-statement * {
-                visibility: visible !important;
-              }
-              #printable-statement {
-                position: absolute !important;
-                left: 0 !important;
-                top: 0 !important;
-                width: 100% !important;
-                margin: 0 !important;
-                padding: 20px !important;
-                background: white !important;
-                color: black !important;
-              }
-              .no-print {
-                display: none !important;
-              }
-            }
-          `}</style>
 
           {/* Dialog Header / Controls Bar */}
           <DialogHeader className="p-4 sm:px-6 sm:py-4 pr-14 sm:pr-20 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -342,7 +338,7 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
 
                   <div className="text-right">
                     <span className="text-[10px] text-slate-400 block font-medium">
-                      Pág. 1 / 1
+                      {statement.movements.length} movimiento(s) en periodo
                     </span>
                     <span className="text-xs font-semibold text-slate-500">
                       Generando desarrollo comunitario
@@ -395,17 +391,17 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
 
                       <span className="text-slate-500 font-medium">Tipo:</span>
                       <span className="text-slate-700">
-                        Ahorro a la Vista / Ordinaria
+                        {formatProductTypeLabel(statement.account.productType)}
                       </span>
 
                       <span className="text-slate-500 font-medium">Teléfono:</span>
                       <span className="text-slate-700">
-                        {statement.client.phone || 'S/N'}
+                        {statement.client.phone || 'No registrado'}
                       </span>
 
                       <span className="text-slate-500 font-medium">Dirección:</span>
                       <span className="text-slate-700">
-                        {statement.client.address || 'Quito, Ecuador'}
+                        {statement.client.address || 'No registrada'}
                       </span>
                     </div>
                   </div>
@@ -425,28 +421,28 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
                       <div className="flex justify-between items-center text-xs">
                         <span className="font-semibold text-slate-600">SALDO ANTERIOR:</span>
                         <span className="font-mono font-bold text-slate-800 text-sm">
-                          ${Number(statement.conciliation.saldoAnterior).toFixed(2)}
+                          {formatCurrency(statement.conciliation.saldoAnterior)}
                         </span>
                       </div>
 
                       <div className="flex justify-between items-center text-xs text-emerald-700">
                         <span className="font-semibold">(+) CRÉDITOS:</span>
                         <span className="font-mono font-bold text-sm">
-                          ${Number(statement.conciliation.totalCreditos).toFixed(2)}
+                          {formatCurrency(statement.conciliation.totalCreditos)}
                         </span>
                       </div>
 
                       <div className="flex justify-between items-center text-xs text-rose-700">
                         <span className="font-semibold">(-) DÉBITOS:</span>
                         <span className="font-mono font-bold text-sm">
-                          ${Number(statement.conciliation.totalDebitos).toFixed(2)}
+                          {formatCurrency(statement.conciliation.totalDebitos)}
                         </span>
                       </div>
 
                       <div className="flex justify-between items-center text-xs pt-2.5 border-t border-slate-200 font-extrabold text-slate-900">
                         <span className="text-xs">(=) SALDO ACTUAL:</span>
                         <span className="font-mono text-lg font-extrabold text-emerald-700">
-                          ${Number(statement.conciliation.saldoActual).toFixed(2)}
+                          {formatCurrency(statement.conciliation.saldoActual)}
                         </span>
                       </div>
                     </div>
@@ -526,7 +522,7 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
                                 {m.credit > 0 ? Number(m.credit).toFixed(2) : '0.00'}
                               </td>
                               <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
-                                ${Number(m.balance).toFixed(2)}
+                                {formatCurrency(m.balance)}
                               </td>
                             </tr>
                           ))

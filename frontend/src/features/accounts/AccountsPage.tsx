@@ -1,24 +1,46 @@
 import { useEffect, useState } from 'react';
 import { useAccounts } from './hooks/useAccounts';
-import type { Account } from '@/types';
+import type { Account, AccountStatus } from '@/types';
 import { AccountsTable } from './components/AccountsTable';
 import { AccountOpenDialog } from './components/AccountOpenDialog';
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { StatusChangeDialog, type StatusOption } from '@/components/shared/StatusChangeDialog';
 import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
 import { TableToolbar } from '@/components/shared/TableToolbar';
 import { useDebounce } from '@/hooks/useDebounce';
-import { downloadFile } from '@/lib/utils';
+import { downloadFile, getUserRoleName } from '@/lib/utils';
 import { printPdf } from '@/lib/print-pdf';
+import { toast } from '@/stores/toast.store';
+import { useAuthStore } from '@/stores/auth.store';
+
+export function buildAccountStatusOptions(account: Account | null): StatusOption[] {
+  const hasBalance = Number(account?.balance ?? 0) !== 0;
+  return [
+    { value: 'ACTIVE', label: 'Activa' },
+    { value: 'BLOCKED', label: 'Bloqueada (impide depósitos y retiros)' },
+    { value: 'FROZEN', label: 'Congelada (retención judicial/administrativa)' },
+    { value: 'INACTIVE', label: 'Inactiva' },
+    {
+      value: 'CLOSED',
+      label: 'Cerrada (definitiva, irreversible)',
+      disabled: hasBalance,
+      disabledReason: 'requiere saldo $0.00',
+    },
+  ];
+}
 
 export default function AccountsPage() {
+  const user = useAuthStore((state) => state.user);
+  const isAdmin = getUserRoleName(user) === 'ADMIN';
+
   const {
     accounts,
     pagination,
     isLoading,
+    isSubmitting,
     error,
     fetchAccounts,
-    toggleStatus,
+    updateAccountStatus,
     exportAccounts,
   } = useAccounts();
 
@@ -27,48 +49,95 @@ export default function AccountsPage() {
   const [search, setSearch] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  
+  const [statusAccount, setStatusAccount] = useState<Account | null>(null);
+  const [isStatusOpen, setIsStatusOpen] = useState(false);
+
   const debouncedSearch = useDebounce(search, 500);
-  const [confirmDialog, setConfirmDialog] = useState<{
-    open: boolean;
-    account: Account | null;
-  }>({ open: false, account: null });
 
-  useEffect(() => {
-    fetchAccounts({ page, search: debouncedSearch, startDate, endDate });
-  }, [fetchAccounts, page, debouncedSearch, startDate, endDate]);
-
-  useEffect(() => {
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
     setPage(1);
-  }, [debouncedSearch, startDate, endDate]);
-
-  const handleToggleStatus = (account: Account) => {
-    setConfirmDialog({ open: true, account });
   };
 
-  const handleConfirmToggle = async () => {
-    if (confirmDialog.account) {
-      await toggleStatus(confirmDialog.account.id);
-      setConfirmDialog({ open: false, account: null });
+  const handleStartDateChange = (value: string) => {
+    setStartDate(value);
+    setPage(1);
+  };
+
+  const handleEndDateChange = (value: string) => {
+    setEndDate(value);
+    setPage(1);
+  };
+
+  const currentQuery = {
+    page,
+    search: debouncedSearch || undefined,
+    startDate: startDate || undefined,
+    endDate: endDate || undefined,
+  };
+
+  useEffect(() => {
+    fetchAccounts({
+      page,
+      search: debouncedSearch || undefined,
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+    });
+  }, [fetchAccounts, page, debouncedSearch, startDate, endDate]);
+
+  const handleManageStatus = (account: Account) => {
+    setStatusAccount(account);
+    setIsStatusOpen(true);
+  };
+
+  const handleConfirmStatus = async (
+    nextStatus: string,
+    reason: string,
+  ): Promise<boolean> => {
+    if (!statusAccount) return false;
+    const { data: updated, error: errMsg } = await updateAccountStatus(
+      statusAccount.id,
+      nextStatus as AccountStatus,
+      reason,
+    );
+    if (!updated) {
+      toast.error(
+        'No se pudo cambiar el estado de la cuenta',
+        errMsg || 'Operación rechazada por el servidor.',
+      );
+      return false;
     }
+    toast.success(
+      'Estado de cuenta actualizado',
+      `La cuenta ${statusAccount.accountNumber} pasó a estado ${nextStatus}.`,
+    );
+    await fetchAccounts(currentQuery);
+    return true;
   };
 
   const handleExport = async (format: 'excel' | 'pdf') => {
-    const blob = await exportAccounts(format, { search: debouncedSearch, startDate, endDate });
-    if (blob) {
-      if (format === 'excel') {
-        const filename = 'cuentas_nexocaja.xlsx';
-        const contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-        downloadFile(blob, filename, contentType);
-      } else {
-        await printPdf(blob, 'cuentas_nexocaja.pdf');
-      }
+    const blob = await exportAccounts(format, {
+      search: debouncedSearch || undefined,
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+    });
+    if (!blob) {
+      toast.error('Error al exportar cuentas', 'No se pudo generar el documento solicitado.');
+      return;
+    }
+    if (format === 'excel') {
+      downloadFile(
+        blob,
+        'cuentas_nexocaja.xlsx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+    } else {
+      await printPdf(blob, 'cuentas_nexocaja.pdf');
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-100">
@@ -88,14 +157,14 @@ export default function AccountsPage() {
 
       <TableToolbar
         search={search}
-        onSearchChange={setSearch}
+        onSearchChange={handleSearchChange}
         startDate={startDate}
-        onStartDateChange={setStartDate}
+        onStartDateChange={handleStartDateChange}
         endDate={endDate}
-        onEndDateChange={setEndDate}
+        onEndDateChange={handleEndDateChange}
         placeholder="Buscar por número de cuenta, cédula o nombres del socio..."
-        onExportExcel={() => handleExport('excel')}
-        onExportPdf={() => handleExport('pdf')}
+        onExportExcel={isAdmin ? () => handleExport('excel') : undefined}
+        onExportPdf={isAdmin ? () => handleExport('pdf') : undefined}
         isExporting={isLoading}
       />
 
@@ -112,29 +181,33 @@ export default function AccountsPage() {
       ) : (
         <AccountsTable
           data={accounts}
-          onToggleStatus={handleToggleStatus}
+          onManageStatus={isAdmin ? handleManageStatus : undefined}
           pagination={pagination}
           setPage={setPage}
         />
       )}
 
-      {/* Decoupled Account Open Dialog */}
       <AccountOpenDialog
         open={isCreateOpen}
         onOpenChange={setIsCreateOpen}
         onSuccess={() => {
-          fetchAccounts({ page, search: debouncedSearch, startDate, endDate });
+          void fetchAccounts(currentQuery);
         }}
       />
 
-      <ConfirmDialog
-        open={confirmDialog.open}
-        onOpenChange={(open) => setConfirmDialog({ open, account: null })}
-        title={confirmDialog.account?.status === 'ACTIVE' ? 'Bloquear Cuenta' : 'Reactivar Cuenta'}
-        description={`¿Está seguro de que desea ${
-          confirmDialog.account?.status === 'ACTIVE' ? 'bloquear' : 'reactivar'
-        } la cuenta ${confirmDialog.account?.accountNumber}?`}
-        onConfirm={handleConfirmToggle}
+      <StatusChangeDialog
+        open={isStatusOpen}
+        onOpenChange={setIsStatusOpen}
+        title="Gestionar Estado de Cuenta"
+        description={
+          statusAccount
+            ? `Cuenta N° ${statusAccount.accountNumber} — Titular: ${statusAccount.client?.lastName ?? ''} ${statusAccount.client?.firstName ?? ''}`
+            : ''
+        }
+        currentStatus={statusAccount?.status || 'ACTIVE'}
+        options={buildAccountStatusOptions(statusAccount)}
+        isLoading={isSubmitting}
+        onConfirm={handleConfirmStatus}
       />
     </div>
   );

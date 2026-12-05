@@ -50,7 +50,7 @@ export function ClientsTable({
       header: '#',
       cell: ({ row }) => (
         <span className="text-slate-400 font-mono text-xs">
-          {((pagination?.page || 1) - 1) * 10 + row.index + 1}
+          {((pagination?.page || 1) - 1) * (pagination?.limit || 10) + row.index + 1}
         </span>
       ),
     },
@@ -93,11 +93,17 @@ export function ClientsTable({
             </div>
             <div>
               <div className="font-bold text-xs text-slate-800 dark:text-zinc-200 group-hover:text-emerald-600 transition-colors flex items-center gap-1">
-                <span className="uppercase">{row.original.lastName} {row.original.firstName}</span>
+                <span className="uppercase">
+                  {row.original.personType === 'LEGAL'
+                    ? row.original.lastName
+                    : `${row.original.lastName} ${row.original.firstName}`}
+                </span>
                 <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
               </div>
               <span className="text-[10px] text-slate-500 dark:text-zinc-400">
-                {row.original.memberType || 'Socio Activo'} • {row.original.city || 'Quito'}
+                {row.original.personType === 'LEGAL'
+                  ? `Persona Jurídica${row.original.city ? ` • ${row.original.city}` : ''}`
+                  : `${row.original.memberType || 'ACTIVO'}${row.original.city ? ` • ${row.original.city}` : ''}`}
               </span>
             </div>
           </div>

@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAccountDetail } from './hooks/useAccountDetail';
+import { useAccounts } from './hooks/useAccounts';
+import { buildAccountStatusOptions } from './AccountsPage';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/shared/StatusBadge';
+import { StatusChangeDialog } from '@/components/shared/StatusChangeDialog';
 import {
   ArrowLeft,
   Wallet,
@@ -10,6 +13,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ShieldAlert,
+  ShieldCheck,
   Copy,
   Check,
   FileText,
@@ -20,30 +24,46 @@ import {
 } from 'lucide-react';
 import { AccountStatementDialog } from './components/AccountStatementDialog';
 import { TransactionVoucherModal } from '@/features/movements/components/TransactionVoucherModal';
-import type { TransactionVoucher } from '@/types';
+import { useAuthStore } from '@/stores/auth.store';
+import { useUiStore } from '@/stores/ui.store';
+import { toast } from '@/stores/toast.store';
+import { formatCurrency, getUserRoleName } from '@/lib/utils';
+import { formatEcuadorDate, formatEcuadorDateTime } from '@/utils/date';
+import type { AccountStatus, Movement, TransactionVoucher } from '@/types';
 import api from '@/lib/axios';
 
 export default function AccountDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { account, isLoading, error } = useAccountDetail(id);
-  const [copied, setCopied] = useState(false);
-  const [activeTab, setActiveTab] = useState<'movements' | 'beneficiaries' | 'accounting'>('movements');
+  const user = useAuthStore((state) => state.user);
+  const roleName = getUserRoleName(user);
+  const isAdmin = roleName === 'ADMIN';
+  const canOperateCash = roleName === 'ADMIN' || roleName === 'CASHIER';
 
+  const { account, isLoading, error, refetch } = useAccountDetail(id);
+  const { updateAccountStatus, isSubmitting } = useAccounts();
+
+  const [copied, setCopied] = useState(false);
+  const [activeTab, setActiveTab] = useState<'movements' | 'beneficiaries' | 'accounting'>(
+    'movements',
+  );
+  const [isStatusOpen, setIsStatusOpen] = useState(false);
   const [isStatementOpen, setIsStatementOpen] = useState(false);
   const [selectedVoucher, setSelectedVoucher] = useState<TransactionVoucher | null>(null);
   const [isVoucherOpen, setIsVoucherOpen] = useState(false);
 
   const handleOpenVoucher = async (movementId: string) => {
     try {
-      const response = await api.get(`/movements/${movementId}/voucher`);
+      const response = await api.get<TransactionVoucher>(`/movements/${movementId}/voucher`);
       setSelectedVoucher(response.data);
       setIsVoucherOpen(true);
-    } catch (err) {
-      console.error('Error al cargar voucher', err);
+    } catch {
+      toast.error(
+        'Error al cargar comprobante',
+        'No se pudo obtener el comprobante de esta transacción.',
+      );
     }
   };
-
 
   if (isLoading) {
     return (
@@ -63,8 +83,15 @@ export default function AccountDetailPage() {
           <ShieldAlert className="w-6 h-6" />
         </div>
         <h2 className="text-lg font-bold text-slate-900 dark:text-white">Cuenta no encontrada</h2>
-        <p className="text-xs text-slate-500">{error || 'La cuenta solicitada no existe en el sistema.'}</p>
-        <Button variant="outline" size="sm" onClick={() => navigate('/app/accounts')} className="gap-2">
+        <p className="text-xs text-slate-500">
+          {error || 'La cuenta solicitada no existe en el sistema.'}
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => navigate('/app/accounts')}
+          className="gap-2"
+        >
           <ArrowLeft className="w-4 h-4" />
           Volver a Cuentas
         </Button>
@@ -78,12 +105,42 @@ export default function AccountDetailPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const balance = Number(account.balance || 0);
+  const handleConfirmStatus = async (
+    nextStatus: string,
+    reason: string,
+  ): Promise<boolean> => {
+    const { data: updated, error: errMsg } = await updateAccountStatus(
+      account.id,
+      nextStatus as AccountStatus,
+      reason,
+    );
+    if (!updated) {
+      toast.error(
+        'No se pudo cambiar el estado',
+        errMsg || 'Operación rechazada por el servidor.',
+      );
+      return false;
+    }
+    toast.success('Estado actualizado', `La cuenta pasó a estado ${nextStatus}.`);
+    await refetch();
+    return true;
+  };
+
+  const handleGoVentanilla = (action: 'deposit' | 'withdrawal') => {
+    useUiStore.getState().setActiveModule('CAJAS');
+    navigate(`/app/movements?account=${account.accountNumber}&action=${action}`);
+  };
+
+  const isAccountActive = account.status === 'ACTIVE';
+  const isClientActive = !account.client || account.client.status === 'ACTIVE';
+  const canDeposit = canOperateCash && isAccountActive && isClientActive;
+  const withdrawalBlockedByProduct =
+    account.product?.type === 'CONTRIBUTION' || account.product?.type === 'TERM_DEPOSIT';
+  const canWithdraw = canDeposit && !withdrawalBlockedByProduct;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Top Navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           onClick={() => navigate('/app/accounts')}
           className="flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
@@ -92,17 +149,30 @@ export default function AccountDetailPage() {
           <span>Volver al Listado de Cuentas</span>
         </button>
 
-        {account.client && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(`/app/clients/${account.client?.id}`)}
-            className="text-xs gap-1.5 h-8 font-semibold text-slate-700"
-          >
-            <User className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Ver Ficha 360° del Socio</span>
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {isAdmin && account.status !== 'CLOSED' && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsStatusOpen(true)}
+              className="text-xs gap-1.5 h-8 font-semibold text-slate-700"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Gestionar Estado</span>
+            </Button>
+          )}
+          {account.client && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(`/app/clients/${account.client?.id}`)}
+              className="text-xs gap-1.5 h-8 font-semibold text-slate-700"
+            >
+              <User className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Ver Ficha 360° del Socio</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Main Account Financial Card */}
@@ -111,28 +181,17 @@ export default function AccountDetailPage() {
           <div>
             <div className="flex items-center gap-3 mb-2">
               <span className="text-xs uppercase font-bold text-emerald-400 tracking-wider">
-                {account.product?.name || 'Cuenta de Ahorros'}
+                {account.product?.name || 'Sin producto'}
               </span>
-              <Badge
-                variant="outline"
-                className={`text-[10px] font-semibold uppercase ${
-                  account.status === 'ACTIVE'
-                    ? 'text-emerald-400 bg-emerald-950/60 border-emerald-800'
-                    : 'text-amber-400 bg-amber-950/60 border-amber-800'
-                }`}
-              >
-                {account.status}
-              </Badge>
+              <StatusBadge status={account.status} />
             </div>
 
-            {/* Titular Socio */}
             {account.client && (
               <h2 className="text-xl font-bold text-white mb-3">
                 {account.client.lastName} {account.client.firstName}
               </h2>
             )}
 
-            {/* Account Number with Copy */}
             <div className="flex items-center gap-2 font-mono text-sm text-slate-300">
               <span>N° {account.accountNumber}</span>
               <button
@@ -140,43 +199,70 @@ export default function AccountDetailPage() {
                 className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
                 title="Copiar número"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
               </button>
             </div>
+
+            {account.statusReason && (
+              <p className="text-[11px] text-amber-300 mt-2">
+                Motivo de estado: {account.statusReason}
+              </p>
+            )}
           </div>
 
-          {/* Balance Section */}
           <div className="text-left md:text-right">
             <span className="text-xs uppercase font-medium text-slate-400 block tracking-wider">
               Saldo Disponible
             </span>
             <div className="text-3xl lg:text-4xl font-extrabold text-white tracking-tight mt-1">
-              ${balance.toFixed(2)}
+              {formatCurrency(account.balance)}
             </div>
             <span className="text-xs text-emerald-400 font-semibold block mt-1">
-              Tasa: {Number(account.interestRate || account.product?.interestRate || 0).toFixed(2)}% anual
+              Tasa: {Number(account.interestRate || account.product?.interestRate || 0).toFixed(2)}%
+              anual
             </span>
           </div>
         </div>
 
-        {/* Quick Actions inside Card */}
         <div className="mt-8 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 relative z-10">
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              onClick={() => navigate(`/app/movements?account=${account.accountNumber}&action=deposit`)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 px-4 gap-1.5 font-semibold"
-            >
-              <ArrowDownLeft className="w-4 h-4" />
-              Depositar en Ventanilla
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => navigate(`/app/movements?account=${account.accountNumber}&action=withdrawal`)}
-              className="border-white/20 bg-white/5 hover:bg-white/10 text-white text-xs h-9 px-4 gap-1.5 font-medium"
-            >
-              <ArrowUpRight className="w-4 h-4" />
-              Retirar en Ventanilla
-            </Button>
+            {canOperateCash && (
+              <>
+                <Button
+                  disabled={!canDeposit}
+                  onClick={() => handleGoVentanilla('deposit')}
+                  title={
+                    !canDeposit
+                      ? 'Solo cuentas y socios activos pueden operar en ventanilla'
+                      : undefined
+                  }
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 px-4 gap-1.5 font-semibold disabled:opacity-40"
+                >
+                  <ArrowDownLeft className="w-4 h-4" />
+                  Depositar en Ventanilla
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={!canWithdraw}
+                  onClick={() => handleGoVentanilla('withdrawal')}
+                  title={
+                    withdrawalBlockedByProduct
+                      ? 'Este producto financiero no admite retiros libres en ventanilla'
+                      : !canDeposit
+                      ? 'Solo cuentas y socios activos pueden operar en ventanilla'
+                      : undefined
+                  }
+                  className="border-white/20 bg-white/5 hover:bg-white/10 text-white text-xs h-9 px-4 gap-1.5 font-medium disabled:opacity-40"
+                >
+                  <ArrowUpRight className="w-4 h-4" />
+                  Retirar en Ventanilla
+                </Button>
+              </>
+            )}
             <Button
               variant="outline"
               onClick={() => setIsStatementOpen(true)}
@@ -195,7 +281,7 @@ export default function AccountDetailPage() {
             <span>•</span>
             <span className="flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5" />
-              Apertura: {new Date(account.openedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' })}
+              Apertura: {formatEcuadorDate(account.openedAt)}
             </span>
           </div>
         </div>
@@ -248,7 +334,9 @@ export default function AccountDetailPage() {
               <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
                 Extracto de Transacciones
               </h3>
-              <span className="text-xs text-slate-500 dark:text-zinc-400">Últimos movimientos registrados en ventanilla</span>
+              <span className="text-xs text-slate-500 dark:text-zinc-400">
+                Últimos movimientos registrados en ventanilla
+              </span>
             </div>
             <Button
               variant="outline"
@@ -274,10 +362,10 @@ export default function AccountDetailPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                {account.movements.map((m: any) => (
+                {account.movements.map((m: Movement) => (
                   <tr key={m.id} className="hover:bg-slate-50/50">
                     <td className="py-3 px-4 text-slate-500">
-                      {new Date(m.createdAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' })} {new Date(m.createdAt).toLocaleTimeString('es-EC', { timeZone: 'America/Guayaquil', hour: '2-digit', minute: '2-digit' })}
+                      {formatEcuadorDateTime(m.createdAt)}
                     </td>
                     <td className="py-3 px-4">
                       <span
@@ -296,7 +384,7 @@ export default function AccountDetailPage() {
                       </span>
                     </td>
                     <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
-                      ${Number(m.amount).toFixed(2)}
+                      {formatCurrency(m.amount)}
                     </td>
                     <td className="py-3 px-4 text-slate-600 font-medium">
                       {m.user ? `${m.user.lastName} ${m.user.firstName}` : 'Caja'}
@@ -310,10 +398,10 @@ export default function AccountDetailPage() {
                         size="sm"
                         onClick={() => handleOpenVoucher(m.id)}
                         className="h-7 px-2 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 font-semibold gap-1"
-                        title="Ver Boucher de esta operación"
+                        title="Ver comprobante de esta operación"
                       >
                         <Receipt className="w-3.5 h-3.5" />
-                        <span>Boucher</span>
+                        <span>Comprobante</span>
                       </Button>
                     </td>
                   </tr>
@@ -336,7 +424,9 @@ export default function AccountDetailPage() {
               <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
                 Beneficiarios Registrados en Caso de Fallecimiento
               </h3>
-              <p className="text-xs text-slate-400">Distribución porcentual legal de los fondos de la cuenta.</p>
+              <p className="text-xs text-slate-400">
+                Distribución porcentual legal de los fondos de la cuenta.
+              </p>
             </div>
           </div>
 
@@ -355,9 +445,13 @@ export default function AccountDetailPage() {
                   {account.beneficiaries.map((b) => (
                     <tr key={b.id}>
                       <td className="py-3 px-4 font-bold text-slate-800">{b.fullName}</td>
-                      <td className="py-3 px-4 font-mono text-slate-500">{b.identificationNumber || 'N/A'}</td>
+                      <td className="py-3 px-4 font-mono text-slate-500">
+                        {b.identificationNumber || 'N/A'}
+                      </td>
                       <td className="py-3 px-4 text-slate-700">{b.relationship}</td>
-                      <td className="py-3 px-4 font-bold text-emerald-600 text-right">{Number(b.percentage)}%</td>
+                      <td className="py-3 px-4 font-bold text-emerald-600 text-right">
+                        {Number(b.percentage)}%
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -376,38 +470,45 @@ export default function AccountDetailPage() {
         <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-4">
           <div>
             <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-              Parametrización Contable Automática
+              Parametrización Contable del Producto
             </h3>
-            <p className="text-xs text-slate-400">Heredada del catálogo del producto financiero {account.product?.code || ''}.</p>
+            <p className="text-xs text-slate-400">
+              Heredada del catálogo del producto financiero {account.product?.code || 'N/A'}.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800 space-y-1">
               <span className="text-slate-400 block text-[10px] uppercase font-bold">
-                Cuenta de Pasivo (Ahorro)
+                Cuenta Contable Principal
               </span>
-              <strong className="text-slate-800 font-mono block">
-                {account.product?.accountingAccount || '210101 - Depósitos de Ahorro'}
+              <strong className="text-slate-800 dark:text-zinc-100 font-mono block">
+                {account.product?.accountingAccount || 'Sin parametrizar'}
               </strong>
-              <span className="text-[10px] text-slate-400">Balance exigible al socio</span>
+              <span className="text-[10px] text-slate-400">
+                Mín. apertura: {formatCurrency(account.product?.minOpeningAmount)} • Saldo mín.:{' '}
+                {formatCurrency(account.product?.minBalance)}
+              </span>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800 space-y-1">
               <span className="text-slate-400 block text-[10px] uppercase font-bold">
                 Cuenta de Intereses (Gasto)
               </span>
-              <strong className="text-slate-800 font-mono block">
-                {account.product?.accountingInterest || '510201 - Gastos por Intereses'}
+              <strong className="text-slate-800 dark:text-zinc-100 font-mono block">
+                {account.product?.accountingInterest || 'No aplica / Sin parametrizar'}
               </strong>
-              <span className="text-[10px] text-slate-400">Causación mensual</span>
+              <span className="text-[10px] text-slate-400">
+                Periodicidad: {account.product?.interestPeriodicity || 'N/A'}
+              </span>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800 space-y-1">
               <span className="text-slate-400 block text-[10px] uppercase font-bold">
                 Cuenta de Caja Asociada
               </span>
-              <strong className="text-slate-800 font-mono block">
-                {account.product?.accountingCash || '110101 - Caja General'}
+              <strong className="text-slate-800 dark:text-zinc-100 font-mono block">
+                {account.product?.accountingCash || 'Sin parametrizar'}
               </strong>
               <span className="text-[10px] text-slate-400">Flujo de ventanilla</span>
             </div>
@@ -415,14 +516,23 @@ export default function AccountDetailPage() {
         </div>
       )}
 
-      {/* Account Statement Dialog */}
+      <StatusChangeDialog
+        open={isStatusOpen}
+        onOpenChange={setIsStatusOpen}
+        title="Gestionar Estado de Cuenta"
+        description={`Cuenta N° ${account.accountNumber}`}
+        currentStatus={account.status}
+        options={buildAccountStatusOptions(account)}
+        isLoading={isSubmitting}
+        onConfirm={handleConfirmStatus}
+      />
+
       <AccountStatementDialog
         open={isStatementOpen}
         onOpenChange={setIsStatementOpen}
         accountId={account.id}
       />
 
-      {/* Standalone Voucher Modal */}
       {selectedVoucher && (
         <TransactionVoucherModal
           open={isVoucherOpen}
@@ -433,4 +543,3 @@ export default function AccountDetailPage() {
     </div>
   );
 }
-

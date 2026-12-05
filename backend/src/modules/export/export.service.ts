@@ -56,9 +56,16 @@ export class ExportService {
       };
     });
 
-    // Data Rows
+    // Data Rows (escape leading formula characters to prevent Excel formula injection)
+    const sanitizeExcelCell = (val: unknown): unknown => {
+      if (typeof val === 'string' && /^[=+\-@\t\r]/.test(val)) {
+        return `'${val}`;
+      }
+      return val ?? '';
+    };
+
     data.forEach((item, rIdx) => {
-      const rowValues = columns.map((col) => item[col.key] ?? '');
+      const rowValues = columns.map((col) => sanitizeExcelCell(item[col.key]));
       const row = worksheet.addRow(rowValues);
       row.height = 18;
       const isEven = rIdx % 2 === 0;
@@ -293,7 +300,7 @@ export class ExportService {
         { label: 'N° Cuenta:', val: statement.account.accountNumber },
         { label: 'Producto:', val: statement.account.productName || 'AHORROS' },
         { label: 'Teléfono:', val: statement.client.phone || 'S/N' },
-        { label: 'Dirección:', val: statement.client.address || 'Quito, Ecuador' },
+        { label: 'Dirección:', val: statement.client.address || 'No registrada' },
       ];
 
       let ly = topBoxesY + 24;

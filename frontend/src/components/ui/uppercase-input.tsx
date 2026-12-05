@@ -7,7 +7,15 @@ export interface UppercaseInputProps extends React.ComponentProps<"input"> {}
 export const UppercaseInput = React.forwardRef<HTMLInputElement, UppercaseInputProps>(
   ({ onChange, className, ...props }, ref) => {
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      e.target.value = e.target.value.toUpperCase();
+      const start = e.target.selectionStart;
+      const end = e.target.selectionEnd;
+      const upper = e.target.value.toUpperCase();
+      if (e.target.value !== upper) {
+        e.target.value = upper;
+        if (start !== null && end !== null) {
+          e.target.setSelectionRange(start, end);
+        }
+      }
       onChange?.(e);
     };
 
@@ -22,4 +30,3 @@ export const UppercaseInput = React.forwardRef<HTMLInputElement, UppercaseInputP
   }
 );
 UppercaseInput.displayName = "UppercaseInput";
-

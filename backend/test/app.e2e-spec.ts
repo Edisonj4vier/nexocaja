@@ -39,6 +39,7 @@ describe('NexoCaja E2E Tests', () => {
   let accountId: string;
   let accountNumber: string;
   let account2Id: string;
+  let defaultProductId: string;
   const uniqueId = Date.now().toString();
 
   const generateValidCedula = (seed: number): string => {
@@ -301,7 +302,7 @@ describe('NexoCaja E2E Tests', () => {
       expect(res.body.success).toBe(true);
     });
 
-    it('3.4 — CASHIER NO puede editar clientes', async () => {
+    it('3.4 — CASHIER SÍ puede editar clientes pero NO cambiar status', async () => {
       // Get the client created by cashier
       const listRes = await request(app.getHttpServer())
         .get('/api/clients')
@@ -320,6 +321,12 @@ describe('NexoCaja E2E Tests', () => {
           .patch(`/api/clients/${testClient.id}`)
           .set('Authorization', `Bearer ${cashierToken}`)
           .send({ firstName: 'Editado' })
+          .expect(200);
+
+        await request(app.getHttpServer())
+          .patch(`/api/clients/${testClient.id}/status`)
+          .set('Authorization', `Bearer ${cashierToken}`)
+          .send({ status: 'INACTIVE', statusReason: 'Test RBAC' })
           .expect(403);
       }
     });
@@ -443,10 +450,21 @@ describe('NexoCaja E2E Tests', () => {
   // ============================================================
   describe('5. Gestión de Cuentas', () => {
     it('5.1 — Abrir cuenta para Carlos', async () => {
+      const productsRes = await request(app.getHttpServer())
+        .get('/api/financial-products')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      const products = productsRes.body.data;
+      const basic = Array.isArray(products)
+        ? products.find((p: any) => p.code === 'AH-BASICA') || products[0]
+        : null;
+      defaultProductId = basic.id;
+
       const res = await request(app.getHttpServer())
         .post('/api/accounts')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ clientId })
+        .send({ clientId, productId: defaultProductId })
         .expect(201);
 
       expect(res.body.success).toBe(true);
@@ -462,7 +480,7 @@ describe('NexoCaja E2E Tests', () => {
       const res = await request(app.getHttpServer())
         .post('/api/accounts')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ clientId: client2Id })
+        .send({ clientId: client2Id, productId: defaultProductId })
         .expect(201);
 
       account2Id = res.body.data.id;
@@ -494,6 +512,7 @@ describe('NexoCaja E2E Tests', () => {
       const res = await request(app.getHttpServer())
         .patch(`/api/accounts/${account2Id}/status`)
         .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'INACTIVE', reason: 'Suspensión E2E test' })
         .expect(200);
 
       expect(['BLOCKED', 'INACTIVE']).toContain(res.body.data.status);
@@ -503,6 +522,7 @@ describe('NexoCaja E2E Tests', () => {
       const res = await request(app.getHttpServer())
         .patch(`/api/accounts/${account2Id}/status`)
         .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'ACTIVE', reason: 'Reactivación E2E test' })
         .expect(200);
 
       expect(res.body.data.status).toBe('ACTIVE');
@@ -1027,7 +1047,6 @@ describe('NexoCaja E2E Tests', () => {
         .send({
           clientId,
           productId: basicProductId,
-          openingAmount: 25,
           agency: 'Matriz',
           beneficiaries: [
             {
@@ -1041,7 +1060,7 @@ describe('NexoCaja E2E Tests', () => {
 
       expect(res.body.success).toBe(true);
       expect(res.body.data.accountNumber).toMatch(/^2101\d{8}$/);
-      expect(Number(res.body.data.balance)).toBe(25);
+      expect(Number(res.body.data.balance)).toBe(0);
       expect(res.body.data.beneficiaries).toHaveLength(1);
       expect(res.body.data.beneficiaries[0].fullName).toBe('HIJO BENEFICIARIO');
     });

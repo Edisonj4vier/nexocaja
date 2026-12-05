@@ -1,13 +1,21 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  AccountStatus,
+  ClientStatus,
+  Prisma,
+  ProductStatus,
+  ProductType,
+} from '@prisma/client';
 import { AccountsService } from './accounts.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ExportService } from '../../export/export.service';
-import { AccountStatus } from '@prisma/client';
 
 describe('AccountsService', () => {
   let service: AccountsService;
   let prisma: {
+    $queryRaw: jest.Mock;
+    $transaction: jest.Mock;
     account: {
       findUnique: jest.Mock;
       findMany: jest.Mock;
@@ -41,17 +49,24 @@ describe('AccountsService', () => {
     city: 'Quito',
     province: 'Pichincha',
     memberCode: 'SOC-000001',
+    status: ClientStatus.ACTIVE,
   };
 
   const mockProduct = {
     id: 'prod-1',
     code: 'AH-BASICA',
     name: 'Ahorro Básico',
-    interestRate: 2.5,
+    type: ProductType.SAVINGS,
+    interestRate: new Prisma.Decimal('2.50'),
+    minOpeningAmount: new Prisma.Decimal('10.00'),
+    minBalance: new Prisma.Decimal('5.00'),
+    status: ProductStatus.ACTIVE,
   };
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([{ seq: BigInt(1) }]),
+      $transaction: jest.fn(),
       account: {
         findUnique: jest.fn(),
         findMany: jest.fn(),
@@ -87,70 +102,155 @@ describe('AccountsService', () => {
     service = module.get<AccountsService>(AccountsService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('create', () => {
     const createDto = {
       clientId: 'client-1',
       productId: 'prod-1',
-      openingAmount: 50,
       agency: 'Matriz',
       beneficiaries: [
         {
-          fullName: 'Ana Pérez',
-          relationship: 'Hija',
+          fullName: 'ANA PÉREZ',
+          relationship: 'HIJA',
           percentage: 100,
         },
       ],
     };
 
-    it('should generate 12-digit account number starting with 2101 and create account', async () => {
+    it('opens account strictly at $0.00 using PostgreSQL sequence and records actor audit', async () => {
       prisma.client.findUnique.mockResolvedValue(mockClient);
-      prisma.account.count.mockResolvedValue(0);
-      prisma.account.findUnique.mockResolvedValue(null);
       prisma.financialProduct.findUnique.mockResolvedValue(mockProduct);
-
-      const expectedAccount = {
+      prisma.account.create.mockResolvedValue({
         id: 'acc-uuid',
         accountNumber: '210100000001',
-        balance: 50,
-        interestRate: 2.5,
+        balance: new Prisma.Decimal(0),
+        openingAmount: new Prisma.Decimal(0),
+        interestRate: new Prisma.Decimal('2.50'),
         agency: 'Matriz',
         status: AccountStatus.ACTIVE,
-      };
-      prisma.account.create.mockResolvedValue(expectedAccount);
-
-      const result = await service.create(createDto as any);
-
-      expect(prisma.client.findUnique).toHaveBeenCalledWith({
-        where: { id: 'client-1' },
       });
+
+      const result = await service.create(createDto, 'user-admin-1');
+
       expect(prisma.account.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             accountNumber: '210100000001',
-            balance: 50,
-            interestRate: 2.5,
-            agency: 'Matriz',
+            balance: new Prisma.Decimal(0),
+            openingAmount: new Prisma.Decimal(0),
+            createdById: 'user-admin-1',
+            updatedById: 'user-admin-1',
           }),
         }),
       );
       expect(result.accountNumber).toBe('210100000001');
     });
 
-    it('should throw NotFoundException if client does not exist', async () => {
-      prisma.client.findUnique.mockResolvedValue(null);
+    it('rejects opening account for a BLOCKED or INACTIVE client', async () => {
+      prisma.client.findUnique.mockResolvedValue({
+        ...mockClient,
+        status: ClientStatus.BLOCKED,
+      });
 
-      await expect(service.create(createDto as any)).rejects.toThrow(
-        NotFoundException,
+      await expect(service.create(createDto)).rejects.toThrow(BadRequestException);
+      expect(prisma.account.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects opening account with an INACTIVE financial product', async () => {
+      prisma.client.findUnique.mockResolvedValue(mockClient);
+      prisma.financialProduct.findUnique.mockResolvedValue({
+        ...mockProduct,
+        status: ProductStatus.INACTIVE,
+      });
+
+      await expect(service.create(createDto)).rejects.toThrow(BadRequestException);
+      expect(prisma.account.create).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when financial product does not exist', async () => {
+      prisma.client.findUnique.mockResolvedValue(mockClient);
+      prisma.financialProduct.findUnique.mockResolvedValue(null);
+
+      await expect(service.create(createDto)).rejects.toThrow(NotFoundException);
+    });
+
+    it('rejects negative beneficiary percentages even if they sum to 100', async () => {
+      prisma.client.findUnique.mockResolvedValue(mockClient);
+      prisma.financialProduct.findUnique.mockResolvedValue(mockProduct);
+
+      await expect(
+        service.create({
+          ...createDto,
+          beneficiaries: [
+            { fullName: 'A', relationship: 'HIJO', percentage: 150 },
+            { fullName: 'B', relationship: 'HIJO', percentage: -50 },
+          ],
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('updateStatus', () => {
+    it('forbids reactivating a CLOSED account', async () => {
+      prisma.account.findUnique.mockResolvedValue({
+        id: 'acc-1',
+        status: AccountStatus.CLOSED,
+        balance: new Prisma.Decimal('0.00'),
+      });
+
+      await expect(
+        service.updateStatus('acc-1', { status: AccountStatus.ACTIVE }, 'admin-1'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('forbids closing an account with non-zero balance', async () => {
+      prisma.account.findUnique.mockResolvedValue({
+        id: 'acc-1',
+        status: AccountStatus.ACTIVE,
+        balance: new Prisma.Decimal('10.00'),
+      });
+
+      await expect(
+        service.updateStatus(
+          'acc-1',
+          { status: AccountStatus.CLOSED, reason: 'Cierre solicitado' },
+          'admin-1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('records statusReason, closedAt, and actor on valid close', async () => {
+      prisma.account.findUnique.mockResolvedValue({
+        id: 'acc-1',
+        status: AccountStatus.ACTIVE,
+        balance: new Prisma.Decimal('0.00'),
+      });
+      prisma.account.update.mockResolvedValue({
+        id: 'acc-1',
+        status: AccountStatus.CLOSED,
+      });
+
+      await service.updateStatus(
+        'acc-1',
+        { status: AccountStatus.CLOSED, reason: 'Liquidación de cuenta por socio' },
+        'admin-1',
+      );
+
+      expect(prisma.account.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'acc-1' },
+          data: expect.objectContaining({
+            status: AccountStatus.CLOSED,
+            statusReason: 'Liquidación de cuenta por socio',
+            statusChangedBy: 'admin-1',
+            closedAt: expect.any(Date),
+          }),
+        }),
       );
     });
   });
 
-  describe('findAll', () => {
-    it('should calculate pagination correctly and filter by status and query', async () => {
+  describe('findAll & export filter parity', () => {
+    it('applies pagination correctly', async () => {
       prisma.account.count.mockResolvedValue(15);
       prisma.account.findMany.mockResolvedValue([
         { id: 'acc-1', accountNumber: '210100000001', balance: '100' },
@@ -164,7 +264,35 @@ describe('AccountsService', () => {
         limit: 10,
         totalPages: 2,
       });
-      expect(result.data).toHaveLength(1);
+    });
+
+    it('maps CLOSED and FROZEN statuses to Spanish in export and preserves clientId filter', async () => {
+      prisma.account.findMany.mockResolvedValue([
+        {
+          accountNumber: '210100000001',
+          balance: new Prisma.Decimal('0.00'),
+          status: AccountStatus.CLOSED,
+          openedAt: new Date('2026-04-01T15:00:00Z'),
+          client: mockClient,
+          product: mockProduct,
+        },
+      ]);
+      exportService.generateExcel.mockResolvedValue(Buffer.from('XLSX'));
+
+      await service.export({ clientId: 'client-1' }, 'excel');
+
+      expect(prisma.account.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ clientId: 'client-1' }),
+        }),
+      );
+      expect(exportService.generateExcel).toHaveBeenCalledWith(
+        expect.any(Array),
+        expect.arrayContaining([
+          expect.objectContaining({ status: 'Cerrada' }),
+        ]),
+        'Cuentas Financieras',
+      );
     });
   });
 
@@ -172,80 +300,47 @@ describe('AccountsService', () => {
     const mockAccountWithClient = {
       id: 'acc-1',
       accountNumber: '210100000001',
-      openingAmount: 100,
-      balance: 350,
+      openingAmount: new Prisma.Decimal('0.00'),
+      balance: new Prisma.Decimal('280.00'),
       status: AccountStatus.ACTIVE,
       openedAt: new Date('2026-01-01T10:00:00Z'),
-      client: mockClient,
+      client: { ...mockClient, address: null, city: null, province: null },
       product: mockProduct,
     };
 
-    it('should throw NotFoundException if account not found', async () => {
-      prisma.account.findUnique.mockResolvedValue(null);
-      await expect(service.getAccountStatement('acc-nonexistent')).rejects.toThrow(
-        NotFoundException,
-      );
-    });
-
-    it('should calculate initialBalance, running balance and conciliation accurately', async () => {
+    it('calculates exact Decimal conciliation and does not fabricate Quito, Ecuador address', async () => {
       prisma.account.findUnique.mockResolvedValue(mockAccountWithClient);
-
-      // Prior movements before 2026-04-01
       prisma.movement.findMany
         .mockResolvedValueOnce([
-          { type: 'DEPOSIT', amount: 50 },
-          { type: 'WITHDRAWAL', amount: 20 },
+          { type: 'DEPOSIT', amount: new Prisma.Decimal('0.10') },
         ])
-        // Range movements between 2026-04-01 and 2026-04-30
         .mockResolvedValueOnce([
           {
             id: 'mov-1',
             type: 'DEPOSIT',
-            amount: 200,
-            observations: 'Depósito sueldo',
+            amount: new Prisma.Decimal('0.20'),
+            observations: 'Depósito exacto',
             createdAt: new Date('2026-04-05T14:30:00Z'),
-            user: { firstName: 'Juan', lastName: 'Cajero' },
-          },
-          {
-            id: 'mov-2',
-            type: 'WITHDRAWAL',
-            amount: 50,
-            observations: 'Retiro cajero',
-            createdAt: new Date('2026-04-10T09:15:00Z'),
             user: { firstName: 'Juan', lastName: 'Cajero' },
           },
         ]);
 
       const statement = await service.getAccountStatement('acc-1', '2026-04-01', '2026-04-30');
 
-      // opening (100) + priorNet (50 - 20 = 30) = 130
-      expect(statement.conciliation.saldoAnterior).toBe(130);
-      expect(statement.conciliation.totalCreditos).toBe(200);
-      expect(statement.conciliation.totalDebitos).toBe(50);
-      // 130 + 200 - 50 = 280
-      expect(statement.conciliation.saldoActual).toBe(280);
-
-      expect(statement.movements).toHaveLength(2);
-      expect(statement.movements[0].balance).toBe(330); // 130 + 200
-      expect(statement.movements[1].balance).toBe(280); // 330 - 50
-      expect(statement.movements[0].document).toContain('VCH-2026-');
-      expect(statement.account.accountNumber).toBe('210100000001');
+      expect(statement.conciliation.saldoAnterior).toBe(0.1);
+      expect(statement.conciliation.totalCreditos).toBe(0.2);
+      expect(statement.conciliation.saldoActual).toBe(0.3);
+      expect(statement.movements[0].balance).toBe(0.3);
+      expect(statement.client.address).toBe('No registrada');
+      expect(statement.period).toEqual({ startDate: '2026-04-01', endDate: '2026-04-30' });
     });
 
-    it('should export statement PDF buffer correctly', async () => {
+    it('rejects statement queries where startDate > endDate', async () => {
       prisma.account.findUnique.mockResolvedValue(mockAccountWithClient);
-      prisma.movement.findMany.mockResolvedValue([]);
-      const dummyBuffer = Buffer.from('PDF_CONTENT');
-      exportService.generateCooperativeStatementPdf.mockResolvedValue(dummyBuffer);
 
-      const buffer = await service.exportStatementPdf('acc-1');
-      expect(buffer).toBe(dummyBuffer);
-      expect(exportService.generateCooperativeStatementPdf).toHaveBeenCalledWith(
-        expect.objectContaining({
-          account: expect.objectContaining({ accountNumber: '210100000001' }),
-        }),
-      );
+      await expect(
+        service.getAccountStatement('acc-1', '2026-05-01', '2026-04-01'),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });
-

@@ -59,7 +59,68 @@ export function displayToIsoDate(display: string | null | undefined): string {
   const year = parseInt(y, 10);
   if (isNaN(day) || isNaN(month) || isNaN(year)) return '';
   if (day < 1 || day > 31 || month < 1 || month > 12 || year < 1900 || year > 2100) return '';
+
+  // Reject nonexistent calendar dates such as 31/02/2026
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() + 1 !== month ||
+    check.getUTCDate() !== day
+  ) {
+    return '';
+  }
+
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function daysInMonth(year: number, month1Based: number): number {
+  return new Date(Date.UTC(year, month1Based, 0)).getUTCDate();
+}
+
+/**
+ * Calcula rangos de fechas predefinidos (YYYY-MM-DD) estrictamente en calendario de Ecuador
+ * (America/Guayaquil), evitando desplazamientos por zona horaria del navegador o rollover de fin de mes.
+ */
+export function getEcuadorPresetRange(
+  preset: 'month' | 'lastMonth' | 'quarter',
+  referenceDate: Date = new Date(),
+): { startDate: string; endDate: string } {
+  const todayYmd = formatEcuadorDateYMD(referenceDate);
+  const [year, month, day] = todayYmd.split('-').map(Number);
+
+  if (preset === 'month') {
+    return {
+      startDate: `${year}-${pad2(month)}-01`,
+      endDate: todayYmd,
+    };
+  }
+
+  if (preset === 'lastMonth') {
+    const prevYear = month === 1 ? year - 1 : year;
+    const prevMonth = month === 1 ? 12 : month - 1;
+    const lastDay = daysInMonth(prevYear, prevMonth);
+    return {
+      startDate: `${prevYear}-${pad2(prevMonth)}-01`,
+      endDate: `${prevYear}-${pad2(prevMonth)}-${pad2(lastDay)}`,
+    };
+  }
+
+  // quarter: exact 3 calendar months back, clamped to valid day of target month
+  let targetYear = year;
+  let targetMonth = month - 3;
+  if (targetMonth <= 0) {
+    targetYear -= 1;
+    targetMonth += 12;
+  }
+  const clampedDay = Math.min(day, daysInMonth(targetYear, targetMonth));
+  return {
+    startDate: `${targetYear}-${pad2(targetMonth)}-${pad2(clampedDay)}`,
+    endDate: todayYmd,
+  };
 }
 
 /**

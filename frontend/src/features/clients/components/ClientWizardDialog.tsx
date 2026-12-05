@@ -37,17 +37,39 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
-import { validateIdentification, ECUADOR_DPA, getLocationByProvinceName } from '@/utils/ecuadorianIdValidator';
+import {
+  validateIdentification,
+  validateEcuadorianCedula,
+} from '@/utils/ecuadorianIdValidator';
+import {
+  getEcuadorProvinces,
+  getCantonsByProvince,
+  getParishesByCanton,
+  findCanonicalProvince,
+  findCanonicalCanton,
+  findCanonicalParish,
+} from '@/utils/ecuadorDpa';
 import { cn } from '@/lib/utils';
 import { UppercaseInput } from '@/components/ui/uppercase-input';
+import { CurrencyInput } from '@/components/ui/currency-input';
+import { toast } from '@/stores/toast.store';
+
+function normalizeIdType(raw?: string | null): 'CEDULA' | 'RUC' | 'PASAPORTE' {
+  const upper = (raw || '').trim().toUpperCase();
+  if (upper === 'RUC') return 'RUC';
+  if (upper === 'PASAPORTE') return 'PASAPORTE';
+  return 'CEDULA';
+}
 
 const clientSchema = z
   .object({
     personType: z.enum(['NATURAL', 'LEGAL']),
-    identificationType: z.string().min(1, 'Seleccione tipo de identificación'),
+    identificationType: z.enum(['CEDULA', 'RUC', 'PASAPORTE']),
     identificationNumber: z.string().min(1, 'El número de identificación es requerido'),
     firstName: z.string().min(2, 'El nombre debe tener al menos 2 caracteres'),
     lastName: z.string().min(2, 'El apellido debe tener al menos 2 caracteres'),
+    tradeName: z.string().optional(),
+    legalRepresentativeId: z.string().optional(),
     birthDate: z.string().optional(),
     gender: z.string().optional(),
     maritalStatus: z.string().optional(),
@@ -63,10 +85,9 @@ const clientSchema = z
       .refine((val) => !val || /^\d{7,10}$/.test(val), 'El teléfono secundario debe tener entre 7 y 10 dígitos numéricos'),
     email: z
       .string()
-      .email('Email inválido')
-      .optional()
-      .or(z.literal(''))
-      .transform((val) => (val ? val.trim().toLowerCase() : '')),
+      .transform((val) => (val ? val.trim().toLowerCase() : ''))
+      .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), 'Email inválido')
+      .optional(),
     province: z.string().optional(),
     city: z.string().optional(),
     parish: z.string().optional(),
@@ -76,7 +97,10 @@ const clientSchema = z
     occupation: z.string().optional(),
     profession: z.string().optional(),
     employerCompany: z.string().optional(),
-    monthlyIncome: z.coerce.number().min(0, 'El ingreso mensual debe ser mayor o igual a 0').default(0),
+    monthlyIncome: z.union([
+      z.literal(''),
+      z.coerce.number().min(0, 'El ingreso mensual debe ser mayor o igual a 0'),
+    ]).optional(),
     economicActivity: z.string().optional(),
     workAddress: z.string().optional(),
     emergencyContactName: z.string().optional(),
@@ -85,10 +109,13 @@ const clientSchema = z
 
     memberType: z.string().default('ACTIVO'),
     agency: z.string().default('Matriz'),
-    totalContributions: z.coerce.number().min(0, 'El monto debe ser mayor o igual a 0').default(0),
   })
   .superRefine((data, ctx) => {
-    const valResult = validateIdentification(data.identificationType, data.identificationNumber);
+    const valResult = validateIdentification(
+      data.identificationType,
+      data.identificationNumber,
+      data.personType,
+    );
     if (!valResult.isValid) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -112,16 +139,75 @@ const clientSchema = z
           message: 'El nombre del Representante Legal es requerido',
         });
       }
+      if (data.legalRepresentativeId && data.legalRepresentativeId.trim().length > 0) {
+        const repCheck = validateEcuadorianCedula(data.legalRepresentativeId.trim());
+        if (!repCheck.isValid) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['legalRepresentativeId'],
+            message: repCheck.error || 'Cédula del representante legal inválida',
+          });
+        }
+      }
     }
   });
 
 type ClientFormValues = z.infer<typeof clientSchema>;
 
+const EMPTY_CLIENT_DEFAULTS: ClientFormValues = {
+  personType: 'NATURAL',
+  identificationType: 'CEDULA',
+  identificationNumber: '',
+  firstName: '',
+  lastName: '',
+  tradeName: '',
+  legalRepresentativeId: '',
+  birthDate: '',
+  gender: 'MASCULINO',
+  maritalStatus: 'SOLTERO',
+  nationality: 'Ecuatoriana',
+  phone: '',
+  secondaryPhone: '',
+  email: '',
+  province: '',
+  city: '',
+  parish: '',
+  address: '',
+  addressReference: '',
+  occupation: '',
+  profession: '',
+  employerCompany: '',
+  monthlyIncome: '',
+  economicActivity: '',
+  workAddress: '',
+  emergencyContactName: '',
+  emergencyContactRelationship: '',
+  emergencyContactPhone: '',
+  memberType: 'ACTIVO',
+  agency: 'Matriz',
+};
+
+const STEP_FIELDS: Record<number, (keyof ClientFormValues)[]> = {
+  1: [
+    'personType',
+    'identificationType',
+    'identificationNumber',
+    'firstName',
+    'lastName',
+    'tradeName',
+    'legalRepresentativeId',
+    'birthDate',
+  ],
+  2: ['phone', 'secondaryPhone', 'email', 'province', 'city', 'parish', 'address'],
+  3: ['monthlyIncome', 'emergencyContactPhone'],
+  4: ['memberType', 'agency'],
+};
+
 interface ClientWizardDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   client: Client | null;
-  onSubmit: (data: any) => Promise<void>;
+  onSubmit: (data: Record<string, unknown>) => Promise<boolean | void>;
   isLoading: boolean;
 }
 
@@ -143,68 +229,54 @@ export function ClientWizardDialog({
 
   const form = useForm<ClientFormValues>({
     resolver: zodResolver(clientSchema) as any,
-    defaultValues: {
-      personType: 'NATURAL',
-      identificationType: 'Cédula',
-      identificationNumber: '',
-      firstName: '',
-      lastName: '',
-      birthDate: '',
-      gender: 'MASCULINO',
-      maritalStatus: 'SOLTERO',
-      nationality: 'Ecuatoriana',
-      phone: '',
-      secondaryPhone: '',
-      email: '',
-      province: 'Pichincha',
-      city: 'Quito',
-      parish: 'Iñaquito',
-      address: '',
-      addressReference: '',
-      occupation: '',
-      profession: '',
-      employerCompany: '',
-      monthlyIncome: '' as any,
-      economicActivity: '',
-      workAddress: '',
-      emergencyContactName: '',
-      emergencyContactRelationship: '',
-      emergencyContactPhone: '',
-      memberType: 'ACTIVO',
-      agency: 'Matriz',
-      totalContributions: '' as any,
-    },
+    defaultValues: EMPTY_CLIENT_DEFAULTS,
   });
 
   const personType = form.watch('personType') || 'NATURAL';
   const isLegal = personType === 'LEGAL';
+  const { isDirty } = form.formState;
+  const isEditWithoutChanges = Boolean(client) && !isDirty;
 
   useEffect(() => {
     if (open) {
       setCurrentStep(1);
       if (client) {
+        const canonicalProvince = findCanonicalProvince(client.province);
+        const canonicalCity = findCanonicalCanton(canonicalProvince, client.city);
+        const canonicalParish = findCanonicalParish(
+          canonicalProvince,
+          canonicalCity,
+          client.parish,
+        );
         form.reset({
           personType: client.personType || 'NATURAL',
-          identificationType: client.identificationType || 'Cédula',
+          identificationType: normalizeIdType(client.identificationType),
           identificationNumber: client.identificationNumber || '',
           firstName: client.firstName || '',
           lastName: client.lastName || '',
+          tradeName: client.tradeName || '',
+          legalRepresentativeId: client.legalRepresentativeId || '',
           birthDate: client.birthDate ? client.birthDate.split('T')[0] : '',
-          gender: client.gender || 'MASCULINO',
-          maritalStatus: client.maritalStatus || 'SOLTERO',
+          gender: client.gender || '',
+          maritalStatus: client.maritalStatus || '',
           nationality: client.nationality || 'Ecuatoriana',
           phone: client.phone || '',
           secondaryPhone: client.secondaryPhone || '',
           email: client.email || '',
-          province: client.province || 'Pichincha',
-          city: client.city || 'Quito',
-          parish: client.parish || '',
+          province: canonicalProvince,
+          city: canonicalCity,
+          parish: canonicalParish,
           address: client.address || '',
           addressReference: client.addressReference || '',
           occupation: client.occupation || '',
           profession: client.profession || '',
           employerCompany: client.employerCompany || '',
-          monthlyIncome: client.monthlyIncome && Number(client.monthlyIncome) > 0 ? Number(client.monthlyIncome) : ('' as any),
+          monthlyIncome:
+            client.monthlyIncome !== undefined &&
+            client.monthlyIncome !== null &&
+            client.monthlyIncome !== ''
+              ? Number(client.monthlyIncome)
+              : '',
           economicActivity: client.economicActivity || '',
           workAddress: client.workAddress || '',
           emergencyContactName: client.emergencyContactName || '',
@@ -212,35 +284,39 @@ export function ClientWizardDialog({
           emergencyContactPhone: client.emergencyContactPhone || '',
           memberType: client.memberType || 'ACTIVO',
           agency: client.agency || 'Matriz',
-          totalContributions: client.totalContributions && Number(client.totalContributions) > 0 ? Number(client.totalContributions) : ('' as any),
         });
       } else {
-        form.reset();
+        form.reset(EMPTY_CLIENT_DEFAULTS);
       }
     }
   }, [open, client, form]);
 
-  const handleNextStep = async () => {
-    let isValid = false;
-    if (currentStep === 1) {
-      isValid = await form.trigger([
-        'personType',
-        'identificationType',
-        'identificationNumber',
-        'firstName',
-        'lastName',
-      ]);
-    } else if (currentStep === 2) {
-      isValid = await form.trigger(['phone', 'email']);
-    } else if (currentStep === 3) {
-      isValid = await form.trigger(['monthlyIncome']);
-    } else {
-      isValid = true;
-    }
+  const validateStep = async (stepNumber: number): Promise<boolean> => {
+    const fields = STEP_FIELDS[stepNumber];
+    if (!fields) return true;
+    return form.trigger(fields);
+  };
 
+  const handleNextStep = async () => {
+    const isValid = await validateStep(currentStep);
     if (isValid && currentStep < 4) {
       setCurrentStep((prev) => prev + 1);
     }
+  };
+
+  const handleStepSelect = async (targetStep: number) => {
+    if (targetStep <= currentStep) {
+      setCurrentStep(targetStep);
+      return;
+    }
+    for (let s = currentStep; s < targetStep; s++) {
+      const ok = await validateStep(s);
+      if (!ok) {
+        setCurrentStep(s);
+        return;
+      }
+    }
+    setCurrentStep(targetStep);
   };
 
   const handlePrevStep = () => {
@@ -250,13 +326,46 @@ export function ClientWizardDialog({
   };
 
   const onFormSubmit = async (values: ClientFormValues) => {
-    await onSubmit(values);
+    if (client && !isDirty) {
+      return;
+    }
+    const payload: Record<string, unknown> = {
+      ...values,
+      ...(values.personType === 'LEGAL'
+        ? { legalRepresentativeName: values.firstName }
+        : {
+            tradeName: '',
+            legalRepresentativeName: '',
+            legalRepresentativeId: '',
+          }),
+    };
+    await onSubmit(payload);
+  };
+
+  const onInvalidSubmit = (errors: Record<string, { message?: string }>) => {
+    const errorKeys = Object.keys(errors) as (keyof ClientFormValues)[];
+    for (const stepNum of [1, 2, 3, 4]) {
+      const fields = STEP_FIELDS[stepNum];
+      const match = errorKeys.find((k) => fields.includes(k));
+      if (match) {
+        setCurrentStep(stepNum);
+        toast.error(
+          `Revisa el Paso ${stepNum}`,
+          errors[match]?.message || 'Hay campos con errores de validación.',
+        );
+        return;
+      }
+    }
+    toast.error('Formulario incompleto', 'Revisa los campos marcados en rojo.');
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl sm:max-w-3xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader className="border-b border-slate-100 dark:border-zinc-800 pb-3">
+      <DialogContent
+        preventOutsideClose
+        className="max-w-2xl sm:max-w-3xl max-h-[92vh] flex flex-col gap-0 p-0 overflow-hidden"
+      >
+        <DialogHeader className="shrink-0 border-b border-slate-100 dark:border-zinc-800 px-6 pt-5 pb-3 pr-12">
           <div className="flex flex-wrap items-center gap-2.5">
             <User className="w-5 h-5 text-emerald-600 shrink-0" />
             <DialogTitle className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
@@ -282,9 +391,9 @@ export function ClientWizardDialog({
                 <button
                   type="button"
                   key={step.id}
-                  onClick={() => setCurrentStep(step.id)}
+                  onClick={() => void handleStepSelect(step.id)}
                   className={cn(
-                    'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-left cursor-pointer select-none',
+                    'min-w-0 flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-left cursor-pointer select-none',
                     isActive
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
                       : isCompleted
@@ -319,6 +428,14 @@ export function ClientWizardDialog({
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
+                const target = e.target as HTMLElement | null;
+                if (
+                  target?.closest(
+                    'button, [role="combobox"], [role="option"], textarea, select, a',
+                  )
+                ) {
+                  return;
+                }
                 e.preventDefault();
                 e.stopPropagation();
                 if (currentStep < 4) {
@@ -326,8 +443,9 @@ export function ClientWizardDialog({
                 }
               }
             }}
-            className="space-y-6 pt-2"
+            className="min-w-0 flex-1 min-h-0 flex flex-col overflow-hidden"
           >
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-6 py-4">
             {/* STEP 1: INFORMACIÓN PERSONAL */}
             {currentStep === 1 && (
               <div className="space-y-4">
@@ -337,7 +455,7 @@ export function ClientWizardDialog({
                   render={({ field }) => (
                     <FormItem className="space-y-1">
                       <FormLabel className="text-xs font-semibold">Tipo de Persona *</FormLabel>
-                      <div className="flex gap-2 pt-1">
+                      <div className="flex flex-wrap gap-2 pt-1">
                         <Button
                           type="button"
                           variant={field.value === 'NATURAL' ? 'default' : 'outline'}
@@ -357,9 +475,7 @@ export function ClientWizardDialog({
                           size="sm"
                           onClick={() => {
                             field.onChange('LEGAL');
-                            if (form.getValues('identificationType') === 'Cédula') {
-                              form.setValue('identificationType', 'RUC');
-                            }
+                            form.setValue('identificationType', 'RUC', { shouldValidate: true });
                           }}
                           className={`text-xs h-8 ${
                             field.value === 'LEGAL'
@@ -381,16 +497,16 @@ export function ClientWizardDialog({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-xs font-semibold">Tipo de Identificación *</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
-                            <SelectTrigger className="h-9">
+                            <SelectTrigger className="h-9 w-full">
                               <SelectValue placeholder="Seleccione" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="Cédula">Cédula de Identidad</SelectItem>
+                            <SelectItem value="CEDULA">Cédula de Identidad</SelectItem>
                             <SelectItem value="RUC">RUC</SelectItem>
-                            <SelectItem value="Pasaporte">Pasaporte</SelectItem>
+                            <SelectItem value="PASAPORTE">Pasaporte</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -402,45 +518,29 @@ export function ClientWizardDialog({
                     control={form.control}
                     name="identificationNumber"
                     render={({ field }) => {
-                      const selectedIdType = form.watch('identificationType') || 'Cédula';
-                      const valResult = validateIdentification(selectedIdType, field.value);
+                      const selectedIdType = form.watch('identificationType') || 'CEDULA';
+                      const valResult = validateIdentification(selectedIdType, field.value, personType);
                       const isComplete =
-                        (selectedIdType === 'Cédula' && field.value.length === 10) ||
+                        (selectedIdType === 'CEDULA' && field.value.length === 10) ||
                         (selectedIdType === 'RUC' && field.value.length === 13);
 
                       const handleNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
                         let val = e.target.value;
-                        if (selectedIdType === 'Cédula') {
+                        if (selectedIdType === 'CEDULA') {
                           val = val.replace(/\D/g, '').slice(0, 10);
                         } else if (selectedIdType === 'RUC') {
                           val = val.replace(/\D/g, '').slice(0, 13);
-                        } else if (selectedIdType === 'Pasaporte') {
+                        } else if (selectedIdType === 'PASAPORTE') {
                           val = val.replace(/[^a-zA-Z0-9]/g, '').slice(0, 20);
                         }
                         field.onChange(val);
-
-                        const isCedulaComplete = selectedIdType === 'Cédula' && val.length === 10;
-                        const isRucComplete = selectedIdType === 'RUC' && val.length === 13;
-
-                        if (isCedulaComplete || isRucComplete) {
-                          const check = validateIdentification(selectedIdType, val);
-                          if (check.isValid && check.province) {
-                            form.setValue('province', check.province, { shouldValidate: true, shouldDirty: true });
-                            if (check.city) {
-                              form.setValue('city', check.city, { shouldValidate: true, shouldDirty: true });
-                            }
-                            if (check.parish) {
-                              form.setValue('parish', check.parish, { shouldValidate: true, shouldDirty: true });
-                            }
-                          }
-                        }
                       };
 
                       return (
                         <FormItem>
                           <div className="flex items-center justify-between">
                             <FormLabel className="text-xs font-semibold">Número de Identificación *</FormLabel>
-                            {selectedIdType === 'Cédula' && (
+                            {selectedIdType === 'CEDULA' && (
                               <span className="text-[10px] text-slate-400 font-mono">
                                 {field.value?.length || 0}/10 dígitos
                               </span>
@@ -454,7 +554,7 @@ export function ClientWizardDialog({
                           <FormControl>
                             <Input
                               placeholder={
-                                selectedIdType === 'Cédula'
+                                selectedIdType === 'CEDULA'
                                   ? '10 dígitos (ej. 1752466951)'
                                   : selectedIdType === 'RUC'
                                   ? '13 dígitos (ej. 1752466951001)'
@@ -479,9 +579,7 @@ export function ClientWizardDialog({
                                   <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-emerald-500" />
                                   <span>
                                     {selectedIdType} válida
-                                    {valResult.province ? ` • ${valResult.province}` : ''}
-                                    {valResult.city ? ` • ${valResult.city}` : ''}
-                                    {valResult.parish ? ` (${valResult.parish})` : ''}
+                                    {valResult.province ? ` · Emitida en ${valResult.province}` : ''}
                                   </span>
                                 </div>
                               )}
@@ -491,7 +589,7 @@ export function ClientWizardDialog({
                                   <span>{valResult.error}</span>
                                 </div>
                               )}
-                              {!isComplete && selectedIdType === 'Cédula' && (
+                              {!isComplete && selectedIdType === 'CEDULA' && (
                                 <div className="text-[10px] text-slate-400">
                                   Faltan {10 - field.value.length} dígitos para completar la cédula
                                 </div>
@@ -534,7 +632,7 @@ export function ClientWizardDialog({
 
                       <FormField
                         control={form.control}
-                        name="employerCompany"
+                        name="tradeName"
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel className="text-xs font-semibold">Nombre Comercial (Opcional)</FormLabel>
@@ -577,7 +675,7 @@ export function ClientWizardDialog({
 
                         <FormField
                           control={form.control}
-                          name="emergencyContactPhone"
+                          name="legalRepresentativeId"
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel className="text-[11px]">Cédula del Representante</FormLabel>
@@ -593,6 +691,7 @@ export function ClientWizardDialog({
                                   className="h-8 text-xs font-mono"
                                 />
                               </FormControl>
+                              <FormMessage />
                             </FormItem>
                           )}
                         />
@@ -664,9 +763,9 @@ export function ClientWizardDialog({
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel className="text-xs font-semibold">Género</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value || ''}>
                               <FormControl>
-                                <SelectTrigger className="h-9">
+                                <SelectTrigger className="h-9 w-full">
                                   <SelectValue placeholder="Seleccione" />
                                 </SelectTrigger>
                               </FormControl>
@@ -686,9 +785,9 @@ export function ClientWizardDialog({
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel className="text-xs font-semibold">Estado Civil</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value || ''}>
                               <FormControl>
-                                <SelectTrigger className="h-9">
+                                <SelectTrigger className="h-9 w-full">
                                   <SelectValue placeholder="Seleccione" />
                                 </SelectTrigger>
                               </FormControl>
@@ -759,6 +858,7 @@ export function ClientWizardDialog({
                             className="h-9 font-mono"
                           />
                         </FormControl>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -776,7 +876,10 @@ export function ClientWizardDialog({
                           placeholder="ejemplo@correo.com"
                           {...field}
                           className="h-9 lowercase"
-                          onChange={(e) => field.onChange(e.target.value.toLowerCase().trim())}
+                          onBlur={(e) => {
+                            field.onChange(e.target.value.trim().toLowerCase());
+                            field.onBlur();
+                          }}
                         />
                       </FormControl>
                       <FormMessage />
@@ -784,84 +887,142 @@ export function ClientWizardDialog({
                   )}
                 />
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="province"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold">Provincia</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Ej. Pichincha"
-                            {...field}
-                            list="provinces-list"
-                            className="h-9"
-                            onChange={(e) => {
-                              const newProv = e.target.value;
-                              field.onChange(newProv);
-                              const loc = getLocationByProvinceName(newProv);
-                              if (loc) {
-                                form.setValue('city', loc.city, { shouldValidate: true, shouldDirty: true });
-                                form.setValue('parish', loc.parish, { shouldValidate: true, shouldDirty: true });
-                              }
-                            }}
-                          />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
+                {(() => {
+                  const selectedProvince = form.watch('province') || '';
+                  const selectedCity = form.watch('city') || '';
+                  const selectedParish = form.watch('parish') || '';
 
-                  <FormField
-                    control={form.control}
-                    name="city"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold">Ciudad / Cantón</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Ej. Quito" {...field} list="cities-list" className="h-9" />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
+                  const provinceOptions = getEcuadorProvinces();
+                  const cantonOptions = getCantonsByProvince(selectedProvince);
+                  const parishOptions = getParishesByCanton(selectedProvince, selectedCity);
 
-                  <FormField
-                    control={form.control}
-                    name="parish"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold">Parroquia</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Ej. Iñaquito" {...field} list="parishes-list" className="h-9" />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                  const hasCustomProvince =
+                    Boolean(selectedProvince) &&
+                    !provinceOptions.some((p) => p.name === selectedProvince);
+                  const hasCustomCity =
+                    Boolean(selectedCity) &&
+                    !cantonOptions.some((c) => c.name === selectedCity);
+                  const hasCustomParish =
+                    Boolean(selectedParish) &&
+                    !parishOptions.some((p) => p.name === selectedParish);
 
-                <datalist id="provinces-list">
-                  {Object.values(ECUADOR_DPA).map((dpa) => (
-                    <option key={dpa.province} value={dpa.province} />
-                  ))}
-                </datalist>
-                <datalist id="cities-list">
-                  {(getLocationByProvinceName(form.watch('province') || '')?.cantons || []).map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
-                <datalist id="parishes-list">
-                  {(() => {
-                    const currentDpa = getLocationByProvinceName(form.watch('province') || '');
-                    return currentDpa ? (
-                      <>
-                        <option value={currentDpa.parish} />
-                        <option value="Central" />
-                        <option value="Matriz" />
-                        <option value="Urbana" />
-                      </>
-                    ) : null;
-                  })()}
-                </datalist>
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="province"
+                        render={({ field }) => (
+                          <FormItem className="min-w-0">
+                            <FormLabel className="text-xs font-semibold">Provincia</FormLabel>
+                            <Select
+                              value={field.value || ''}
+                              onValueChange={(newProv) => {
+                                field.onChange(newProv);
+                                form.setValue('city', '', { shouldValidate: true, shouldDirty: true });
+                                form.setValue('parish', '', { shouldValidate: true, shouldDirty: true });
+                              }}
+                            >
+                              <FormControl>
+                                <SelectTrigger className="h-9 w-full" aria-label="Provincia">
+                                  <SelectValue placeholder="Seleccione provincia" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="max-h-60">
+                                {hasCustomProvince && (
+                                  <SelectItem value={selectedProvince}>
+                                    {selectedProvince}
+                                  </SelectItem>
+                                )}
+                                {provinceOptions.map((prov) => (
+                                  <SelectItem key={prov.code} value={prov.name}>
+                                    {prov.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="city"
+                        render={({ field }) => (
+                          <FormItem className="min-w-0">
+                            <FormLabel className="text-xs font-semibold">Ciudad / Cantón</FormLabel>
+                            <Select
+                              value={field.value || ''}
+                              disabled={!selectedProvince}
+                              onValueChange={(newCity) => {
+                                field.onChange(newCity);
+                                form.setValue('parish', '', { shouldValidate: true, shouldDirty: true });
+                              }}
+                            >
+                              <FormControl>
+                                <SelectTrigger className="h-9 w-full" aria-label="Ciudad / Cantón">
+                                  <SelectValue
+                                    placeholder={
+                                      selectedProvince
+                                        ? 'Seleccione cantón'
+                                        : 'Primero elija provincia'
+                                    }
+                                  />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="max-h-60">
+                                {hasCustomCity && (
+                                  <SelectItem value={selectedCity}>{selectedCity}</SelectItem>
+                                )}
+                                {cantonOptions.map((canton) => (
+                                  <SelectItem key={canton.code} value={canton.name}>
+                                    {canton.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="parish"
+                        render={({ field }) => (
+                          <FormItem className="min-w-0">
+                            <FormLabel className="text-xs font-semibold">Parroquia</FormLabel>
+                            <Select
+                              value={field.value || ''}
+                              disabled={!selectedProvince || !selectedCity}
+                              onValueChange={field.onChange}
+                            >
+                              <FormControl>
+                                <SelectTrigger className="h-9 w-full" aria-label="Parroquia">
+                                  <SelectValue
+                                    placeholder={
+                                      selectedCity
+                                        ? 'Seleccione parroquia'
+                                        : 'Primero elija cantón'
+                                    }
+                                  />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="max-h-60">
+                                {hasCustomParish && (
+                                  <SelectItem value={selectedParish}>{selectedParish}</SelectItem>
+                                )}
+                                {parishOptions.map((parish) => (
+                                  <SelectItem key={parish.code} value={parish.name}>
+                                    {parish.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  );
+                })()}
 
                 <FormField
                   control={form.control}
@@ -900,9 +1061,9 @@ export function ClientWizardDialog({
             )}
 
             {currentStep === 3 && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {!isLegal && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <FormField
                       control={form.control}
                       name="occupation"
@@ -935,7 +1096,7 @@ export function ClientWizardDialog({
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {!isLegal && (
                     <FormField
                       control={form.control}
@@ -960,22 +1121,13 @@ export function ClientWizardDialog({
                           {isLegal ? 'Facturación / Ingresos Mensuales Estimados (USD)' : 'Ingresos Mensuales Estimados (USD)'}
                         </FormLabel>
                         <FormControl>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            placeholder="Ej. 850.00"
-                            {...field}
-                            value={field.value ?? ''}
-                            onFocus={(e) => e.target.select()}
-                            onChange={(e) => {
-                              let val = e.target.value;
-                              if (val.length > 1 && val.startsWith('0') && val[1] !== '.') {
-                                val = val.replace(/^0+/, '') || '0';
-                                e.target.value = val;
-                              }
-                              field.onChange(val === '' ? '' : Number(val));
-                            }}
+                          <CurrencyInput
+                            placeholder="Ej. 1,000.00"
+                            name={field.name}
+                            ref={field.ref}
+                            value={field.value}
+                            onValueChange={(val) => field.onChange(val)}
+                            onBlur={field.onBlur}
                             className="h-9"
                           />
                         </FormControl>
@@ -1000,7 +1152,7 @@ export function ClientWizardDialog({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-3">
                   <FormField
                     control={form.control}
                     name="economicActivity"
@@ -1013,8 +1165,9 @@ export function ClientWizardDialog({
                           <UppercaseInput
                             placeholder={isLegal ? 'EJ. COMERCIO AL POR MAYOR' : 'EJ. SUELDOS Y SALARIOS'}
                             list="economic-activities-list"
+                            title={field.value || undefined}
                             {...field}
-                            className="h-9"
+                            className="h-9 w-full"
                           />
                         </FormControl>
                       </FormItem>
@@ -1032,8 +1185,9 @@ export function ClientWizardDialog({
                         <FormControl>
                           <UppercaseInput
                             placeholder="Calle Principal, Secundaria, N° de local"
+                            title={field.value || undefined}
                             {...field}
-                            className="h-9"
+                            className="h-9 w-full"
                           />
                         </FormControl>
                       </FormItem>
@@ -1054,17 +1208,17 @@ export function ClientWizardDialog({
                   <option value="OTRA ACTIVIDAD LÍCITA" />
                 </datalist>
 
-                <div className="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-300 space-y-1">
+                <div className="px-3 py-2 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-800 dark:text-emerald-300 space-y-0.5">
                   <div className="flex items-center gap-1.5 font-bold">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>Declaración de Origen Lícito de Fondos (Ley UAFE / SEPS)</span>
                   </div>
-                  <p className="text-[10px] text-emerald-700/90 dark:text-emerald-400/90 leading-relaxed">
+                  <p className="text-[10px] text-emerald-700/90 dark:text-emerald-400/90 leading-snug">
                     El socio o su representante certifica que los fondos y aportaciones manejados en la Cooperativa provienen de actividades lícitas y verificables.
                   </p>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 space-y-3">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 space-y-2">
                   <p className="text-xs font-bold text-slate-800 dark:text-zinc-200">
                     Contacto de Emergencia / Referencia Familiar
                   </p>
@@ -1076,7 +1230,11 @@ export function ClientWizardDialog({
                         <FormItem>
                           <FormLabel className="text-[11px]">Nombres y Apellidos</FormLabel>
                           <FormControl>
-                            <UppercaseInput placeholder="Ej. María Gómez" {...field} className="h-8 text-xs" />
+                            <UppercaseInput
+                              placeholder="Ej. María Gómez"
+                              {...field}
+                              className="h-9 w-full text-xs"
+                            />
                           </FormControl>
                         </FormItem>
                       )}
@@ -1089,7 +1247,12 @@ export function ClientWizardDialog({
                         <FormItem>
                           <FormLabel className="text-[11px]">Parentesco</FormLabel>
                           <FormControl>
-                            <UppercaseInput placeholder="Ej. Madre / Cónyuge" {...field} className="h-8 text-xs" />
+                            <UppercaseInput
+                              placeholder="Ej. Madre / Cónyuge"
+                              list="emergency-relationships-list"
+                              {...field}
+                              className="h-9 w-full text-xs"
+                            />
                           </FormControl>
                         </FormItem>
                       )}
@@ -1110,13 +1273,26 @@ export function ClientWizardDialog({
                                 const val = e.target.value.replace(/\D/g, '').slice(0, 10);
                                 field.onChange(val);
                               }}
-                              className="h-8 text-xs font-mono"
+                              className="h-9 w-full text-xs font-mono"
                             />
                           </FormControl>
                         </FormItem>
                       )}
                     />
                   </div>
+                  <datalist id="emergency-relationships-list">
+                    <option value="CÓNYUGE" />
+                    <option value="MADRE" />
+                    <option value="PADRE" />
+                    <option value="HIJO/A" />
+                    <option value="HERMANO/A" />
+                    <option value="ABUELO/A" />
+                    <option value="TÍO/A" />
+                    <option value="SOBRINO/A" />
+                    <option value="NIETO/A" />
+                    <option value="AMIGO/A" />
+                    <option value="OTRO" />
+                  </datalist>
                 </div>
               </div>
             )}
@@ -1149,9 +1325,9 @@ export function ClientWizardDialog({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-xs font-semibold">Tipo de Socio</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value || 'ACTIVO'}>
                           <FormControl>
-                            <SelectTrigger className="h-9">
+                            <SelectTrigger className="h-9 w-full">
                               <SelectValue placeholder="Seleccione" />
                             </SelectTrigger>
                           </FormControl>
@@ -1179,39 +1355,12 @@ export function ClientWizardDialog({
                   />
                 </div>
 
-                <FormField
-                  control={form.control}
-                  name="totalContributions"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs font-semibold">Aportación Social Inicial (USD)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          placeholder="Ej. 20.00"
-                          {...field}
-                          value={field.value ?? ''}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => {
-                            let val = e.target.value;
-                            if (val.length > 1 && val.startsWith('0') && val[1] !== '.') {
-                              val = val.replace(/^0+/, '') || '0';
-                              e.target.value = val;
-                            }
-                            field.onChange(val === '' ? '' : Number(val));
-                          }}
-                          className="h-9"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                      <p className="text-[11px] text-slate-400">
-                        Monto voluntario u obligatorio de capital social aportado al registrarse.
-                      </p>
-                    </FormItem>
-                  )}
-                />
+                <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200">
+                  <p className="font-semibold">Control Contable de Capital Social (Aportaciones)</p>
+                  <p className="text-[11px] mt-0.5 text-amber-800/90 dark:text-amber-300/90">
+                    Las aportaciones sociales se contabilizan automáticamente al aperturar la Cuenta de Aportaciones ($0.00) y recibir el depósito en efectivo en Ventanilla de Caja.
+                  </p>
+                </div>
 
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 space-y-2 text-xs">
                   <span className="font-bold text-slate-800 dark:text-zinc-200 block uppercase text-[10px] tracking-wider">
@@ -1251,7 +1400,7 @@ export function ClientWizardDialog({
                     <div>
                       <span className="text-slate-400 block text-[10px]">Domicilio:</span>
                       <span className="text-slate-700 dark:text-zinc-300 truncate block">
-                        {form.watch('city') || 'Quito'}, {form.watch('province') || 'Pichincha'}
+                        {[form.watch('city'), form.watch('province')].filter(Boolean).join(', ') || 'No registrado'}
                         {form.watch('parish') ? ` (${form.watch('parish')})` : ''}
                       </span>
                     </div>
@@ -1260,7 +1409,9 @@ export function ClientWizardDialog({
               </div>
             )}
 
-            <div className="flex items-center justify-between border-t border-slate-100 dark:border-zinc-800 pt-4">
+            </div>
+
+            <div className="shrink-0 flex items-center justify-between border-t border-slate-100 dark:border-zinc-800 bg-slate-50/40 dark:bg-zinc-900/40 px-6 py-3.5">
               {currentStep > 1 ? (
                 <Button
                   type="button"
@@ -1298,17 +1449,29 @@ export function ClientWizardDialog({
                     <ChevronRight className="w-4 h-4" />
                   </Button>
                 ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={isLoading}
-                    onClick={() => {
-                      form.handleSubmit(onFormSubmit)();
-                    }}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs font-semibold shadow-xs"
-                  >
-                    {isLoading ? 'Guardando...' : client ? 'Guardar Cambios' : 'Registrar Socio'}
-                  </Button>
+                  <>
+                    {isEditWithoutChanges && (
+                      <span className="hidden sm:inline text-[11px] text-slate-400 mr-1">
+                        Sin cambios pendientes
+                      </span>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isLoading || isEditWithoutChanges}
+                      title={
+                        isEditWithoutChanges
+                          ? 'No hay cambios pendientes por guardar'
+                          : undefined
+                      }
+                      onClick={() => {
+                        void form.handleSubmit(onFormSubmit, onInvalidSubmit)();
+                      }}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs font-semibold shadow-xs disabled:opacity-50"
+                    >
+                      {isLoading ? 'Guardando...' : client ? 'Guardar Cambios' : 'Registrar Socio'}
+                    </Button>
+                  </>
                 )}
               </div>
             </div>
