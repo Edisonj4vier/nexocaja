@@ -450,19 +450,19 @@ export default function ReportsPage() {
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                         >
                           <td className="px-4 py-3">
-                            {row.type === 'DEPOSIT' ? (
+                            {row.type === 'DEPOSIT' || row.type === 'LOAN_DISBURSEMENT' ? (
                               <Badge className="bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200">
-                                Depósito
+                                {row.type === 'LOAN_DISBURSEMENT' ? 'Desembolso' : 'Depósito'}
                               </Badge>
                             ) : (
                               <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200">
-                                Retiro
+                                {row.type === 'LOAN_PAYMENT' ? 'Pago Cuota' : 'Retiro'}
                               </Badge>
                             )}
                           </td>
                           <td
                             className={`px-4 py-3 font-bold ${
-                              row.type === 'DEPOSIT'
+                              row.type === 'DEPOSIT' || row.type === 'LOAN_DISBURSEMENT'
                                 ? 'text-green-600'
                                 : 'text-rose-600'
                             }`}

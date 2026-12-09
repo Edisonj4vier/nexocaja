@@ -167,30 +167,40 @@ export default function DashboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                  {summary.recentMovements.map((m) => (
+                  {summary.recentMovements.map((m) => {
+                    const isCredit = m.type === 'DEPOSIT' || m.type === 'LOAN_DISBURSEMENT';
+                    const typeLabel =
+                      m.type === 'LOAN_DISBURSEMENT'
+                        ? 'Desembolso'
+                        : m.type === 'LOAN_PAYMENT'
+                          ? 'Pago Cuota'
+                          : m.type === 'DEPOSIT'
+                            ? 'Depósito'
+                            : 'Retiro';
+                    return (
                     <tr
                       key={m.id}
                       className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"
                     >
                       <td className="px-4 py-3 font-medium">
-                        {m.type === 'DEPOSIT' ? (
+                        {isCredit ? (
                           <Badge className="bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200 hover:bg-green-100">
-                            <ArrowDownToLine className="mr-1 h-3 w-3" /> Depósito
+                            <ArrowDownToLine className="mr-1 h-3 w-3" /> {typeLabel}
                           </Badge>
                         ) : (
                           <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200 hover:bg-rose-100">
-                            <ArrowUpFromLine className="mr-1 h-3 w-3" /> Retiro
+                            <ArrowUpFromLine className="mr-1 h-3 w-3" /> {typeLabel}
                           </Badge>
                         )}
                       </td>
                       <td
                         className={`px-4 py-3 font-bold ${
-                          m.type === 'DEPOSIT'
+                          isCredit
                             ? 'text-green-600 dark:text-green-400'
                             : 'text-rose-600 dark:text-rose-400'
                         }`}
                       >
-                        {m.type === 'DEPOSIT' ? '+' : '-'}$
+                        {isCredit ? '+' : '-'}$
                         {Number(m.amount).toFixed(2)}
                       </td>
                       <td className="px-4 py-3 font-mono text-zinc-600 dark:text-zinc-300">
@@ -210,7 +220,8 @@ export default function DashboardPage() {
                         {new Date(m.createdAt).toLocaleString('es-EC')}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
