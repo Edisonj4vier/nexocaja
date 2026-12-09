@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
+  ArrowRight,
   Calculator,
   Download,
   FileSpreadsheet,
@@ -62,6 +64,7 @@ const formatCurrency = (value: number) =>
   })}`;
 
 export default function LoanSimulatorPage() {
+  const navigate = useNavigate();
   const {
     products,
     isSimulating,
@@ -185,6 +188,21 @@ export default function LoanSimulatorPage() {
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Error al exportar la simulación.');
     }
+  };
+
+  const handleConvertToRequest = () => {
+    const values = form.getValues();
+    const params = new URLSearchParams();
+    if (values.productId) params.set('productId', values.productId);
+    params.set('amount', String(values.principalAmount));
+    params.set('term', String(values.termCount));
+    params.set('rate', String(values.interestRate));
+    params.set('method', values.amortizationMethod);
+    params.set('frequency', values.frequency);
+    if (values.firstPaymentDate) {
+      params.set('firstPaymentDate', values.firstPaymentDate);
+    }
+    navigate(`/app/loans/new?${params.toString()}`);
   };
 
   const method = form.watch('amortizationMethod');
@@ -561,6 +579,17 @@ export default function LoanSimulatorPage() {
                     </tbody>
                   </table>
                 </div>
+              </div>
+
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  onClick={handleConvertToRequest}
+                  className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  Solicitar este Crédito
+                  <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
               </div>
             </>
           )}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Calculator,
@@ -37,6 +37,9 @@ import { toast } from '@/stores/toast.store';
 
 export default function LoanRequestPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isFromSimulator =
+    searchParams.has('amount') || searchParams.has('term') || searchParams.has('productId');
   const {
     products,
     isSubmitting,
@@ -70,15 +73,65 @@ export default function LoanRequestPage() {
   const [guarantors, setGuarantors] = useState<LoanGuarantorInput[]>([]);
 
   useEffect(() => {
+    const paramProductId = searchParams.get('productId');
+    const paramAmount = searchParams.get('amount');
+    const paramTerm = searchParams.get('term');
+    const paramRate = searchParams.get('rate');
+    const paramMethod = searchParams.get('method') as AmortizationMethod | null;
+    const paramFrequency = searchParams.get('frequency') as LoanFrequency | null;
+    const paramFirstPaymentDate = searchParams.get('firstPaymentDate');
+
     fetchActiveProducts().then((list) => {
-      if (list.length > 0) {
-        const first = list[0];
-        setSelectedProduct(first);
-        setInterestRate(Number(first.interestRate));
-        setAmortizationMethod(first.defaultAmortizationMethod);
-        setPrincipalAmount(Math.max(1000, Number(first.minAmount)));
+      if (list.length === 0) return;
+
+      const matched = paramProductId
+        ? list.find((p) => p.id === paramProductId)
+        : undefined;
+      const targetProduct = matched ?? list[0];
+      setSelectedProduct(targetProduct);
+
+      const resolvedAmount = paramAmount
+        ? Number(paramAmount)
+        : Math.max(1000, Number(targetProduct.minAmount));
+      const resolvedTerm = paramTerm ? Number(paramTerm) : 12;
+      const resolvedRate = paramRate
+        ? Number(paramRate)
+        : Number(targetProduct.interestRate);
+      const resolvedMethod =
+        paramMethod === 'FRENCH' || paramMethod === 'GERMAN'
+          ? paramMethod
+          : targetProduct.defaultAmortizationMethod;
+      const resolvedFrequency =
+        paramFrequency === 'MONTHLY' ||
+        paramFrequency === 'BIWEEKLY' ||
+        paramFrequency === 'WEEKLY'
+          ? paramFrequency
+          : 'MONTHLY';
+
+      setPrincipalAmount(resolvedAmount);
+      setTermCount(resolvedTerm);
+      setInterestRate(resolvedRate);
+      setAmortizationMethod(resolvedMethod);
+      setFrequency(resolvedFrequency);
+      if (paramFirstPaymentDate) {
+        setFirstPaymentDate(paramFirstPaymentDate);
+      }
+
+      if (isFromSimulator) {
+        simulateLoan({
+          productId: matched?.id,
+          principalAmount: resolvedAmount,
+          termCount: resolvedTerm,
+          interestRate: resolvedRate,
+          amortizationMethod: resolvedMethod,
+          frequency: resolvedFrequency,
+          firstPaymentDate: paramFirstPaymentDate || undefined,
+        })
+          .then(setPreview)
+          .catch(() => {});
       }
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchActiveProducts]);
 
   useEffect(() => {
@@ -234,6 +287,14 @@ export default function LoanRequestPage() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
+        {isFromSimulator && (
+          <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+            <Calculator className="w-4 h-4 shrink-0 text-emerald-600" />
+            <span>
+              Condiciones precargadas desde el <strong>Simulador de Crédito</strong>. Selecciona el socio solicitante y confirma la solicitud.
+            </span>
+          </div>
+        )}
         {/* Step 1: Socio y Cuenta de Desembolso */}
         <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-xs space-y-4">
           <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
