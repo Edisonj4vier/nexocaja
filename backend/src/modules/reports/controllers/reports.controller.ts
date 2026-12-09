@@ -62,4 +62,27 @@ export class ReportsController {
     const data = await this.reportsService.getCashRegistersReport(query);
     return res.json(data);
   }
+
+  @Roles('ADMIN', 'CASHIER')
+  @Get('loans')
+  async getLoansReport(@Query() query: QueryReportDto, @Res() res: Response) {
+    if (query.format === 'xlsx' || query.format === 'pdf') {
+      return this.reportsService.getLoansReport(query, res);
+    }
+    const data = await this.reportsService.getLoansReport(query);
+    return res.json(data);
+  }
+
+  @Roles('ADMIN', 'CASHIER')
+  @Get('loan-delinquency')
+  async getLoanDelinquencyReport(
+    @Query() query: QueryReportDto,
+    @Res() res: Response,
+  ) {
+    if (query.format === 'xlsx' || query.format === 'pdf') {
+      return this.reportsService.getLoanDelinquencyReport(query, res);
+    }
+    const data = await this.reportsService.getLoanDelinquencyReport(query);
+    return res.json(data);
+  }
 }

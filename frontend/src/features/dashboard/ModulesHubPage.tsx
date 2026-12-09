@@ -425,18 +425,21 @@ export default function ModulesHubPage() {
                 <div className="grid grid-cols-2 gap-2 mt-5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
                   <div>
                     <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Sistemas
+                      Cartera Activa
                     </span>
-                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                      Francés / Alemán
+                    <span className="text-sm font-bold font-mono text-slate-800 dark:text-zinc-200">
+                      ${Number(summary?.loanPortfolio?.activeBalance ?? 0).toFixed(2)}
                     </span>
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Exportación
+                      Vigentes / Mora
                     </span>
-                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                      PDF & Excel
+                    <span className="text-sm font-bold font-mono text-slate-800 dark:text-zinc-200">
+                      {summary?.loanPortfolio?.activeCount ?? 0} /{' '}
+                      <span className="text-rose-600">
+                        {summary?.loanPortfolio?.overdueCount ?? 0}
+                      </span>
                     </span>
                   </div>
                 </div>

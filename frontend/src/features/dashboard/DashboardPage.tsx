@@ -10,6 +10,8 @@ import {
   Landmark,
   RefreshCw,
   Clock,
+  Banknote,
+  AlertTriangle,
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -60,6 +62,30 @@ export default function DashboardPage() {
       color: 'text-rose-500',
       bgColor: 'bg-rose-50 dark:bg-rose-950/40',
     },
+    {
+      title: 'Cartera Activa',
+      value: `$${Number(summary?.loanPortfolio?.activeBalance || 0).toFixed(2)}`,
+      detail: `${summary?.loanPortfolio?.activeCount || 0} crédito(s) vigentes`,
+      icon: Banknote,
+      color: 'text-amber-600',
+      bgColor: 'bg-amber-50 dark:bg-amber-950/40',
+    },
+    {
+      title: 'Cobros Préstamos Hoy',
+      value: `$${Number(summary?.loanPortfolio?.todayPaymentsTotal || 0).toFixed(2)}`,
+      detail: `${summary?.loanPortfolio?.todayPaymentsCount || 0} pago(s) recibidos`,
+      icon: Banknote,
+      color: 'text-teal-600',
+      bgColor: 'bg-teal-50 dark:bg-teal-950/40',
+    },
+    {
+      title: 'Cartera en Mora',
+      value: `$${Number(summary?.loanPortfolio?.overdueBalance || 0).toFixed(2)}`,
+      detail: `${summary?.loanPortfolio?.overdueCount || 0} crédito(s) vencidos`,
+      icon: AlertTriangle,
+      color: 'text-rose-600',
+      bgColor: 'bg-rose-50 dark:bg-rose-950/40',
+    },
   ];
 
   return (
@@ -94,7 +120,7 @@ export default function DashboardPage() {
       )}
 
       {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat, i) => (
           <Card key={i} className="relative overflow-hidden border-zinc-200 dark:border-zinc-800">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
