@@ -253,6 +253,8 @@ enum CashRegisterStatus {
 enum MovementType {
   DEPOSIT
   WITHDRAWAL
+  LOAN_DISBURSEMENT
+  LOAN_PAYMENT
 }
 
 model CashRegister {
@@ -283,8 +285,8 @@ model Movement {
   accountId      String       @map("account_id")
   account        Account      @relation(fields: [accountId], references: [id])
   
-  cashRegisterId String       @map("cash_register_id")
-  cashRegister   CashRegister @relation(fields: [cashRegisterId], references: [id])
+  cashRegisterId String?      @map("cash_register_id")
+  cashRegister   CashRegister? @relation(fields: [cashRegisterId], references: [id])
   
   userId         String       @map("user_id")
   user           User         @relation(fields: [userId], references: [id])

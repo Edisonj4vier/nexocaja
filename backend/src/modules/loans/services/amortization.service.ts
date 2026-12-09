@@ -180,4 +180,40 @@ export class AmortizationService {
   private formatDate(date: Date): string {
     return date.toISOString().split('T')[0];
   }
+
+  /**
+   * Computes accrued late fee (mora) on overdue principal after grace days.
+   */
+  calculateLateFee(params: {
+    pendingPrincipal: number;
+    dueDate: Date;
+    graceDays: number;
+    annualLateFeeRate: number;
+    asOfDate?: Date;
+  }): { daysPastDue: number; lateFee: number } {
+    const asOf = params.asOfDate ?? new Date();
+    const dueWithGrace = new Date(params.dueDate.getTime());
+    dueWithGrace.setDate(dueWithGrace.getDate() + params.graceDays);
+
+    const msPerDay = 1000 * 60 * 60 * 24;
+    const diffDays = Math.floor(
+      (asOf.setHours(0, 0, 0, 0) - dueWithGrace.setHours(0, 0, 0, 0)) / msPerDay,
+    );
+
+    if (diffDays <= 0 || params.pendingPrincipal <= 0 || params.annualLateFeeRate <= 0) {
+      return { daysPastDue: Math.max(0, diffDays), lateFee: 0 };
+    }
+
+    const fee = new Prisma.Decimal(params.pendingPrincipal)
+      .mul(params.annualLateFeeRate)
+      .div(100)
+      .div(365)
+      .mul(diffDays)
+      .toDecimalPlaces(2);
+
+    return {
+      daysPastDue: diffDays,
+      lateFee: fee.toNumber(),
+    };
+  }
 }

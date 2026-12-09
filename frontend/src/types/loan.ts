@@ -1,5 +1,15 @@
 export type AmortizationMethod = 'FRENCH' | 'GERMAN';
 export type LoanFrequency = 'MONTHLY' | 'BIWEEKLY' | 'WEEKLY';
+export type LoanStatus =
+  | 'PENDING_APPROVAL'
+  | 'APPROVED'
+  | 'ACTIVE'
+  | 'OVERDUE'
+  | 'PAID_OFF'
+  | 'REJECTED'
+  | 'CANCELLED';
+export type InstallmentStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'OVERDUE';
+export type LoanPaymentMethod = 'CASH' | 'ACCOUNT_DEBIT';
 
 export interface LoanProduct {
   id: string;
@@ -77,4 +87,169 @@ export interface CreateLoanProductPayload {
   defaultAmortizationMethod?: AmortizationMethod;
   minContributionRatio?: number;
   status?: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface LoanGuarantorInput {
+  clientId?: string;
+  fullName: string;
+  identificationNumber: string;
+  phone?: string;
+  relationship: string;
+  monthlyIncome?: number;
+}
+
+export interface CreateLoanPayload {
+  clientId: string;
+  productId: string;
+  disbursementAccountId?: string;
+  principalAmount: number;
+  termCount: number;
+  interestRate?: number;
+  amortizationMethod?: AmortizationMethod;
+  frequency?: LoanFrequency;
+  firstPaymentDate?: string;
+  purpose?: string;
+  observations?: string;
+  guarantors?: LoanGuarantorInput[];
+}
+
+export interface LoanInstallmentRecord {
+  id: string;
+  installmentNumber: number;
+  dueDate: string;
+  principalAmount: string | number;
+  interestAmount: string | number;
+  totalAmount: string | number;
+  remainingBalance: string | number;
+  paidPrincipal: string | number;
+  paidInterest: string | number;
+  paidLateFee: string | number;
+  lateFeeAmount: string | number;
+  status: InstallmentStatus;
+  paidAt?: string | null;
+}
+
+export interface LoanListItem {
+  id: string;
+  loanNumber: string;
+  principalAmount: string | number;
+  interestRate: string | number;
+  termCount: number;
+  frequency: LoanFrequency;
+  amortizationMethod: AmortizationMethod;
+  totalInterest: string | number;
+  totalPayable: string | number;
+  outstandingPrincipal: string | number;
+  status: LoanStatus;
+  requestedAt: string;
+  approvedAt?: string | null;
+  disbursedAt?: string | null;
+  client: {
+    id: string;
+    memberCode?: string | null;
+    firstName: string;
+    lastName: string;
+    identificationNumber: string;
+  };
+  product: {
+    id: string;
+    code: string;
+    name: string;
+  };
+  disbursementAccount?: {
+    id: string;
+    accountNumber: string;
+  } | null;
+}
+
+export interface LoanDetail extends LoanListItem {
+  purpose?: string | null;
+  observations?: string | null;
+  rejectionReason?: string | null;
+  firstPaymentDate?: string | null;
+  graceDays: number;
+  lateFeeRate: string | number;
+  client: LoanListItem['client'] & {
+    monthlyIncome?: string | number | null;
+    totalContributions: string | number;
+    accounts?: Array<{
+      id: string;
+      accountNumber: string;
+      balance: string | number;
+      status: string;
+      product?: { name: string; type: string };
+    }>;
+  };
+  product: LoanProduct;
+  disbursementAccount?: {
+    id: string;
+    accountNumber: string;
+    balance: string | number;
+    product?: { name: string };
+  } | null;
+  guarantors: Array<LoanGuarantorInput & { id: string }>;
+  installments: LoanInstallmentRecord[];
+  payments: Array<{
+    id: string;
+    receiptNumber: string;
+    paymentMethod: LoanPaymentMethod;
+    totalAmount: string | number;
+    principalPaid: string | number;
+    interestPaid: string | number;
+    lateFeePaid: string | number;
+    paymentDate: string;
+    observations?: string | null;
+    user?: { firstName: string; lastName: string };
+  }>;
+  createdBy?: { firstName: string; lastName: string } | null;
+  approvedBy?: { firstName: string; lastName: string } | null;
+  disbursedBy?: { firstName: string; lastName: string } | null;
+}
+
+export interface LoanListResponse {
+  data: LoanListItem[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  summary: {
+    activePortfolioBalance: number;
+    activeCount: number;
+    pendingApprovalCount: number;
+    overdueCount: number;
+  };
+}
+
+export interface DisburseLoanPayload {
+  disbursementAccountId?: string;
+  firstPaymentDate?: string;
+  observations?: string;
+}
+
+export interface PaymentQuote {
+  loanId: string;
+  loanNumber: string;
+  suggestedAmount: number;
+  totalLateFee: number;
+  totalPayoffAmount: number;
+  pendingInstallmentsCount: number;
+  nextInstallment: {
+    installmentId: string;
+    installmentNumber: number;
+    dueDate: string;
+    daysPastDue: number;
+    pendingPrincipal: number;
+    pendingInterest: number;
+    pendingLateFee: number;
+    pendingTotal: number;
+  } | null;
+}
+
+export interface CreateLoanPaymentPayload {
+  amount: number;
+  paymentMethod: LoanPaymentMethod;
+  accountId?: string;
+  observations?: string;
 }

@@ -3,7 +3,7 @@ import { Outlet, NavLink, Navigate, useNavigate, useLocation } from 'react-route
 import { useAuthStore } from '@/stores/auth.store';
 import { useUiStore, type ModuleType } from '@/stores/ui.store';
 import { Button } from '@/components/ui/button';
-import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, Grid, ArrowLeft, Sun, Moon, Calculator, Layers } from 'lucide-react';
+import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, Grid, ArrowLeft, Sun, Moon, Calculator, Layers, Banknote } from 'lucide-react';
 
 export default function MainLayout() {
   const { user, logout } = useAuthStore();
@@ -79,6 +79,7 @@ export default function MainLayout() {
     { name: 'Cuentas', icon: Wallet, path: '/app/accounts', module: 'ATENCION_CLIENTE', allowed: true },
     { name: 'Caja', icon: Landmark, path: '/app/cash-register', module: 'CAJAS', allowed: canOperateCash },
     { name: 'Movimientos', icon: ArrowRightLeft, path: '/app/movements', module: 'CAJAS', allowed: canOperateCash },
+    { name: 'Cartera', icon: Banknote, path: '/app/loans', module: 'PRESTAMOS', allowed: true },
     { name: 'Simulador', icon: Calculator, path: '/app/loans/simulator', module: 'PRESTAMOS', allowed: true },
     { name: 'Productos', icon: Layers, path: '/app/loans/products', module: 'PRESTAMOS', allowed: true },
     { name: 'Reportes', icon: FileText, path: '/app/reports', module: 'REPORTES', allowed: true },

@@ -453,7 +453,7 @@ export class ExportService {
 
   async generateTransactionVoucherPdf(voucher: {
     documentNumber: string;
-    type: 'DEPOSIT' | 'WITHDRAWAL';
+    type: 'DEPOSIT' | 'WITHDRAWAL' | 'LOAN_DISBURSEMENT' | 'LOAN_PAYMENT';
     amount: number;
     createdAt: Date | string;
     clientName: string;
@@ -485,10 +485,18 @@ export class ExportService {
       doc.on('error', reject);
 
       const width = 280;
-      const isDeposit = voucher.type === 'DEPOSIT';
+      const isCredit = voucher.type === 'DEPOSIT' || voucher.type === 'LOAN_DISBURSEMENT';
+      const titleText =
+        voucher.type === 'LOAN_DISBURSEMENT'
+          ? '¡Desembolso acreditado!'
+          : voucher.type === 'LOAN_PAYMENT'
+            ? '¡Débito por pago de cuota!'
+            : voucher.type === 'DEPOSIT'
+              ? '¡Depósito exitoso!'
+              : '¡Retiro exitoso!';
 
       // Header Bar
-      doc.rect(0, 0, width, 6).fill(isDeposit ? '#059669' : '#E11D48');
+      doc.rect(0, 0, width, 6).fill(isCredit ? '#059669' : '#E11D48');
 
       // Brand Logo / Title
       doc.fillColor('#0F172A').fontSize(14).font('Helvetica-Bold');
@@ -498,7 +506,7 @@ export class ExportService {
 
       // Circular Success Badge
       const circleY = 62;
-      doc.circle(width / 2, circleY, 15).fill(isDeposit ? '#059669' : '#E11D48');
+      doc.circle(width / 2, circleY, 15).fill(isCredit ? '#059669' : '#E11D48');
       doc.save();
       doc.lineWidth(2).strokeColor('#FFFFFF').lineCap('round').lineJoin('round');
       doc.moveTo(width / 2 - 5, circleY).lineTo(width / 2 - 1, circleY + 4).lineTo(width / 2 + 5, circleY - 4).stroke();
@@ -506,10 +514,10 @@ export class ExportService {
 
       // Title
       doc.fillColor('#0F172A').fontSize(11).font('Helvetica-Bold');
-      doc.text(isDeposit ? '¡Depósito exitoso!' : '¡Retiro exitoso!', 0, 84, { align: 'center', width });
+      doc.text(titleText, 0, 84, { align: 'center', width });
 
       // Big Amount
-      doc.fillColor(isDeposit ? '#059669' : '#E11D48').fontSize(22).font('Helvetica-Bold');
+      doc.fillColor(isCredit ? '#059669' : '#E11D48').fontSize(22).font('Helvetica-Bold');
       doc.text(`$${Number(voucher.amount).toFixed(2)}`, 0, 102, { align: 'center', width });
 
       // Socio & Date
@@ -640,5 +648,124 @@ export class ExportService {
 
       doc.page.margins.bottom = prevBottomMargin;
     }
+  }
+
+  async generateLoanPaymentVoucherPdf(voucher: {
+    receiptNumber: string;
+    loanNumber: string;
+    productName: string;
+    clientName: string;
+    clientDni?: string;
+    paymentMethod: string;
+    totalAmount: number;
+    principalPaid: number;
+    interestPaid: number;
+    lateFeePaid: number;
+    outstandingPrincipal: number;
+    paymentDate: Date | string;
+    cashierName: string;
+    observations?: string | null;
+  }): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const doc = new PDFDocument({
+        margin: 20,
+        size: [280, 520],
+        bufferPages: true,
+        info: {
+          Title: `Comprobante ${voucher.receiptNumber} - NexoCaja`,
+          Author: 'NexoCaja - Sistema de Caja Comunitaria',
+          Creator: 'NexoCaja Core Financiero',
+        },
+      });
+      const buffers: Buffer[] = [];
+
+      doc.on('data', buffers.push.bind(buffers));
+      doc.on('end', () => resolve(Buffer.concat(buffers)));
+      doc.on('error', reject);
+
+      const width = 280;
+      doc.rect(0, 0, width, 6).fill('#059669');
+
+      doc.fillColor('#0F172A').fontSize(14).font('Helvetica-Bold');
+      doc.text('NEXOCAJA', 0, 18, { align: 'center', width });
+      doc.fillColor('#64748B').fontSize(7.5).font('Helvetica');
+      doc.text('Comprobante de Pago de Crédito', 0, 34, { align: 'center', width });
+
+      doc.fillColor('#0F172A').fontSize(11).font('Helvetica-Bold');
+      doc.text('¡Pago de cuota exitoso!', 0, 62, { align: 'center', width });
+
+      doc.fillColor('#059669').fontSize(22).font('Helvetica-Bold');
+      doc.text(`$${Number(voucher.totalAmount).toFixed(2)}`, 0, 82, {
+        align: 'center',
+        width,
+      });
+
+      doc.fillColor('#334155').fontSize(9).font('Helvetica-Bold');
+      doc.text(voucher.clientName, 20, 114, { align: 'center', width: width - 40 });
+      doc.fillColor('#64748B').fontSize(7.5).font('Helvetica');
+      const formattedDate = new Date(voucher.paymentDate).toLocaleString('es-EC', {
+        timeZone: 'America/Guayaquil',
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      doc.text(formattedDate, 20, 130, { align: 'center', width: width - 40 });
+
+      let y = 158;
+      doc.moveTo(20, y).lineTo(width - 20, y).lineWidth(0.5).stroke('#CBD5E1');
+      y += 12;
+
+      const drawRow = (label: string, value: string, bold = false) => {
+        doc.fillColor('#64748B').fontSize(8).font('Helvetica').text(label, 20, y);
+        doc
+          .fillColor('#0F172A')
+          .fontSize(8.5)
+          .font(bold ? 'Helvetica-Bold' : 'Helvetica')
+          .text(value, 110, y, { width: width - 130, align: 'right' });
+        y += 17;
+      };
+
+      drawRow('N° Recibo:', voucher.receiptNumber, true);
+      drawRow('Préstamo:', voucher.loanNumber, true);
+      drawRow('Línea:', voucher.productName);
+      if (voucher.clientDni) drawRow('Cédula/RUC:', voucher.clientDni);
+      drawRow(
+        'Forma Pago:',
+        voucher.paymentMethod === 'CASH' ? 'Efectivo Ventanilla' : 'Débito a Cuenta',
+      );
+
+      y += 4;
+      doc.moveTo(20, y).lineTo(width - 20, y).lineWidth(0.5).stroke('#E2E8F0');
+      y += 10;
+
+      drawRow('Abono Capital:', `$${Number(voucher.principalPaid).toFixed(2)}`);
+      drawRow('Interés:', `$${Number(voucher.interestPaid).toFixed(2)}`);
+      drawRow('Mora:', `$${Number(voucher.lateFeePaid).toFixed(2)}`);
+      drawRow('Total Pagado:', `$${Number(voucher.totalAmount).toFixed(2)}`, true);
+      drawRow(
+        'Saldo Capital:',
+        `$${Number(voucher.outstandingPrincipal).toFixed(2)}`,
+        true,
+      );
+
+      y += 4;
+      doc.moveTo(20, y).lineTo(width - 20, y).lineWidth(0.5).stroke('#E2E8F0');
+      y += 10;
+      drawRow('Cajero:', voucher.cashierName);
+      if (voucher.observations) {
+        doc.fillColor('#64748B').fontSize(7.5).font('Helvetica').text(`Obs: ${voucher.observations}`, 20, y, {
+          width: width - 40,
+        });
+      }
+
+      doc
+        .fillColor('#94A3B8')
+        .fontSize(7)
+        .text('Documento oficial generado por NexoCaja', 20, 485, {
+          align: 'center',
+          width: width - 40,
+        });
+
+      doc.end();
+    });
   }
 }

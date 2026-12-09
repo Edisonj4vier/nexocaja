@@ -402,7 +402,7 @@ export default function ModulesHubPage() {
 
             {/* Card 3: Préstamos y Crédito */}
             <div
-              onClick={() => handleNavigate('PRESTAMOS', '/app/loans/simulator')}
+              onClick={() => handleNavigate('PRESTAMOS', '/app/loans')}
               className="group cursor-pointer bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-6 shadow-xs hover:shadow-lg hover:border-amber-400/80 dark:hover:border-amber-600 transition-all duration-300 flex flex-col justify-between"
             >
               <div>
@@ -411,7 +411,7 @@ export default function ModulesHubPage() {
                     <Calculator className="w-6 h-6" />
                   </div>
                   <Badge variant="outline" className="text-[11px] font-semibold text-amber-700 bg-amber-50/70 border-amber-200 dark:border-amber-800/60 dark:text-amber-400 dark:bg-amber-950/40">
-                    Fase 1 • Simulador
+                    Cartera & Simulador
                   </Badge>
                 </div>
 
@@ -419,7 +419,7 @@ export default function ModulesHubPage() {
                   Préstamos y Crédito
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-                  Simulador de crédito, tablas de amortización (Francés y Alemán), líneas de crédito y exportación oficial.
+                  Solicitudes de crédito, aprobación, desembolso a cuenta, simulador y tablas de amortización.
                 </p>
 
                 <div className="grid grid-cols-2 gap-2 mt-5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
@@ -443,7 +443,7 @@ export default function ModulesHubPage() {
               </div>
 
               <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-amber-600 group-hover:translate-x-1 transition-transform">
-                <span>Abrir Simulador y Productos</span>
+                <span>Gestionar Cartera y Simulador</span>
               </div>
             </div>
 

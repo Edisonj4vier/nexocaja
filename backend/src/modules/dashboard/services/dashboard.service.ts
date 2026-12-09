@@ -44,6 +44,7 @@ export class DashboardService {
         },
         include: {
           movements: true,
+          loanPayments: true,
         },
       }),
       this.prisma.movement.findMany({
@@ -76,7 +77,10 @@ export class DashboardService {
       const withdrawals = currentCashRegister.movements
         .filter((m) => m.type === 'WITHDRAWAL')
         .reduce((sum, m) => sum + Number(m.amount), 0);
-      cashRegisterBalance = opening + deposits - withdrawals;
+      const loanPaymentsCash = (currentCashRegister.loanPayments ?? [])
+        .filter((p) => p.paymentMethod === 'CASH')
+        .reduce((sum, p) => sum + Number(p.totalAmount), 0);
+      cashRegisterBalance = opening + deposits + loanPaymentsCash - withdrawals;
     }
 
     return {
