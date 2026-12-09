@@ -20,6 +20,7 @@ import {
   TrendingUp,
   TrendingDown,
   CheckCircle2,
+  Calculator,
 } from 'lucide-react';
 
 export default function ModulesHubPage() {
@@ -399,7 +400,54 @@ export default function ModulesHubPage() {
             </div>
             )}
 
-            {/* Card 3: Reportes y Auditoría */}
+            {/* Card 3: Préstamos y Crédito */}
+            <div
+              onClick={() => handleNavigate('PRESTAMOS', '/app/loans/simulator')}
+              className="group cursor-pointer bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-6 shadow-xs hover:shadow-lg hover:border-amber-400/80 dark:hover:border-amber-600 transition-all duration-300 flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-start justify-between mb-4">
+                  <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/70 border border-amber-100 dark:border-amber-800/80 flex items-center justify-center text-amber-600 group-hover:scale-110 group-hover:bg-amber-600 group-hover:text-white transition-all duration-300 shadow-xs">
+                    <Calculator className="w-6 h-6" />
+                  </div>
+                  <Badge variant="outline" className="text-[11px] font-semibold text-amber-700 bg-amber-50/70 border-amber-200 dark:border-amber-800/60 dark:text-amber-400 dark:bg-amber-950/40">
+                    Fase 1 • Simulador
+                  </Badge>
+                </div>
+
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-amber-600 transition-colors">
+                  Préstamos y Crédito
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
+                  Simulador de crédito, tablas de amortización (Francés y Alemán), líneas de crédito y exportación oficial.
+                </p>
+
+                <div className="grid grid-cols-2 gap-2 mt-5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
+                  <div>
+                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
+                      Sistemas
+                    </span>
+                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
+                      Francés / Alemán
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
+                      Exportación
+                    </span>
+                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
+                      PDF & Excel
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-amber-600 group-hover:translate-x-1 transition-transform">
+                <span>Abrir Simulador y Productos</span>
+              </div>
+            </div>
+
+            {/* Card 4: Reportes y Auditoría */}
             <div
               onClick={() => handleNavigate('REPORTES', '/app/reports')}
               className="group cursor-pointer bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-6 shadow-xs hover:shadow-lg hover:border-blue-400/80 dark:hover:border-blue-600 transition-all duration-300 flex flex-col justify-between"

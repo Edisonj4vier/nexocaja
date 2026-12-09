@@ -50,6 +50,10 @@ model User {
   clientsUpdated  Client[]       @relation("ClientUpdatedBy")
   accountsCreated Account[]      @relation("AccountCreatedBy")
   accountsUpdated Account[]      @relation("AccountUpdatedBy")
+  loansCreated    Loan[]         @relation("LoanCreatedBy")
+  loansApproved   Loan[]         @relation("LoanApprovedBy")
+  loansDisbursed  Loan[]         @relation("LoanDisbursedBy")
+  loanPayments    LoanPayment[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -138,6 +142,8 @@ model Client {
   updatedAt            DateTime     @updatedAt @map("updated_at")
 
   accounts             Account[]
+  loans                Loan[]
+  guarantees           LoanGuarantor[]
 
   @@index([identificationNumber])
   @@index([memberCode])
@@ -215,6 +221,7 @@ model Account {
 
   movements     Movement[]
   beneficiaries Beneficiary[]
+  disbursedLoans Loan[]
 
   @@index([clientId])
   @@index([accountNumber])
@@ -260,6 +267,8 @@ model CashRegister {
   observations   String?
 
   movements      Movement[]
+  disbursedLoans Loan[]
+  loanPayments   LoanPayment[]
 
   @@index([userId])
   @@index([openedAt])
@@ -287,4 +296,215 @@ model Movement {
   @@index([cashRegisterId])
   @@index([createdAt])
   @@map("movements")
+}
+
+// ==========================================
+// MÓDULO DE PRÉSTAMOS (LOANS)
+// ==========================================
+
+enum AmortizationMethod {
+  FRENCH
+  GERMAN
+}
+
+enum LoanFrequency {
+  MONTHLY
+  BIWEEKLY
+  WEEKLY
+}
+
+enum LoanStatus {
+  PENDING_APPROVAL
+  APPROVED
+  ACTIVE
+  OVERDUE
+  PAID_OFF
+  REJECTED
+  CANCELLED
+}
+
+enum DisbursementMethod {
+  ACCOUNT_CREDIT
+  CASH
+}
+
+enum InstallmentStatus {
+  PENDING
+  PARTIAL
+  PAID
+  OVERDUE
+}
+
+enum LoanPaymentMethod {
+  CASH
+  ACCOUNT_DEBIT
+}
+
+model LoanProduct {
+  id                       String             @id @default(uuid())
+  code                     String             @unique
+  name                     String
+  description              String?
+  minAmount                Decimal            @map("min_amount") @db.Decimal(12, 2)
+  maxAmount                Decimal            @map("max_amount") @db.Decimal(12, 2)
+  minTermMonths            Int                @map("min_term_months")
+  maxTermMonths            Int                @map("max_term_months")
+  interestRate             Decimal            @map("interest_rate") @db.Decimal(5, 2)
+  lateFeeRate              Decimal            @default(0) @map("late_fee_rate") @db.Decimal(5, 2)
+  graceDays                Int                @default(0) @map("grace_days")
+  defaultAmortizationMethod AmortizationMethod @default(FRENCH) @map("default_amortization_method")
+  minContributionRatio     Decimal            @default(0) @map("min_contribution_ratio") @db.Decimal(5, 2)
+  status                   ProductStatus      @default(ACTIVE)
+
+  loans Loan[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("loan_products")
+}
+
+model Loan {
+  id                         String             @id @default(uuid())
+  loanNumber                 String             @unique @map("loan_number")
+  clientId                   String             @map("client_id")
+  client                     Client             @relation(fields: [clientId], references: [id])
+  productId                  String             @map("product_id")
+  product                    LoanProduct        @relation(fields: [productId], references: [id])
+  disbursementAccountId      String?            @map("disbursement_account_id")
+  disbursementAccount        Account?           @relation(fields: [disbursementAccountId], references: [id])
+  disbursementCashRegisterId String?            @map("disbursement_cash_register_id")
+  disbursementCashRegister   CashRegister?      @relation(fields: [disbursementCashRegisterId], references: [id])
+
+  principalAmount      Decimal            @map("principal_amount") @db.Decimal(12, 2)
+  interestRate         Decimal            @map("interest_rate") @db.Decimal(5, 2)
+  lateFeeRate          Decimal            @default(0) @map("late_fee_rate") @db.Decimal(5, 2)
+  graceDays            Int                @default(0) @map("grace_days")
+  termCount            Int                @map("term_count")
+  frequency            LoanFrequency      @default(MONTHLY)
+  amortizationMethod   AmortizationMethod @default(FRENCH) @map("amortization_method")
+  totalInterest        Decimal            @map("total_interest") @db.Decimal(12, 2)
+  totalPayable         Decimal            @map("total_payable") @db.Decimal(12, 2)
+  outstandingPrincipal Decimal            @map("outstanding_principal") @db.Decimal(12, 2)
+
+  disbursementMethod DisbursementMethod @default(ACCOUNT_CREDIT) @map("disbursement_method")
+  purpose            String?
+  observations       String?
+  status             LoanStatus         @default(PENDING_APPROVAL)
+  rejectionReason    String?            @map("rejection_reason")
+
+  requestedAt      DateTime  @default(now()) @map("requested_at")
+  approvedAt       DateTime? @map("approved_at")
+  approvedById     String?   @map("approved_by_id")
+  approvedBy       User?     @relation("LoanApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  disbursedAt      DateTime? @map("disbursed_at")
+  disbursedById    String?   @map("disbursed_by_id")
+  disbursedBy      User?     @relation("LoanDisbursedBy", fields: [disbursedById], references: [id], onDelete: SetNull)
+  firstPaymentDate DateTime? @map("first_payment_date")
+  closedAt         DateTime? @map("closed_at")
+  createdById      String?   @map("created_by_id")
+  createdBy        User?     @relation("LoanCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  installments LoanInstallment[]
+  payments     LoanPayment[]
+  guarantors   LoanGuarantor[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([clientId])
+  @@index([productId])
+  @@index([status])
+  @@index([loanNumber])
+  @@map("loans")
+}
+
+model LoanInstallment {
+  id                String            @id @default(uuid())
+  loanId            String            @map("loan_id")
+  loan              Loan              @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  installmentNumber Int               @map("installment_number")
+  dueDate           DateTime          @map("due_date")
+  principalAmount   Decimal           @map("principal_amount") @db.Decimal(12, 2)
+  interestAmount    Decimal           @map("interest_amount") @db.Decimal(12, 2)
+  totalAmount       Decimal           @map("total_amount") @db.Decimal(12, 2)
+  remainingBalance  Decimal           @map("remaining_balance") @db.Decimal(12, 2)
+  paidPrincipal     Decimal           @default(0) @map("paid_principal") @db.Decimal(12, 2)
+  paidInterest      Decimal           @default(0) @map("paid_interest") @db.Decimal(12, 2)
+  paidLateFee       Decimal           @default(0) @map("paid_late_fee") @db.Decimal(12, 2)
+  lateFeeAmount     Decimal           @default(0) @map("late_fee_amount") @db.Decimal(12, 2)
+  status            InstallmentStatus @default(PENDING)
+  paidAt            DateTime?         @map("paid_at")
+
+  allocations LoanPaymentAllocation[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([loanId, installmentNumber])
+  @@index([loanId])
+  @@index([dueDate])
+  @@index([status])
+  @@map("loan_installments")
+}
+
+model LoanPayment {
+  id             String            @id @default(uuid())
+  receiptNumber  String            @unique @map("receipt_number")
+  loanId         String            @map("loan_id")
+  loan           Loan              @relation(fields: [loanId], references: [id])
+  cashRegisterId String?           @map("cash_register_id")
+  cashRegister   CashRegister?     @relation(fields: [cashRegisterId], references: [id])
+  userId         String            @map("user_id")
+  user           User              @relation(fields: [userId], references: [id])
+  paymentMethod  LoanPaymentMethod @default(CASH) @map("payment_method")
+  totalAmount    Decimal           @map("total_amount") @db.Decimal(12, 2)
+  principalPaid  Decimal           @map("principal_paid") @db.Decimal(12, 2)
+  interestPaid   Decimal           @map("interest_paid") @db.Decimal(12, 2)
+  lateFeePaid    Decimal           @default(0) @map("late_fee_paid") @db.Decimal(12, 2)
+  paymentDate    DateTime          @default(now()) @map("payment_date")
+  observations   String?
+
+  allocations LoanPaymentAllocation[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([loanId])
+  @@index([cashRegisterId])
+  @@index([paymentDate])
+  @@map("loan_payments")
+}
+
+model LoanPaymentAllocation {
+  id              String          @id @default(uuid())
+  paymentId       String          @map("payment_id")
+  payment         LoanPayment     @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  installmentId   String          @map("installment_id")
+  installment     LoanInstallment @relation(fields: [installmentId], references: [id], onDelete: Cascade)
+  principalAmount Decimal         @default(0) @map("principal_amount") @db.Decimal(12, 2)
+  interestAmount  Decimal         @default(0) @map("interest_amount") @db.Decimal(12, 2)
+  lateFeeAmount   Decimal         @default(0) @map("late_fee_amount") @db.Decimal(12, 2)
+
+  @@index([paymentId])
+  @@index([installmentId])
+  @@map("loan_payment_allocations")
+}
+
+model LoanGuarantor {
+  id                   String   @id @default(uuid())
+  loanId               String   @map("loan_id")
+  loan                 Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  clientId             String?  @map("client_id")
+  client               Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  fullName             String   @map("full_name")
+  identificationNumber String   @map("identification_number")
+  phone                String?
+  relationship         String
+  monthlyIncome        Decimal? @map("monthly_income") @db.Decimal(12, 2)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([loanId])
+  @@map("loan_guarantors")
 }

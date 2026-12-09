@@ -3,7 +3,7 @@ import { Outlet, NavLink, Navigate, useNavigate, useLocation } from 'react-route
 import { useAuthStore } from '@/stores/auth.store';
 import { useUiStore, type ModuleType } from '@/stores/ui.store';
 import { Button } from '@/components/ui/button';
-import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, Grid, ArrowLeft, Sun, Moon } from 'lucide-react';
+import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, Grid, ArrowLeft, Sun, Moon, Calculator, Layers } from 'lucide-react';
 
 export default function MainLayout() {
   const { user, logout } = useAuthStore();
@@ -44,6 +44,7 @@ export default function MainLayout() {
     const path = location.pathname;
     if (path.startsWith('/app/clients') || path.startsWith('/app/accounts')) return 'ATENCION_CLIENTE';
     if (path.startsWith('/app/cash-register') || path.startsWith('/app/movements')) return 'CAJAS';
+    if (path.startsWith('/app/loans')) return 'PRESTAMOS';
     if (path.startsWith('/app/users')) return 'ADMINISTRACION';
     if (path.startsWith('/app/reports')) return 'REPORTES';
     if (path.startsWith('/app/dashboard')) return 'DASHBOARD';
@@ -78,6 +79,8 @@ export default function MainLayout() {
     { name: 'Cuentas', icon: Wallet, path: '/app/accounts', module: 'ATENCION_CLIENTE', allowed: true },
     { name: 'Caja', icon: Landmark, path: '/app/cash-register', module: 'CAJAS', allowed: canOperateCash },
     { name: 'Movimientos', icon: ArrowRightLeft, path: '/app/movements', module: 'CAJAS', allowed: canOperateCash },
+    { name: 'Simulador', icon: Calculator, path: '/app/loans/simulator', module: 'PRESTAMOS', allowed: true },
+    { name: 'Productos', icon: Layers, path: '/app/loans/products', module: 'PRESTAMOS', allowed: true },
     { name: 'Reportes', icon: FileText, path: '/app/reports', module: 'REPORTES', allowed: true },
   ].filter((item) => item.allowed && item.module === effectiveModule);
 
@@ -86,6 +89,7 @@ export default function MainLayout() {
     'DASHBOARD': 'Visión Global',
     'ATENCION_CLIENTE': 'Atención al Cliente',
     'CAJAS': 'Cajas y Operaciones',
+    'PRESTAMOS': 'Préstamos y Crédito',
     'ADMINISTRACION': 'Administración',
     'REPORTES': 'Reportes',
   };
