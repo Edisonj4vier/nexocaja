@@ -23,6 +23,7 @@ import type {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/ui/currency-input';
 import { Label } from '@/components/ui/label';
 import {
   Dialog,
@@ -735,13 +736,11 @@ export default function LoanDetailPage() {
 
             <div className="space-y-1.5">
               <Label>Monto a Pagar (USD)</Label>
-              <Input
-                type="number"
-                step="0.01"
+              <CurrencyInput
                 required
-                className="font-mono rounded-lg"
+                className="rounded-lg"
                 value={paymentAmount}
-                onChange={(e) => setPaymentAmount(e.target.value)}
+                onValueChange={(val) => setPaymentAmount(val === '' ? '' : String(val))}
               />
               <p className="text-[11px] text-slate-400">
                 Prelación automática: 1. Mora → 2. Interés → 3. Capital.

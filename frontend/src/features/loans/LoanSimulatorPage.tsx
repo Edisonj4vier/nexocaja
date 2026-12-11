@@ -21,6 +21,7 @@ import type {
 } from '@/types/loan';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/ui/currency-input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -306,12 +307,15 @@ export default function LoanSimulatorPage() {
             {/* Principal Amount */}
             <div className="space-y-1.5">
               <Label htmlFor="principalAmount">Monto Solicitado (USD)</Label>
-              <Input
+              <CurrencyInput
                 id="principalAmount"
-                type="number"
-                step="0.01"
-                className="font-mono rounded-lg"
-                {...form.register('principalAmount')}
+                className="rounded-lg"
+                value={form.watch('principalAmount')}
+                onValueChange={(val) =>
+                  form.setValue('principalAmount', val === '' ? 0 : val, {
+                    shouldValidate: true,
+                  })
+                }
               />
               {form.formState.errors.principalAmount && (
                 <p className="text-xs text-rose-600">

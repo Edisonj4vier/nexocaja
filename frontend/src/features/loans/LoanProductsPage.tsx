@@ -7,6 +7,7 @@ import { useLoans } from './hooks/useLoans';
 import type { AmortizationMethod, LoanProduct } from '@/types/loan';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/ui/currency-input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -323,22 +324,28 @@ export default function LoanProductsPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="minAmount">Monto Mínimo ($)</Label>
-                <Input
+                <CurrencyInput
                   id="minAmount"
-                  type="number"
-                  step="0.01"
-                  className="font-mono rounded-lg"
-                  {...form.register('minAmount')}
+                  className="rounded-lg"
+                  value={form.watch('minAmount')}
+                  onValueChange={(val) =>
+                    form.setValue('minAmount', val === '' ? 0 : val, {
+                      shouldValidate: true,
+                    })
+                  }
                 />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="maxAmount">Monto Máximo ($)</Label>
-                <Input
+                <CurrencyInput
                   id="maxAmount"
-                  type="number"
-                  step="0.01"
-                  className="font-mono rounded-lg"
-                  {...form.register('maxAmount')}
+                  className="rounded-lg"
+                  value={form.watch('maxAmount')}
+                  onValueChange={(val) =>
+                    form.setValue('maxAmount', val === '' ? 0 : val, {
+                      shouldValidate: true,
+                    })
+                  }
                 />
               </div>
             </div>

@@ -22,6 +22,7 @@ import type {
 } from '@/types/loan';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/ui/currency-input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -444,12 +445,10 @@ export default function LoanRequestPage() {
 
             <div className="space-y-1.5">
               <Label>Monto Solicitado (USD)</Label>
-              <Input
-                type="number"
-                step="0.01"
-                className="font-mono rounded-lg"
+              <CurrencyInput
+                className="rounded-lg"
                 value={principalAmount}
-                onChange={(e) => setPrincipalAmount(Number(e.target.value))}
+                onValueChange={(val) => setPrincipalAmount(val === '' ? 0 : val)}
               />
               {selectedProduct && (
                 <p className="text-[11px] text-slate-400">
