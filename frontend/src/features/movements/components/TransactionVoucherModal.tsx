@@ -36,8 +36,15 @@ export const TransactionVoucherModal: React.FC<TransactionVoucherModalProps> = (
 
   if (!voucher) return null;
 
-  const isDeposit = voucher.type === 'DEPOSIT';
-  const operationTitle = isDeposit ? '¡Depósito exitoso!' : '¡Retiro exitoso!';
+  const isDeposit = voucher.type === 'DEPOSIT' || voucher.type === 'LOAN_DISBURSEMENT';
+  const operationTitle =
+    voucher.type === 'LOAN_DISBURSEMENT'
+      ? '¡Desembolso acreditado!'
+      : voucher.type === 'LOAN_PAYMENT'
+        ? '¡Débito por pago de cuota!'
+        : isDeposit
+          ? '¡Depósito exitoso!'
+          : '¡Retiro exitoso!';
 
   const formattedDate = new Date(voucher.createdAt).toLocaleDateString('es-EC', {
     timeZone: 'America/Guayaquil',

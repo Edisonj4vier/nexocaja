@@ -11,6 +11,11 @@ import AccountDetailPage from '@/features/accounts/AccountDetailPage';
 import CashRegisterPage from '@/features/cash-register/CashRegisterPage';
 import MovementsPage from '@/features/movements/MovementsPage';
 import ReportsPage from '@/features/reports/ReportsPage';
+import LoanSimulatorPage from '@/features/loans/LoanSimulatorPage';
+import LoanProductsPage from '@/features/loans/LoanProductsPage';
+import LoansPage from '@/features/loans/LoansPage';
+import LoanRequestPage from '@/features/loans/LoanRequestPage';
+import LoanDetailPage from '@/features/loans/LoanDetailPage';
 import MainLayout from '@/components/layout/MainLayout';
 import { useAuthStore } from '@/stores/auth.store';
 
@@ -70,6 +75,11 @@ export default function AppRoutes() {
         <Route path="accounts/:id" element={<AccountDetailPage />} />
         <Route path="cash-register" element={<CashRegisterPage />} />
         <Route path="movements" element={<MovementsPage />} />
+        <Route path="loans" element={<LoansPage />} />
+        <Route path="loans/new" element={<LoanRequestPage />} />
+        <Route path="loans/simulator" element={<LoanSimulatorPage />} />
+        <Route path="loans/products" element={<LoanProductsPage />} />
+        <Route path="loans/:id" element={<LoanDetailPage />} />
         <Route path="reports" element={<ReportsPage />} />
       </Route>
 
@@ -80,6 +90,7 @@ export default function AppRoutes() {
       <Route path="/accounts" element={<Navigate to="/app/accounts" replace />} />
       <Route path="/cash-register" element={<Navigate to="/app/cash-register" replace />} />
       <Route path="/movements" element={<Navigate to="/app/movements" replace />} />
+      <Route path="/loans" element={<Navigate to="/app/loans" replace />} />
       <Route path="/reports" element={<Navigate to="/app/reports" replace />} />
 
       <Route path="*" element={<Navigate to="/" replace />} />

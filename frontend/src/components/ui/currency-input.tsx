@@ -46,12 +46,29 @@ export const CurrencyInput = React.forwardRef<HTMLInputElement, CurrencyInputPro
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       const inputEl = e.target;
       const raw = inputEl.value;
+
+      // If user deleted the last integer digit leaving only ".00", clear the field
+      if (!raw || raw === '.00' || raw === ',00') {
+        setDisplayValue('');
+        onValueChange('');
+        return;
+      }
+
       const selectionEnd = inputEl.selectionEnd ?? raw.length;
       const digitsBeforeCaret = raw
         .slice(0, selectionEnd)
         .replace(/[^0-9.]/g, '').length;
 
-      const formatted = formatCurrencyInput(raw);
+      const baseFormatted = formatCurrencyInput(raw);
+      let formatted = '';
+      if (baseFormatted) {
+        if (baseFormatted.includes('.')) {
+          const [intPart, decPart = ''] = baseFormatted.split('.');
+          formatted = `${intPart}.${decPart.padEnd(2, '0')}`;
+        } else {
+          formatted = `${baseFormatted}.00`;
+        }
+      }
       const numeric = parseCurrencyInput(formatted);
 
       setDisplayValue(formatted);
@@ -78,6 +95,15 @@ export const CurrencyInput = React.forwardRef<HTMLInputElement, CurrencyInputPro
           // Ignore if input is no longer selectable
         }
       });
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if ((e.key === '.' || e.key === ',') && displayValue.includes('.')) {
+        e.preventDefault();
+        const dotIndex = displayValue.indexOf('.');
+        e.currentTarget.setSelectionRange(dotIndex + 1, displayValue.length);
+      }
+      props.onKeyDown?.(e);
     };
 
     const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -109,6 +135,7 @@ export const CurrencyInput = React.forwardRef<HTMLInputElement, CurrencyInputPro
           placeholder={placeholder}
           value={displayValue}
           onChange={handleChange}
+          onKeyDown={handleKeyDown}
           onFocus={handleFocus}
           onBlur={handleBlur}
           className={cn(

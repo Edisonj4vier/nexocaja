@@ -38,6 +38,7 @@ export class CashRegistersService {
         where: { userId, status: 'OPEN' },
         include: {
           movements: true,
+          loanPayments: true,
         },
       });
 
@@ -60,8 +61,17 @@ export class CashRegistersService {
         }
       }
 
+      const totalLoanPayments = (activeRegister.loanPayments ?? []).reduce(
+        (sum, p) =>
+          p.paymentMethod === 'CASH'
+            ? sum.plus(new Prisma.Decimal(p.totalAmount))
+            : sum,
+        new Prisma.Decimal(0),
+      );
+
       const closingBalance = openingBalance
         .plus(totalDeposits)
+        .plus(totalLoanPayments)
         .minus(totalWithdrawals)
         .toDecimalPlaces(2);
 

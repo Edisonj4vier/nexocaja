@@ -24,11 +24,19 @@ import {
   Loader2,
   Calendar,
   RotateCcw,
+  Banknote,
+  AlertTriangle,
 } from 'lucide-react';
 import api from '@/lib/axios';
 import { printPdf } from '@/lib/print-pdf';
 
-type ReportType = 'movements' | 'clients' | 'accounts' | 'cash-registers';
+type ReportType =
+  | 'movements'
+  | 'clients'
+  | 'accounts'
+  | 'cash-registers'
+  | 'loans'
+  | 'loan-delinquency';
 
 export default function ReportsPage() {
   const [selectedReport, setSelectedReport] = useState<ReportType>('movements');
@@ -140,6 +148,18 @@ export default function ReportsPage() {
       label: 'Cajas',
       icon: Landmark,
       desc: 'Arqueos y cierres diarios',
+    },
+    {
+      id: 'loans' as ReportType,
+      label: 'Cartera Préstamos',
+      icon: Banknote,
+      desc: 'Créditos otorgados y saldos',
+    },
+    {
+      id: 'loan-delinquency' as ReportType,
+      label: 'Morosidad',
+      icon: AlertTriangle,
+      desc: 'Cartera vencida por tramos',
     },
   ];
 
@@ -430,19 +450,19 @@ export default function ReportsPage() {
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                         >
                           <td className="px-4 py-3">
-                            {row.type === 'DEPOSIT' ? (
+                            {row.type === 'DEPOSIT' || row.type === 'LOAN_DISBURSEMENT' ? (
                               <Badge className="bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200">
-                                Depósito
+                                {row.type === 'LOAN_DISBURSEMENT' ? 'Desembolso' : 'Depósito'}
                               </Badge>
                             ) : (
                               <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200">
-                                Retiro
+                                {row.type === 'LOAN_PAYMENT' ? 'Pago Cuota' : 'Retiro'}
                               </Badge>
                             )}
                           </td>
                           <td
                             className={`px-4 py-3 font-bold ${
-                              row.type === 'DEPOSIT'
+                              row.type === 'DEPOSIT' || row.type === 'LOAN_DISBURSEMENT'
                                 ? 'text-green-600'
                                 : 'text-rose-600'
                             }`}
@@ -634,6 +654,103 @@ export default function ReportsPage() {
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
                             {row.observations || '-'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </>
+                )}
+                {/* 5. Loans Report */}
+                {selectedReport === 'loans' && (
+                  <>
+                    <thead className="text-xs text-zinc-500 uppercase bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
+                      <tr>
+                        <th className="px-4 py-3">N° Préstamo</th>
+                        <th className="px-4 py-3">Socio</th>
+                        <th className="px-4 py-3">Línea</th>
+                        <th className="px-4 py-3 text-right">Monto</th>
+                        <th className="px-4 py-3 text-right">Saldo Capital</th>
+                        <th className="px-4 py-3 text-center">Tasa / Cuotas</th>
+                        <th className="px-4 py-3 text-center">Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                      {reportData.data.map((row: any) => (
+                        <tr
+                          key={row.id}
+                          className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
+                        >
+                          <td className="px-4 py-3 font-mono text-xs font-semibold">
+                            {row.loanNumber}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div>{row.clientName}</div>
+                            <div className="font-mono text-xs text-zinc-500">
+                              {row.clientDni}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-xs">{row.productName}</td>
+                          <td className="px-4 py-3 text-right font-mono">
+                            ${row.principalAmount}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-bold text-emerald-600">
+                            ${row.outstandingPrincipal}
+                          </td>
+                          <td className="px-4 py-3 text-center font-mono text-xs">
+                            {row.interestRate} • {row.termCount}c
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <Badge variant="outline">{row.status}</Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </>
+                )}
+
+                {/* 6. Loan Delinquency Report */}
+                {selectedReport === 'loan-delinquency' && (
+                  <>
+                    <thead className="text-xs text-zinc-500 uppercase bg-zinc-50 dark:bg-zinc-800/50 border-b border-zinc-200 dark:border-zinc-800">
+                      <tr>
+                        <th className="px-4 py-3">N° Préstamo</th>
+                        <th className="px-4 py-3">Socio</th>
+                        <th className="px-4 py-3">Línea</th>
+                        <th className="px-4 py-3 text-right">Saldo Capital</th>
+                        <th className="px-4 py-3 text-center">Cuotas Venc.</th>
+                        <th className="px-4 py-3 text-center">Días Mora</th>
+                        <th className="px-4 py-3 text-center">Tramo</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                      {reportData.data.map((row: any) => (
+                        <tr
+                          key={row.id}
+                          className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
+                        >
+                          <td className="px-4 py-3 font-mono text-xs font-semibold">
+                            {row.loanNumber}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div>{row.clientName}</div>
+                            <div className="font-mono text-xs text-zinc-500">
+                              {row.clientDni}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-xs">{row.productName}</td>
+                          <td className="px-4 py-3 text-right font-mono font-bold text-rose-600">
+                            ${row.outstandingPrincipal}
+                          </td>
+                          <td className="px-4 py-3 text-center font-mono">
+                            {row.overdueInstallments}
+                          </td>
+                          <td className="px-4 py-3 text-center font-mono font-semibold text-rose-600">
+                            {row.daysPastDue} días
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200">
+                              {row.bucket}
+                            </Badge>
                           </td>
                         </tr>
                       ))}
