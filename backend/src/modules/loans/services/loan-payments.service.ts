@@ -69,6 +69,9 @@ export class LoanPaymentsService {
     const installmentsQuote = loan.installments.map((inst) => {
       const remPrincipal = new Prisma.Decimal(inst.principalAmount).minus(inst.paidPrincipal);
       const remInterest = new Prisma.Decimal(inst.interestAmount).minus(inst.paidInterest);
+      const remProgrammedSavings = new Prisma.Decimal(
+        (inst as any).programmedSavingsAmount ?? 0,
+      ).minus((inst as any).paidProgrammedSavings ?? 0);
       const { daysPastDue, lateFee } = this.amortizationService.calculateLateFee({
         pendingPrincipal: remPrincipal.toNumber(),
         dueDate: inst.dueDate,
@@ -86,7 +89,10 @@ export class LoanPaymentsService {
         effectiveLateFee.minus(inst.paidLateFee),
       );
 
-      const instPendingTotal = remLateFee.plus(remInterest).plus(remPrincipal);
+      const instPendingTotal = remLateFee
+        .plus(remInterest)
+        .plus(remProgrammedSavings)
+        .plus(remPrincipal);
       totalPayoffAmount = totalPayoffAmount.plus(instPendingTotal);
       totalLateFee = totalLateFee.plus(remLateFee);
       if (daysPastDue > 0) {
@@ -100,9 +106,19 @@ export class LoanPaymentsService {
         daysPastDue,
         pendingPrincipal: remPrincipal.toNumber(),
         pendingInterest: remInterest.toNumber(),
+        pendingProgrammedSavings: remProgrammedSavings.toNumber(),
         pendingLateFee: remLateFee.toNumber(),
         pendingTotal: instPendingTotal.toNumber(),
       };
+    });
+
+    const programmedSavingsAccount = await this.prisma.account.findFirst({
+      where: {
+        clientId: loan.clientId,
+        status: AccountStatus.ACTIVE,
+        product: { type: ProductType.PROGRAMMED_SAVINGS },
+      },
+      select: { id: true, accountNumber: true },
     });
 
     const nextInstallment = installmentsQuote[0] ?? null;
@@ -119,6 +135,10 @@ export class LoanPaymentsService {
       totalPayoffAmount: totalPayoffAmount.toNumber(),
       nextInstallment,
       pendingInstallmentsCount: installmentsQuote.length,
+      hasProgrammedSavingsAccount: Boolean(programmedSavingsAccount),
+      programmedSavingsReminder: !programmedSavingsAccount
+        ? 'El socio no posee una cuenta de Ahorro Programado activa; al cobrar se generará un recordatorio.'
+        : null,
     };
   }
 
@@ -219,17 +239,19 @@ export class LoanPaymentsService {
         });
       }
 
-      // Waterfall allocation: Horizontal (oldest installment first) -> Vertical (LateFee -> Interest -> Principal)
+      // Waterfall allocation: Horizontal (oldest installment first) -> Vertical (LateFee -> Interest -> ProgrammedSavings -> Principal)
       const now = new Date();
       let remainingPayment = paymentAmountDec;
       let totalPrincipalPaid = new Prisma.Decimal(0);
       let totalInterestPaid = new Prisma.Decimal(0);
+      let totalProgrammedSavingsPaid = new Prisma.Decimal(0);
       let totalLateFeePaid = new Prisma.Decimal(0);
 
       const allocationsToCreate: Array<{
         installmentId: string;
         principalAmount: Prisma.Decimal;
         interestAmount: Prisma.Decimal;
+        programmedSavingsAmount: Prisma.Decimal;
         lateFeeAmount: Prisma.Decimal;
       }> = [];
 
@@ -241,6 +263,16 @@ export class LoanPaymentsService {
         );
         const remInterest = new Prisma.Decimal(inst.interestAmount).minus(
           inst.paidInterest,
+        );
+        const instProgrammedSavings = new Prisma.Decimal(
+          (inst as any).programmedSavingsAmount ?? 0,
+        );
+        const paidProgrammedSavings = new Prisma.Decimal(
+          (inst as any).paidProgrammedSavings ?? 0,
+        );
+        const remProgrammedSavings = Prisma.Decimal.max(
+          new Prisma.Decimal(0),
+          instProgrammedSavings.minus(paidProgrammedSavings),
         );
         const { lateFee } = this.amortizationService.calculateLateFee({
           pendingPrincipal: remPrincipal.toNumber(),
@@ -261,6 +293,7 @@ export class LoanPaymentsService {
         totalDebtAvailable = totalDebtAvailable
           .plus(remLateFee)
           .plus(remInterest)
+          .plus(remProgrammedSavings)
           .plus(remPrincipal);
 
         if (remainingPayment.lte(0)) continue;
@@ -271,17 +304,32 @@ export class LoanPaymentsService {
         const allocInterest = Prisma.Decimal.min(remainingPayment, remInterest);
         remainingPayment = remainingPayment.minus(allocInterest);
 
+        const allocProgrammedSavings = Prisma.Decimal.min(
+          remainingPayment,
+          remProgrammedSavings,
+        );
+        remainingPayment = remainingPayment.minus(allocProgrammedSavings);
+
         const allocPrincipal = Prisma.Decimal.min(remainingPayment, remPrincipal);
         remainingPayment = remainingPayment.minus(allocPrincipal);
 
-        if (allocLateFee.gt(0) || allocInterest.gt(0) || allocPrincipal.gt(0)) {
+        if (
+          allocLateFee.gt(0) ||
+          allocInterest.gt(0) ||
+          allocProgrammedSavings.gt(0) ||
+          allocPrincipal.gt(0)
+        ) {
           const newPaidLateFee = new Prisma.Decimal(inst.paidLateFee).plus(allocLateFee);
           const newPaidInterest = new Prisma.Decimal(inst.paidInterest).plus(allocInterest);
+          const newPaidProgrammedSavings = paidProgrammedSavings.plus(
+            allocProgrammedSavings,
+          );
           const newPaidPrincipal = new Prisma.Decimal(inst.paidPrincipal).plus(allocPrincipal);
 
           const isFullyPaid =
             newPaidLateFee.gte(effectiveLateFee) &&
             newPaidInterest.gte(inst.interestAmount) &&
+            newPaidProgrammedSavings.gte(instProgrammedSavings) &&
             newPaidPrincipal.gte(inst.principalAmount);
 
           await tx.loanInstallment.update({
@@ -290,23 +338,30 @@ export class LoanPaymentsService {
               lateFeeAmount: effectiveLateFee,
               paidLateFee: newPaidLateFee,
               paidInterest: newPaidInterest,
+              ...(allocProgrammedSavings.gt(0) && {
+                paidProgrammedSavings: newPaidProgrammedSavings,
+              }),
               paidPrincipal: newPaidPrincipal,
               status: isFullyPaid
                 ? InstallmentStatus.PAID
                 : InstallmentStatus.PARTIAL,
               paidAt: isFullyPaid ? now : null,
-            },
+            } as any,
           });
 
           allocationsToCreate.push({
             installmentId: inst.id,
             lateFeeAmount: allocLateFee,
             interestAmount: allocInterest,
+            programmedSavingsAmount: allocProgrammedSavings,
             principalAmount: allocPrincipal,
           });
 
           totalLateFeePaid = totalLateFeePaid.plus(allocLateFee);
           totalInterestPaid = totalInterestPaid.plus(allocInterest);
+          totalProgrammedSavingsPaid = totalProgrammedSavingsPaid.plus(
+            allocProgrammedSavings,
+          );
           totalPrincipalPaid = totalPrincipalPaid.plus(allocPrincipal);
         }
       }
@@ -328,14 +383,55 @@ export class LoanPaymentsService {
           totalAmount: paymentAmountDec,
           principalPaid: totalPrincipalPaid,
           interestPaid: totalInterestPaid,
+          ...(totalProgrammedSavingsPaid.gt(0) && {
+            programmedSavingsPaid: totalProgrammedSavingsPaid,
+          }),
           lateFeePaid: totalLateFeePaid,
           paymentDate: now,
           observations: dto.observations?.trim(),
           allocations: {
-            create: allocationsToCreate,
+            create: allocationsToCreate.map((a) => ({
+              installmentId: a.installmentId,
+              principalAmount: a.principalAmount,
+              interestAmount: a.interestAmount,
+              lateFeeAmount: a.lateFeeAmount,
+              ...(a.programmedSavingsAmount.gt(0) && {
+                programmedSavingsAmount: a.programmedSavingsAmount,
+              }),
+            })),
           },
-        },
+        } as any,
       });
+
+      let programmedSavingsReminder: string | null = null;
+      if (totalProgrammedSavingsPaid.gt(0)) {
+        const programmedAccount = await tx.account.findFirst({
+          where: {
+            clientId: loan.clientId,
+            status: AccountStatus.ACTIVE,
+            product: { type: ProductType.PROGRAMMED_SAVINGS },
+          },
+        });
+
+        if (programmedAccount) {
+          await tx.account.update({
+            where: { id: programmedAccount.id },
+            data: { balance: { increment: totalProgrammedSavingsPaid } },
+          });
+          await tx.movement.create({
+            data: {
+              type: MovementType.DEPOSIT,
+              amount: totalProgrammedSavingsPaid,
+              accountId: programmedAccount.id,
+              cashRegisterId,
+              userId,
+              observations: `Ahorro programado por pago de cuota - Préstamo ${loan.loanNumber} (${receiptNumber})`,
+            },
+          });
+        } else {
+          programmedSavingsReminder = `Recordatorio: El socio no tiene una cuenta de Ahorro Programado activa para depositar $${totalProgrammedSavingsPaid.toFixed(2)}.`;
+        }
+      }
 
       const remainingUnpaid = await tx.loanInstallment.count({
         where: {
@@ -374,7 +470,10 @@ export class LoanPaymentsService {
         },
       });
 
-      return createdPayment;
+      return {
+        ...createdPayment,
+        programmedSavingsReminder,
+      };
     });
 
     return payment;

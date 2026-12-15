@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -12,7 +12,9 @@ import {
   Printer,
   Scale,
 } from 'lucide-react';
+import { ClientSelectorField } from '@/components/clients/ClientSearchModal';
 import { useLoans } from './hooks/useLoans';
+import type { Client } from '@/types';
 import type {
   AmortizationMethod,
   LoanFrequency,
@@ -77,6 +79,8 @@ export default function LoanSimulatorPage() {
 
   const [result, setResult] = useState<SimulateLoanResponse | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<LoanProduct | null>(null);
+  const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+  const didInitRef = useRef(false);
 
   const form = useForm<SimulatorFormValues>({
     resolver: zodResolver(simulatorSchema) as any,
@@ -92,16 +96,62 @@ export default function LoanSimulatorPage() {
     },
   });
 
+  const applyProductDefaults = (product: LoanProduct) => {
+    setSelectedProduct(product);
+    form.setValue('productId', product.id);
+    form.setValue('interestRate', Number(product.interestRate));
+    form.setValue('amortizationMethod', product.defaultAmortizationMethod);
+
+    const currentAmt = Number(form.getValues('principalAmount'));
+    const minAmt = Number(product.minAmount);
+    const maxAmt = Number(product.maxAmount);
+    if (currentAmt < minAmt) form.setValue('principalAmount', minAmt);
+    if (currentAmt > maxAmt) form.setValue('principalAmount', maxAmt);
+
+    const currentTerm = Number(form.getValues('termCount'));
+    if (currentTerm < product.minTermMonths) {
+      form.setValue('termCount', product.minTermMonths);
+    } else if (currentTerm > product.maxTermMonths) {
+      form.setValue('termCount', product.maxTermMonths);
+    }
+  };
+
   useEffect(() => {
-    fetchActiveProducts().catch(() => {
-      toast.error('No se pudieron cargar los productos de crédito.');
-    });
+    fetchActiveProducts()
+      .then((loaded) => {
+        if (didInitRef.current) return;
+        const list = Array.isArray(loaded) ? loaded : [];
+        if (list.length > 0) {
+          didInitRef.current = true;
+          applyProductDefaults(list[0]);
+          const values = form.getValues();
+          simulateLoan({
+            productId: list[0].id,
+            principalAmount: Number(values.principalAmount),
+            termCount: Number(values.termCount),
+            interestRate: Number(values.interestRate),
+            amortizationMethod: values.amortizationMethod,
+            frequency: values.frequency,
+            includeComparison: values.includeComparison,
+          })
+            .then(setResult)
+            .catch(() => {});
+        }
+      })
+      .catch(() => {
+        toast.error('No se pudieron cargar los productos de crédito.');
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchActiveProducts]);
 
-  // Run initial simulation on mount
+  // Preload first active product if products arrive via store state
   useEffect(() => {
+    if (didInitRef.current || products.length === 0) return;
+    didInitRef.current = true;
+    applyProductDefaults(products[0]);
     const values = form.getValues();
     simulateLoan({
+      productId: products[0].id,
       principalAmount: Number(values.principalAmount),
       termCount: Number(values.termCount),
       interestRate: Number(values.interestRate),
@@ -112,7 +162,7 @@ export default function LoanSimulatorPage() {
       .then(setResult)
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [products]);
 
   const handleProductChange = (productId: string) => {
     if (productId === 'CUSTOM') {
@@ -123,22 +173,14 @@ export default function LoanSimulatorPage() {
 
     const found = products.find((p) => p.id === productId);
     if (found) {
-      setSelectedProduct(found);
-      form.setValue('productId', found.id);
-      form.setValue('interestRate', Number(found.interestRate));
-      form.setValue('amortizationMethod', found.defaultAmortizationMethod);
-
-      const currentAmt = Number(form.getValues('principalAmount'));
-      const minAmt = Number(found.minAmount);
-      const maxAmt = Number(found.maxAmount);
-      if (currentAmt < minAmt) form.setValue('principalAmount', minAmt);
-      if (currentAmt > maxAmt) form.setValue('principalAmount', maxAmt);
+      applyProductDefaults(found);
     }
   };
 
   const onSubmit = async (values: SimulatorFormValues) => {
     try {
       const response = await simulateLoan({
+        clientId: selectedClient?.id,
         productId: values.productId || undefined,
         principalAmount: Number(values.principalAmount),
         termCount: Number(values.termCount),
@@ -161,6 +203,7 @@ export default function LoanSimulatorPage() {
     try {
       const blob = await exportSimulation(
         {
+          clientId: selectedClient?.id,
           productId: values.productId || undefined,
           principalAmount: Number(values.principalAmount),
           termCount: Number(values.termCount),
@@ -194,6 +237,7 @@ export default function LoanSimulatorPage() {
   const handleConvertToRequest = () => {
     const values = form.getValues();
     const params = new URLSearchParams();
+    if (selectedClient) params.set('clientId', selectedClient.id);
     if (values.productId) params.set('productId', values.productId);
     params.set('amount', String(values.principalAmount));
     params.set('term', String(values.termCount));
@@ -276,6 +320,16 @@ export default function LoanSimulatorPage() {
           </h2>
 
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            {/* Client Selector */}
+            <div className="space-y-1.5">
+              <Label>Socio / Cliente</Label>
+              <ClientSelectorField
+                selectedClient={selectedClient}
+                onSelect={setSelectedClient}
+                onClear={() => setSelectedClient(null)}
+                statusFilter="ACTIVE"
+              />
+            </div>
             {/* Loan Product */}
             <div className="space-y-1.5">
               <Label>Línea de Crédito (Opcional)</Label>
@@ -550,6 +604,7 @@ export default function LoanSimulatorPage() {
                         <th className="py-2.5 px-4 text-left">Fecha Venc.</th>
                         <th className="py-2.5 px-4 text-right">Capital</th>
                         <th className="py-2.5 px-4 text-right">Interés</th>
+                        <th className="py-2.5 px-4 text-right">AHPRO</th>
                         <th className="py-2.5 px-4 text-right">Cuota Total</th>
                         <th className="py-2.5 px-4 text-right">Saldo Capital</th>
                       </tr>
@@ -571,6 +626,9 @@ export default function LoanSimulatorPage() {
                           </td>
                           <td className="py-2.5 px-4 text-right font-mono text-amber-700 dark:text-amber-400">
                             {formatCurrency(row.interestAmount)}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono text-emerald-700 dark:text-emerald-400">
+                            {formatCurrency(row.programmedSavingsAmount ?? 0)}
                           </td>
                           <td className="py-2.5 px-4 text-right font-mono font-semibold text-slate-900 dark:text-zinc-100">
                             {formatCurrency(row.totalAmount)}

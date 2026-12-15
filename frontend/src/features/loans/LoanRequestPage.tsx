@@ -32,7 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useDebounce } from '@/hooks/useDebounce';
+import { ClientSearchModal } from '@/components/clients/ClientSearchModal';
 import { formatCurrency } from '@/lib/utils';
 import { toast } from '@/stores/toast.store';
 
@@ -50,9 +50,7 @@ export default function LoanRequestPage() {
   } = useLoans();
 
   // Client search & selection
-  const [clientSearch, setClientSearch] = useState('');
-  const debouncedClientSearch = useDebounce(clientSearch, 350);
-  const [clientResults, setClientResults] = useState<Client[]>([]);
+  const [clientModalOpen, setClientModalOpen] = useState(false);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [clientAccounts, setClientAccounts] = useState<Account[]>([]);
   const [disbursementAccountId, setDisbursementAccountId] = useState<string>('');
@@ -74,6 +72,7 @@ export default function LoanRequestPage() {
   const [guarantors, setGuarantors] = useState<LoanGuarantorInput[]>([]);
 
   useEffect(() => {
+    const paramClientId = searchParams.get('clientId');
     const paramProductId = searchParams.get('productId');
     const paramAmount = searchParams.get('amount');
     const paramTerm = searchParams.get('term');
@@ -81,6 +80,17 @@ export default function LoanRequestPage() {
     const paramMethod = searchParams.get('method') as AmortizationMethod | null;
     const paramFrequency = searchParams.get('frequency') as LoanFrequency | null;
     const paramFirstPaymentDate = searchParams.get('firstPaymentDate');
+
+    if (paramClientId) {
+      api
+        .get<Client>(`/clients/${paramClientId}`)
+        .then(({ data }) => {
+          if (data?.id) {
+            handleSelectClient(data);
+          }
+        })
+        .catch(() => {});
+    }
 
     fetchActiveProducts().then((list) => {
       if (list.length === 0) return;
@@ -135,23 +145,8 @@ export default function LoanRequestPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchActiveProducts]);
 
-  useEffect(() => {
-    if (!debouncedClientSearch.trim()) {
-      setClientResults([]);
-      return;
-    }
-    api
-      .get<{ data: Client[] }>(`/clients?search=${encodeURIComponent(debouncedClientSearch)}&limit=6`)
-      .then(({ data }) => {
-        setClientResults(data.data ?? []);
-      })
-      .catch(() => {});
-  }, [debouncedClientSearch]);
-
   const handleSelectClient = async (client: Client) => {
     setSelectedClient(client);
-    setClientResults([]);
-    setClientSearch('');
     setDisbursementAccountId('');
     try {
       const { data } = await api.get<{ data: Account[] }>(
@@ -304,41 +299,21 @@ export default function LoanRequestPage() {
           </h2>
 
           {!selectedClient ? (
-            <div className="space-y-2 relative">
-              <Label>Buscar Socio (Nombre, Cédula o Código)</Label>
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <Input
-                  placeholder="Escribe cédula o apellido del socio..."
-                  value={clientSearch}
-                  onChange={(e) => setClientSearch(e.target.value)}
-                  className="pl-9 rounded-lg"
-                />
-              </div>
-              {clientResults.length > 0 && (
-                <div className="border border-zinc-200 dark:border-zinc-700 rounded-lg divide-y divide-zinc-100 dark:divide-zinc-800 bg-white dark:bg-zinc-900 shadow-md">
-                  {clientResults.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => handleSelectClient(c)}
-                      className="w-full px-4 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-zinc-800 flex items-center justify-between text-sm"
-                    >
-                      <div>
-                        <span className="font-semibold text-slate-900 dark:text-zinc-100">
-                          {c.lastName} {c.firstName}
-                        </span>
-                        <span className="ml-2 font-mono text-xs text-slate-500">
-                          {c.identificationNumber}
-                        </span>
-                      </div>
-                      <Badge variant="outline" className="text-xs">
-                        {c.status}
-                      </Badge>
-                    </button>
-                  ))}
-                </div>
-              )}
+            <div className="space-y-2">
+              <Label>Socio Solicitante</Label>
+              <button
+                type="button"
+                onClick={() => setClientModalOpen(true)}
+                className="w-full h-10 px-3.5 rounded-lg border border-input bg-background hover:bg-slate-50 dark:hover:bg-zinc-900 flex items-center justify-between text-sm text-slate-500 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Search className="w-4 h-4 text-slate-400" />
+                  <span>Buscar socio por código, cédula o nombre...</span>
+                </span>
+                <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                  Abrir lista
+                </span>
+              </button>
             </div>
           ) : (
             <div className="p-4 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -366,11 +341,7 @@ export default function LoanRequestPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setSelectedClient(null);
-                  setClientAccounts([]);
-                  setDisbursementAccountId('');
-                }}
+                onClick={() => setClientModalOpen(true)}
               >
                 Cambiar Socio
               </Button>
@@ -667,6 +638,14 @@ export default function LoanRequestPage() {
           </Button>
         </div>
       </form>
+
+      <ClientSearchModal
+        open={clientModalOpen}
+        onOpenChange={setClientModalOpen}
+        onSelect={handleSelectClient}
+        selectedClientId={selectedClient?.id}
+        statusFilter="ACTIVE"
+      />
     </div>
   );
 }

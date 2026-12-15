@@ -13,6 +13,11 @@ import {
 } from 'class-validator';
 
 export class SimulateLoanDto {
+  @ApiPropertyOptional({ description: 'ID del socio/cliente (opcional para incluirlo en la simulación/PDF)' })
+  @IsUUID()
+  @IsOptional()
+  clientId?: string;
+
   @ApiPropertyOptional({ description: 'ID del producto de crédito (opcional para precargar/validar)' })
   @IsUUID()
   @IsOptional()

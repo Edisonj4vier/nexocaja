@@ -231,6 +231,9 @@ export default function LoanDetailPage() {
         observations: paymentObs || undefined,
       });
       toast.success(`Pago ${created.receiptNumber} registrado correctamente.`);
+      if ((created as any)?.programmedSavingsReminder) {
+        toast.warning((created as any).programmedSavingsReminder);
+      }
       setIsPayOpen(false);
       await loadDetail();
 
@@ -496,6 +499,7 @@ export default function LoanDetailPage() {
                     <th className="py-2.5 px-4 text-left">Vencimiento</th>
                     <th className="py-2.5 px-4 text-right">Capital</th>
                     <th className="py-2.5 px-4 text-right">Interés</th>
+                    <th className="py-2.5 px-4 text-right">AHPRO</th>
                     <th className="py-2.5 px-4 text-right">Cuota Total</th>
                     <th className="py-2.5 px-4 text-right">Saldo</th>
                     <th className="py-2.5 px-4 text-center">Estado</th>
@@ -517,6 +521,9 @@ export default function LoanDetailPage() {
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono text-amber-700 dark:text-amber-400">
                           {formatCurrency(inst.interestAmount)}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono text-emerald-700 dark:text-emerald-400">
+                          {formatCurrency(inst.programmedSavingsAmount ?? 0)}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono font-semibold">
                           {formatCurrency(inst.totalAmount)}

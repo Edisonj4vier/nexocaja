@@ -31,6 +31,7 @@ export interface LoanProduct {
 }
 
 export interface SimulateLoanPayload {
+  clientId?: string;
   productId?: string;
   principalAmount: number;
   termCount: number;
@@ -44,8 +45,10 @@ export interface SimulateLoanPayload {
 export interface AmortizationInstallment {
   installmentNumber: number;
   dueDate: string;
+  days?: number;
   principalAmount: number;
   interestAmount: number;
+  programmedSavingsAmount?: number;
   totalAmount: number;
   remainingBalance: number;
 }
@@ -60,6 +63,7 @@ export interface AmortizationSummary {
   firstInstallmentAmount: number;
   lastInstallmentAmount: number;
   totalInterest: number;
+  totalProgrammedSavings?: number;
   totalPayable: number;
 }
 
@@ -70,6 +74,8 @@ export interface AmortizationResult {
 
 export interface SimulateLoanResponse extends AmortizationResult {
   productName?: string;
+  clientName?: string;
+  clientIdentification?: string;
   comparison?: AmortizationResult;
 }
 
@@ -119,6 +125,7 @@ export interface LoanInstallmentRecord {
   dueDate: string;
   principalAmount: string | number;
   interestAmount: string | number;
+  programmedSavingsAmount?: string | number;
   totalAmount: string | number;
   remainingBalance: string | number;
   paidPrincipal: string | number;

@@ -46,6 +46,27 @@ export class QueryClientDto {
   @IsOptional()
   identificationNumber?: string;
 
+  @ApiPropertyOptional({
+    description: 'Filtro parcial por código de socio',
+  })
+  @IsString()
+  @IsOptional()
+  memberCode?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filtro parcial por número de identificación',
+  })
+  @IsString()
+  @IsOptional()
+  identificationFilter?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filtro parcial por nombre, apellido o razón social',
+  })
+  @IsString()
+  @IsOptional()
+  name?: string;
+
   @ApiPropertyOptional({ description: 'Fecha inicio (YYYY-MM-DD)' })
   @IsOptional()
   @Matches(ISO_DATE_REGEX, { message: 'startDate debe tener formato YYYY-MM-DD' })
