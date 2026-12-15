@@ -547,4 +547,232 @@ export class ReportsService {
     );
     res.send(buffer);
   }
+
+  async getLoansReport(query: QueryReportDto, res?: Response) {
+    const where: any = {};
+    if (
+      query.status &&
+      [
+        'PENDING_APPROVAL',
+        'APPROVED',
+        'ACTIVE',
+        'OVERDUE',
+        'PAID_OFF',
+        'REJECTED',
+        'CANCELLED',
+      ].includes(query.status)
+    ) {
+      where.status = query.status;
+    }
+
+    if (query.startDate || query.endDate) {
+      where.requestedAt = {};
+      if (query.startDate && !isNaN(new Date(query.startDate).getTime())) {
+        where.requestedAt.gte = startOfEcuadorDay(query.startDate);
+      }
+      if (query.endDate && !isNaN(new Date(query.endDate).getTime())) {
+        where.requestedAt.lte = endOfEcuadorDay(query.endDate);
+      }
+      if (Object.keys(where.requestedAt).length === 0) {
+        delete where.requestedAt;
+      }
+    }
+
+    const loans = await this.prisma.loan.findMany({
+      where,
+      include: {
+        client: true,
+        product: true,
+      },
+      orderBy: { requestedAt: 'desc' },
+    });
+
+    const data = loans.map((l) => ({
+      id: l.id,
+      loanNumber: l.loanNumber,
+      clientName: `${l.client.lastName} ${l.client.firstName}`,
+      clientDni: l.client.identificationNumber,
+      productName: l.product.name,
+      principalAmount: Number(l.principalAmount).toFixed(2),
+      outstandingPrincipal: Number(l.outstandingPrincipal).toFixed(2),
+      interestRate: `${Number(l.interestRate).toFixed(2)}%`,
+      termCount: l.termCount,
+      amortizationMethod: l.amortizationMethod === 'FRENCH' ? 'Francés' : 'Alemán',
+      status: l.status,
+      requestedAt: l.requestedAt.toISOString(),
+    }));
+
+    if (query.format === ReportFormat.XLSX && res) {
+      const columns: ExportColumn[] = [
+        { header: 'N° Préstamo', key: 'loanNumber', width: 16, align: 'center' },
+        { header: 'Socio', key: 'clientName', width: 28, align: 'left' },
+        { header: 'Cédula/RUC', key: 'clientDni', width: 14, align: 'center' },
+        { header: 'Línea Crédito', key: 'productName', width: 22, align: 'left' },
+        { header: 'Monto ($)', key: 'principalAmount', width: 14, align: 'right' },
+        { header: 'Saldo ($)', key: 'outstandingPrincipal', width: 14, align: 'right' },
+        { header: 'Tasa', key: 'interestRate', width: 10, align: 'right' },
+        { header: 'Cuotas', key: 'termCount', width: 9, align: 'center' },
+        { header: 'Estado', key: 'status', width: 16, align: 'center' },
+      ];
+      const buffer = await this.exportService.generateExcel(
+        columns,
+        data,
+        'Cartera de Préstamos',
+      );
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="reporte_cartera_${Date.now()}.xlsx"`,
+      );
+      return res.send(buffer);
+    }
+
+    if (query.format === ReportFormat.PDF && res) {
+      const columns: ExportColumn[] = [
+        { header: 'N° Préstamo', key: 'loanNumber', width: 16, align: 'center' },
+        { header: 'Socio', key: 'clientName', width: 28, align: 'left' },
+        { header: 'Cédula', key: 'clientDni', width: 14, align: 'center' },
+        { header: 'Línea', key: 'productName', width: 22, align: 'left' },
+        { header: 'Monto ($)', key: 'principalAmount', width: 14, align: 'right' },
+        { header: 'Saldo ($)', key: 'outstandingPrincipal', width: 14, align: 'right' },
+        { header: 'Tasa', key: 'interestRate', width: 10, align: 'right' },
+        { header: 'Estado', key: 'status', width: 16, align: 'center' },
+      ];
+      const buffer = await this.exportService.generatePdf(
+        'Reporte de Cartera de Préstamos',
+        columns,
+        data,
+      );
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="reporte_cartera_${Date.now()}.pdf"`,
+      );
+      return res.send(buffer);
+    }
+
+    return { total: data.length, data };
+  }
+
+  async getLoanDelinquencyReport(query: QueryReportDto, res?: Response) {
+    const now = new Date();
+    const msPerDay = 1000 * 60 * 60 * 24;
+
+    const loans = await this.prisma.loan.findMany({
+      where: {
+        status: { in: ['ACTIVE', 'OVERDUE'] },
+      },
+      include: {
+        client: true,
+        product: true,
+        installments: {
+          where: { status: { not: 'PAID' } },
+          orderBy: { dueDate: 'asc' },
+        },
+      },
+      orderBy: { loanNumber: 'asc' },
+    });
+
+    const data: Array<{
+      id: string;
+      loanNumber: string;
+      clientName: string;
+      clientDni: string;
+      productName: string;
+      outstandingPrincipal: string;
+      overdueInstallments: number;
+      daysPastDue: number;
+      bucket: string;
+      oldestDueDate: string;
+    }> = [];
+
+    for (const loan of loans) {
+      const overdueInsts = loan.installments.filter((inst) => {
+        const dueWithGrace = new Date(inst.dueDate.getTime());
+        dueWithGrace.setDate(dueWithGrace.getDate() + loan.graceDays);
+        return dueWithGrace < now;
+      });
+
+      if (overdueInsts.length === 0) continue;
+
+      const oldest = overdueInsts[0];
+      const daysPastDue = Math.max(
+        1,
+        Math.floor((now.getTime() - oldest.dueDate.getTime()) / msPerDay),
+      );
+
+      let bucket = '1-30 días';
+      if (daysPastDue > 90) bucket = '+90 días';
+      else if (daysPastDue > 60) bucket = '61-90 días';
+      else if (daysPastDue > 30) bucket = '31-60 días';
+
+      data.push({
+        id: loan.id,
+        loanNumber: loan.loanNumber,
+        clientName: `${loan.client.lastName} ${loan.client.firstName}`,
+        clientDni: loan.client.identificationNumber,
+        productName: loan.product.name,
+        outstandingPrincipal: Number(loan.outstandingPrincipal).toFixed(2),
+        overdueInstallments: overdueInsts.length,
+        daysPastDue,
+        bucket,
+        oldestDueDate: oldest.dueDate.toISOString().split('T')[0],
+      });
+    }
+
+    if (query.format === ReportFormat.XLSX && res) {
+      const columns: ExportColumn[] = [
+        { header: 'N° Préstamo', key: 'loanNumber', width: 16, align: 'center' },
+        { header: 'Socio', key: 'clientName', width: 28, align: 'left' },
+        { header: 'Cédula', key: 'clientDni', width: 14, align: 'center' },
+        { header: 'Línea', key: 'productName', width: 22, align: 'left' },
+        { header: 'Saldo Capital ($)', key: 'outstandingPrincipal', width: 16, align: 'right' },
+        { header: 'Cuotas Venc.', key: 'overdueInstallments', width: 12, align: 'center' },
+        { header: 'Días Mora', key: 'daysPastDue', width: 12, align: 'center' },
+        { header: 'Tramo Mora', key: 'bucket', width: 14, align: 'center' },
+      ];
+      const buffer = await this.exportService.generateExcel(
+        columns,
+        data,
+        'Morosidad por Tramos',
+      );
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="reporte_morosidad_${Date.now()}.xlsx"`,
+      );
+      return res.send(buffer);
+    }
+
+    if (query.format === ReportFormat.PDF && res) {
+      const columns: ExportColumn[] = [
+        { header: 'N° Préstamo', key: 'loanNumber', width: 16, align: 'center' },
+        { header: 'Socio', key: 'clientName', width: 28, align: 'left' },
+        { header: 'Cédula', key: 'clientDni', width: 14, align: 'center' },
+        { header: 'Saldo ($)', key: 'outstandingPrincipal', width: 15, align: 'right' },
+        { header: 'Cuotas Venc.', key: 'overdueInstallments', width: 12, align: 'center' },
+        { header: 'Días Mora', key: 'daysPastDue', width: 12, align: 'center' },
+        { header: 'Tramo', key: 'bucket', width: 14, align: 'center' },
+      ];
+      const buffer = await this.exportService.generatePdf(
+        'Reporte de Morosidad de Cartera por Tramos',
+        columns,
+        data,
+      );
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="reporte_morosidad_${Date.now()}.pdf"`,
+      );
+      return res.send(buffer);
+    }
+
+    return { total: data.length, data };
+  }
 }

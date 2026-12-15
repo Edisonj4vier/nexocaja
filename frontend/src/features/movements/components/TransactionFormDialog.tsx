@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/ui/currency-input';
 import { UppercaseInput } from '@/components/ui/uppercase-input';
 import { Label } from '@/components/ui/label';
 import { ArrowDownToLine, ArrowUpFromLine, Search, Loader2, AlertCircle } from 'lucide-react';
@@ -230,14 +231,10 @@ export function TransactionFormDialog({
 
           <div className="space-y-2">
             <Label htmlFor="amountInput">Monto ($)</Label>
-            <Input
+            <CurrencyInput
               id="amountInput"
-              type="number"
-              step="0.01"
-              min="0.01"
-              placeholder="0.00"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onValueChange={(val) => setAmount(val === '' ? '' : String(val))}
               disabled={!foundAccount}
             />
             {isInsufficient && (

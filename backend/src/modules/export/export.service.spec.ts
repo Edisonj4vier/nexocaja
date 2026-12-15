@@ -80,5 +80,55 @@ describe('ExportService', () => {
       expect(buffer[1]).toBe(0x4b);
     });
   });
+
+  describe('generateAmortizationPdf', () => {
+    it('generates a valid amortization PDF buffer with totals and signature block', async () => {
+      const buffer = await service.generateAmortizationPdf({
+        isSimulation: false,
+        clientName: 'ROCHINA CHILENO LUIS ENRIQUE',
+        clientIdentification: '0202398087',
+        productName: 'CONSUMO RECURRENTE',
+        frequencyLabel: 'MENSUAL',
+        methodLabel: 'Alemán (Capital Fijo)',
+        accountOrLoanNumber: 'PR-2026-0001',
+        termCount: 2,
+        annualInterestRate: 15,
+        principalAmount: 1000,
+        firstPaymentDate: '2026-01-07',
+        maturityDate: '2026-02-07',
+        printDate: '2026-12-14',
+        rows: [
+          {
+            installmentNumber: 1,
+            status: 'VIGENTE',
+            dueDate: '2026-01-07',
+            days: 29,
+            principalAmount: 500,
+            interestAmount: 12.08,
+            lateFeeAmount: 0,
+            totalAmount: 512.08,
+            remainingBalance: 500,
+            paymentDate: '2026-01-07',
+          },
+          {
+            installmentNumber: 2,
+            status: 'VIGENTE',
+            dueDate: '2026-02-07',
+            days: 31,
+            principalAmount: 500,
+            interestAmount: 6.46,
+            lateFeeAmount: 0,
+            totalAmount: 506.46,
+            remainingBalance: 0,
+            paymentDate: '2026-02-07',
+          },
+        ],
+      });
+
+      expect(buffer).toBeInstanceOf(Buffer);
+      expect(buffer.length).toBeGreaterThan(1000);
+      expect(buffer.subarray(0, 5).toString()).toBe('%PDF-');
+    });
+  });
 });
 

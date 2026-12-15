@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@lobo.cyber.ec/ecuador-geo": "^1.2.0",
-    "@tanstack/react-query": "^5.101.2",
     "@tanstack/react-table": "^8.21.3",
     "class-variance-authority": "^0.7.1",
     "pdfjs-dist": "^6.5.438",

@@ -32,4 +32,22 @@ export function downloadFile(buffer: BlobPart, filename: string, contentType: st
   window.URL.revokeObjectURL(url);
 }
 
+export function getMovementTypeMeta(type: string): {
+  label: string;
+  isCredit: boolean;
+  sign: '+' | '-';
+} {
+  switch (type) {
+    case 'DEPOSIT':
+      return { label: 'Depósito', isCredit: true, sign: '+' };
+    case 'LOAN_DISBURSEMENT':
+      return { label: 'Desembolso', isCredit: true, sign: '+' };
+    case 'LOAN_PAYMENT':
+      return { label: 'Pago Cuota', isCredit: false, sign: '-' };
+    case 'WITHDRAWAL':
+    default:
+      return { label: 'Retiro', isCredit: false, sign: '-' };
+  }
+}
+
 export { printPdf } from './print-pdf';

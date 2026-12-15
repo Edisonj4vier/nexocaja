@@ -1,4 +1,4 @@
-import { PrismaClient, UserStatus, ProductType, ProductStatus, PersonType } from '@prisma/client';
+import { PrismaClient, UserStatus, ProductType, ProductStatus, PersonType, AmortizationMethod } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
@@ -145,7 +145,64 @@ async function main() {
     });
   }
 
-  console.log('✅ Seed finalizado con Productos Financieros y actualización de Socios');
+  // Loan Products
+  const loanProducts = [
+    {
+      code: 'MICRO-01',
+      name: 'Microcrédito Productivo',
+      description: 'Crédito para capital de trabajo, comercio y emprendimientos comunitarios.',
+      minAmount: 300,
+      maxAmount: 15000,
+      minTermMonths: 3,
+      maxTermMonths: 36,
+      interestRate: 16.5,
+      lateFeeRate: 5.0,
+      graceDays: 3,
+      defaultAmortizationMethod: AmortizationMethod.FRENCH,
+      minContributionRatio: 10.0,
+      status: ProductStatus.ACTIVE,
+    },
+    {
+      code: 'CONSUMO-01',
+      name: 'Crédito de Consumo',
+      description: 'Crédito personal para gastos familiares, educación o equipamiento del hogar.',
+      minAmount: 200,
+      maxAmount: 10000,
+      minTermMonths: 3,
+      maxTermMonths: 24,
+      interestRate: 15.0,
+      lateFeeRate: 4.5,
+      graceDays: 3,
+      defaultAmortizationMethod: AmortizationMethod.FRENCH,
+      minContributionRatio: 10.0,
+      status: ProductStatus.ACTIVE,
+    },
+    {
+      code: 'EMERGENTE-01',
+      name: 'Crédito Emergente',
+      description: 'Línea rápida de corto plazo para imprevistos médicos o urgencias del socio.',
+      minAmount: 100,
+      maxAmount: 2000,
+      minTermMonths: 1,
+      maxTermMonths: 12,
+      interestRate: 12.0,
+      lateFeeRate: 4.0,
+      graceDays: 5,
+      defaultAmortizationMethod: AmortizationMethod.GERMAN,
+      minContributionRatio: 5.0,
+      status: ProductStatus.ACTIVE,
+    },
+  ];
+
+  for (const lp of loanProducts) {
+    await prisma.loanProduct.upsert({
+      where: { code: lp.code },
+      update: lp,
+      create: lp,
+    });
+  }
+
+  console.log('✅ Seed finalizado con Productos Financieros, Productos de Crédito y actualización de Socios');
 }
 
 main()

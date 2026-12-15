@@ -554,17 +554,23 @@ export default function ClientProfilePage() {
                     <td className="py-3 px-4">
                       <span
                         className={`inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-full text-[10px] ${
-                          m.type === 'DEPOSIT'
+                          m.type === 'DEPOSIT' || m.type === 'LOAN_DISBURSEMENT'
                             ? 'bg-emerald-50 text-emerald-700'
                             : 'bg-rose-50 text-rose-700'
                         }`}
                       >
-                        {m.type === 'DEPOSIT' ? (
+                        {m.type === 'DEPOSIT' || m.type === 'LOAN_DISBURSEMENT' ? (
                           <ArrowDownLeft className="w-3 h-3 text-emerald-600" />
                         ) : (
                           <ArrowUpRight className="w-3 h-3 text-rose-600" />
                         )}
-                        {m.type === 'DEPOSIT' ? 'Depósito' : 'Retiro'}
+                        {m.type === 'LOAN_DISBURSEMENT'
+                          ? 'Desembolso'
+                          : m.type === 'LOAN_PAYMENT'
+                            ? 'Pago Cuota'
+                            : m.type === 'DEPOSIT'
+                              ? 'Depósito'
+                              : 'Retiro'}
                       </span>
                     </td>
                     <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">

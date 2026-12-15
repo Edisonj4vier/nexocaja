@@ -9,6 +9,38 @@ export interface ExportColumn {
   align?: 'left' | 'center' | 'right';
 }
 
+export interface AmortizationPdfRow {
+  installmentNumber: number;
+  status: string;
+  dueDate: string;
+  days: number;
+  principalAmount: number;
+  interestAmount: number;
+  programmedSavingsAmount?: number;
+  lateFeeAmount: number;
+  totalAmount: number;
+  remainingBalance: number;
+  paymentDate: string;
+}
+
+export interface AmortizationPdfPayload {
+  title?: string;
+  isSimulation?: boolean;
+  clientName?: string;
+  clientIdentification?: string;
+  productName: string;
+  frequencyLabel: string;
+  methodLabel: string;
+  accountOrLoanNumber: string;
+  termCount: number;
+  annualInterestRate: number;
+  principalAmount: number;
+  maturityDate: string;
+  firstPaymentDate: string;
+  printDate?: string;
+  rows: AmortizationPdfRow[];
+}
+
 @Injectable()
 export class ExportService {
   async generateExcel(
@@ -453,7 +485,7 @@ export class ExportService {
 
   async generateTransactionVoucherPdf(voucher: {
     documentNumber: string;
-    type: 'DEPOSIT' | 'WITHDRAWAL';
+    type: 'DEPOSIT' | 'WITHDRAWAL' | 'LOAN_DISBURSEMENT' | 'LOAN_PAYMENT';
     amount: number;
     createdAt: Date | string;
     clientName: string;
@@ -485,10 +517,18 @@ export class ExportService {
       doc.on('error', reject);
 
       const width = 280;
-      const isDeposit = voucher.type === 'DEPOSIT';
+      const isCredit = voucher.type === 'DEPOSIT' || voucher.type === 'LOAN_DISBURSEMENT';
+      const titleText =
+        voucher.type === 'LOAN_DISBURSEMENT'
+          ? '¡Desembolso acreditado!'
+          : voucher.type === 'LOAN_PAYMENT'
+            ? '¡Débito por pago de cuota!'
+            : voucher.type === 'DEPOSIT'
+              ? '¡Depósito exitoso!'
+              : '¡Retiro exitoso!';
 
       // Header Bar
-      doc.rect(0, 0, width, 6).fill(isDeposit ? '#059669' : '#E11D48');
+      doc.rect(0, 0, width, 6).fill(isCredit ? '#059669' : '#E11D48');
 
       // Brand Logo / Title
       doc.fillColor('#0F172A').fontSize(14).font('Helvetica-Bold');
@@ -498,7 +538,7 @@ export class ExportService {
 
       // Circular Success Badge
       const circleY = 62;
-      doc.circle(width / 2, circleY, 15).fill(isDeposit ? '#059669' : '#E11D48');
+      doc.circle(width / 2, circleY, 15).fill(isCredit ? '#059669' : '#E11D48');
       doc.save();
       doc.lineWidth(2).strokeColor('#FFFFFF').lineCap('round').lineJoin('round');
       doc.moveTo(width / 2 - 5, circleY).lineTo(width / 2 - 1, circleY + 4).lineTo(width / 2 + 5, circleY - 4).stroke();
@@ -506,10 +546,10 @@ export class ExportService {
 
       // Title
       doc.fillColor('#0F172A').fontSize(11).font('Helvetica-Bold');
-      doc.text(isDeposit ? '¡Depósito exitoso!' : '¡Retiro exitoso!', 0, 84, { align: 'center', width });
+      doc.text(titleText, 0, 84, { align: 'center', width });
 
       // Big Amount
-      doc.fillColor(isDeposit ? '#059669' : '#E11D48').fontSize(22).font('Helvetica-Bold');
+      doc.fillColor(isCredit ? '#059669' : '#E11D48').fontSize(22).font('Helvetica-Bold');
       doc.text(`$${Number(voucher.amount).toFixed(2)}`, 0, 102, { align: 'center', width });
 
       // Socio & Date
@@ -640,5 +680,500 @@ export class ExportService {
 
       doc.page.margins.bottom = prevBottomMargin;
     }
+  }
+
+  async generateLoanPaymentVoucherPdf(voucher: {
+    receiptNumber: string;
+    loanNumber: string;
+    productName: string;
+    clientName: string;
+    clientDni?: string;
+    paymentMethod: string;
+    totalAmount: number;
+    principalPaid: number;
+    interestPaid: number;
+    lateFeePaid: number;
+    outstandingPrincipal: number;
+    paymentDate: Date | string;
+    cashierName: string;
+    observations?: string | null;
+  }): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const doc = new PDFDocument({
+        margin: 20,
+        size: [280, 520],
+        bufferPages: true,
+        info: {
+          Title: `Comprobante ${voucher.receiptNumber} - NexoCaja`,
+          Author: 'NexoCaja - Sistema de Caja Comunitaria',
+          Creator: 'NexoCaja Core Financiero',
+        },
+      });
+      const buffers: Buffer[] = [];
+
+      doc.on('data', buffers.push.bind(buffers));
+      doc.on('end', () => resolve(Buffer.concat(buffers)));
+      doc.on('error', reject);
+
+      const width = 280;
+      doc.rect(0, 0, width, 6).fill('#059669');
+
+      doc.fillColor('#0F172A').fontSize(14).font('Helvetica-Bold');
+      doc.text('NEXOCAJA', 0, 18, { align: 'center', width });
+      doc.fillColor('#64748B').fontSize(7.5).font('Helvetica');
+      doc.text('Comprobante de Pago de Crédito', 0, 34, { align: 'center', width });
+
+      doc.fillColor('#0F172A').fontSize(11).font('Helvetica-Bold');
+      doc.text('¡Pago de cuota exitoso!', 0, 62, { align: 'center', width });
+
+      doc.fillColor('#059669').fontSize(22).font('Helvetica-Bold');
+      doc.text(`$${Number(voucher.totalAmount).toFixed(2)}`, 0, 82, {
+        align: 'center',
+        width,
+      });
+
+      doc.fillColor('#334155').fontSize(9).font('Helvetica-Bold');
+      doc.text(voucher.clientName, 20, 114, { align: 'center', width: width - 40 });
+      doc.fillColor('#64748B').fontSize(7.5).font('Helvetica');
+      const formattedDate = new Date(voucher.paymentDate).toLocaleString('es-EC', {
+        timeZone: 'America/Guayaquil',
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      doc.text(formattedDate, 20, 130, { align: 'center', width: width - 40 });
+
+      let y = 158;
+      doc.moveTo(20, y).lineTo(width - 20, y).lineWidth(0.5).stroke('#CBD5E1');
+      y += 12;
+
+      const drawRow = (label: string, value: string, bold = false) => {
+        doc.fillColor('#64748B').fontSize(8).font('Helvetica').text(label, 20, y);
+        doc
+          .fillColor('#0F172A')
+          .fontSize(8.5)
+          .font(bold ? 'Helvetica-Bold' : 'Helvetica')
+          .text(value, 110, y, { width: width - 130, align: 'right' });
+        y += 17;
+      };
+
+      drawRow('N° Recibo:', voucher.receiptNumber, true);
+      drawRow('Préstamo:', voucher.loanNumber, true);
+      drawRow('Línea:', voucher.productName);
+      if (voucher.clientDni) drawRow('Cédula/RUC:', voucher.clientDni);
+      drawRow(
+        'Forma Pago:',
+        voucher.paymentMethod === 'CASH' ? 'Efectivo Ventanilla' : 'Débito a Cuenta',
+      );
+
+      y += 4;
+      doc.moveTo(20, y).lineTo(width - 20, y).lineWidth(0.5).stroke('#E2E8F0');
+      y += 10;
+
+      drawRow('Abono Capital:', `$${Number(voucher.principalPaid).toFixed(2)}`);
+      drawRow('Interés:', `$${Number(voucher.interestPaid).toFixed(2)}`);
+      drawRow('Mora:', `$${Number(voucher.lateFeePaid).toFixed(2)}`);
+      drawRow('Total Pagado:', `$${Number(voucher.totalAmount).toFixed(2)}`, true);
+      drawRow(
+        'Saldo Capital:',
+        `$${Number(voucher.outstandingPrincipal).toFixed(2)}`,
+        true,
+      );
+
+      y += 4;
+      doc.moveTo(20, y).lineTo(width - 20, y).lineWidth(0.5).stroke('#E2E8F0');
+      y += 10;
+      drawRow('Cajero:', voucher.cashierName);
+      if (voucher.observations) {
+        doc.fillColor('#64748B').fontSize(7.5).font('Helvetica').text(`Obs: ${voucher.observations}`, 20, y, {
+          width: width - 40,
+        });
+      }
+
+      doc
+        .fillColor('#94A3B8')
+        .fontSize(7)
+        .text('Documento oficial generado por NexoCaja', 20, 485, {
+          align: 'center',
+          width: width - 40,
+        });
+
+      doc.end();
+    });
+  }
+
+  async generateAmortizationPdf(
+    payload: AmortizationPdfPayload,
+  ): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const doc = new PDFDocument({
+        margin: 30,
+        size: 'A4',
+        layout: 'portrait',
+        bufferPages: true,
+        info: {
+          Title: payload.title || 'Tabla de Amortización',
+          Author: 'NexoCaja - Sistema de Caja Comunitaria',
+          Creator: 'NexoCaja Core Financiero',
+        },
+      });
+      const buffers: Buffer[] = [];
+
+      doc.on('data', buffers.push.bind(buffers));
+      doc.on('end', () => resolve(Buffer.concat(buffers)));
+      doc.on('error', reject);
+
+      const pageWidth = doc.page.width; // 595.28
+      const margin = 30;
+      const contentWidth = pageWidth - margin * 2; // 535.28
+      const printDate =
+        payload.printDate ?? new Date().toISOString().split('T')[0];
+
+      // 1. Institutional Header
+      doc
+        .fillColor('#059669')
+        .font('Helvetica-Bold')
+        .fontSize(13)
+        .text('NEXOCAJA - CAJA COMUNITARIA', margin, 26, { width: 320 });
+      doc
+        .fillColor('#64748B')
+        .font('Helvetica')
+        .fontSize(8)
+        .text('Sistema Core Financiero', margin, 42, { width: 320 });
+      doc
+        .fillColor('#475569')
+        .font('Helvetica-Oblique')
+        .fontSize(8)
+        .text('Generando bienestar financiero comunitario', margin, 42, {
+          width: contentWidth,
+          align: 'right',
+        });
+
+      doc
+        .moveTo(margin, 55)
+        .lineTo(pageWidth - margin, 55)
+        .lineWidth(1.2)
+        .stroke('#1E293B');
+
+      // 2. Document Title
+      const docTitle = payload.isSimulation
+        ? 'SIMULACIÓN - TABLA DE AMORTIZACIÓN'
+        : 'TABLA DE AMORTIZACIÓN';
+      doc
+        .fillColor('#0F172A')
+        .font('Helvetica-Bold')
+        .fontSize(11.5)
+        .text(docTitle, margin, 64, { width: contentWidth, align: 'center' });
+
+      // 3. Loan Metadata (2 columns, inspired by reference PDF)
+      let metaY = 86;
+      const leftLabelX = margin;
+      const leftValueX = margin + 92;
+      const rightLabelX = margin + 295;
+      const rightValueX = margin + 390;
+
+      const drawMetaPair = (
+        y: number,
+        lLabel: string,
+        lVal: string,
+        rLabel: string,
+        rVal: string,
+      ) => {
+        doc
+          .fillColor('#0F172A')
+          .font('Helvetica-Bold')
+          .fontSize(8)
+          .text(lLabel, leftLabelX, y, { width: 88 });
+        doc
+          .font('Helvetica')
+          .text(lVal, leftValueX, y, { width: 195 });
+        doc
+          .font('Helvetica-Bold')
+          .text(rLabel, rightLabelX, y, { width: 92 });
+        doc
+          .font('Helvetica')
+          .text(rVal, rightValueX, y, { width: 145 });
+      };
+
+      const fmtMoney = (v: number) =>
+        v.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+
+      drawMetaPair(
+        metaY,
+        'Cliente',
+        payload.clientName || 'Simulación de Crédito',
+        'Sistema',
+        payload.methodLabel,
+      );
+      metaY += 13;
+      drawMetaPair(
+        metaY,
+        'Producto',
+        payload.productName,
+        'Moneda',
+        'DÓLARES',
+      );
+      metaY += 13;
+      drawMetaPair(
+        metaY,
+        'Frecuencia',
+        payload.frequencyLabel,
+        'Monto',
+        `$${fmtMoney(payload.principalAmount)}`,
+      );
+      metaY += 13;
+      drawMetaPair(
+        metaY,
+        payload.isSimulation ? 'Referencia' : 'Cuenta / Préstamo',
+        payload.accountOrLoanNumber,
+        'Tasa Anual',
+        `${payload.annualInterestRate.toFixed(2)}%`,
+      );
+      metaY += 13;
+      drawMetaPair(
+        metaY,
+        'Cuotas',
+        String(payload.termCount),
+        'Fecha Impresión',
+        printDate,
+      );
+      metaY += 13;
+      drawMetaPair(
+        metaY,
+        'Fecha vencimiento',
+        payload.maturityDate,
+        'Primer Vencimiento',
+        payload.firstPaymentDate,
+      );
+
+      // 4. Table Title
+      let tableY = metaY + 22;
+      doc
+        .fillColor('#0F172A')
+        .font('Helvetica-Bold')
+        .fontSize(9.5)
+        .text('TABLA DE AMORTIZACIÓN', margin, tableY, {
+          width: contentWidth,
+          align: 'center',
+        });
+      tableY += 15;
+
+      // Columns totaling 535.28pt
+      const cols = [
+        { header: 'No', key: 'installmentNumber', w: 22, align: 'center' as const },
+        { header: 'Estado', key: 'status', w: 54, align: 'center' as const },
+        { header: 'Fecha', key: 'dueDate', w: 54, align: 'center' as const },
+        { header: 'Días', key: 'days', w: 26, align: 'center' as const },
+        { header: 'Capital', key: 'principalAmount', w: 54, align: 'right' as const },
+        { header: 'Interés', key: 'interestAmount', w: 50, align: 'right' as const },
+        { header: 'AHPRO', key: 'programmedSavingsAmount', w: 42, align: 'right' as const },
+        { header: 'Mora', key: 'lateFeeAmount', w: 42, align: 'right' as const },
+        { header: 'Valor', key: 'totalAmount', w: 56, align: 'right' as const },
+        { header: 'Saldo Capital', key: 'remainingBalance', w: 66, align: 'right' as const },
+        { header: 'Fecha Pago', key: 'paymentDate', w: 69.28, align: 'center' as const },
+      ];
+
+      let cx = margin;
+      const computedCols = cols.map((c) => {
+        const obj = { ...c, x: cx };
+        cx += c.w;
+        return obj;
+      });
+
+      const drawHeader = (y: number) => {
+        doc.rect(margin, y, contentWidth, 16).fill('#F1F5F9');
+        doc
+          .moveTo(margin, y)
+          .lineTo(pageWidth - margin, y)
+          .lineWidth(0.75)
+          .stroke('#334155');
+        doc
+          .moveTo(margin, y + 16)
+          .lineTo(pageWidth - margin, y + 16)
+          .lineWidth(0.75)
+          .stroke('#334155');
+
+        doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(7.2);
+        computedCols.forEach((col) => {
+          doc.text(col.header, col.x + 2, y + 4.5, {
+            width: col.w - 4,
+            align: col.align,
+          });
+        });
+      };
+
+      drawHeader(tableY);
+      tableY += 17;
+
+      const rowHeight = 14;
+      let sumPrincipal = 0;
+      let sumInterest = 0;
+      let sumProgrammedSavings = 0;
+      let sumLateFee = 0;
+      let sumTotal = 0;
+
+      payload.rows.forEach((row, idx) => {
+        if (tableY + rowHeight > doc.page.height - 60) {
+          doc.addPage();
+          tableY = 35;
+          drawHeader(tableY);
+          tableY += 17;
+        }
+
+        if (idx % 2 === 1) {
+          doc.rect(margin, tableY, contentWidth, rowHeight).fill('#F8FAFC');
+        }
+
+        const ahpro = row.programmedSavingsAmount ?? 0;
+        sumPrincipal += row.principalAmount;
+        sumInterest += row.interestAmount;
+        sumProgrammedSavings += ahpro;
+        sumLateFee += row.lateFeeAmount;
+        sumTotal += row.totalAmount;
+
+        const values: Record<string, string> = {
+          installmentNumber: String(row.installmentNumber),
+          status: row.status,
+          dueDate: row.dueDate,
+          days: String(row.days),
+          principalAmount: fmtMoney(row.principalAmount),
+          interestAmount: fmtMoney(row.interestAmount),
+          programmedSavingsAmount: fmtMoney(ahpro),
+          lateFeeAmount: fmtMoney(row.lateFeeAmount),
+          totalAmount: fmtMoney(row.totalAmount),
+          remainingBalance: fmtMoney(row.remainingBalance),
+          paymentDate: row.paymentDate,
+        };
+
+        doc.fillColor('#0F172A').font('Helvetica').fontSize(7.2);
+        computedCols.forEach((col) => {
+          doc.text(values[col.key] ?? '', col.x + 2, tableY + 3.5, {
+            width: col.w - 4,
+            align: col.align,
+          });
+        });
+
+        tableY += rowHeight;
+      });
+
+      // TOTAL Row
+      if (tableY + 20 > doc.page.height - 60) {
+        doc.addPage();
+        tableY = 35;
+      }
+
+      doc
+        .moveTo(margin, tableY + 1)
+        .lineTo(pageWidth - margin, tableY + 1)
+        .lineWidth(0.8)
+        .stroke('#334155');
+      tableY += 4;
+
+      doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(7.5);
+      doc.text('TOTAL', computedCols[2].x + 2, tableY + 2, {
+        width: computedCols[2].w - 4,
+        align: 'center',
+      });
+      doc.text(fmtMoney(sumPrincipal), computedCols[4].x + 2, tableY + 2, {
+        width: computedCols[4].w - 4,
+        align: 'right',
+      });
+      doc.text(fmtMoney(sumInterest), computedCols[5].x + 2, tableY + 2, {
+        width: computedCols[5].w - 4,
+        align: 'right',
+      });
+      doc.text(fmtMoney(sumProgrammedSavings), computedCols[6].x + 2, tableY + 2, {
+        width: computedCols[6].w - 4,
+        align: 'right',
+      });
+      doc.text(fmtMoney(sumLateFee), computedCols[7].x + 2, tableY + 2, {
+        width: computedCols[7].w - 4,
+        align: 'right',
+      });
+      doc.text(fmtMoney(sumTotal), computedCols[8].x + 2, tableY + 2, {
+        width: computedCols[8].w - 4,
+        align: 'right',
+      });
+
+      tableY += 20;
+
+      // 5. Acceptance & Signature Block (for non-simulation / client loans)
+      if (!payload.isSimulation && payload.clientName) {
+        if (tableY + 110 > doc.page.height - 40) {
+          doc.addPage();
+          tableY = 45;
+        }
+
+        doc
+          .fillColor('#0F172A')
+          .font('Helvetica-Bold')
+          .fontSize(8.5)
+          .text('ACEPTO LA LIQUIDACIÓN Y RECIBÍ CONFORME', margin, tableY, {
+            width: contentWidth,
+            align: 'center',
+          });
+        tableY += 13;
+        doc
+          .font('Helvetica')
+          .fontSize(8)
+          .text(
+            `PRIMER VENCIMIENTO: ${payload.firstPaymentDate}`,
+            margin,
+            tableY,
+            { width: contentWidth, align: 'center' },
+          );
+
+        tableY += 48;
+        doc
+          .moveTo(margin + 55, tableY)
+          .lineTo(margin + 235, tableY)
+          .lineWidth(0.75)
+          .stroke('#334155');
+
+        tableY += 6;
+        doc.font('Helvetica-Bold').fontSize(7.5);
+        doc.text('FIRMA', margin, tableY, { width: 50 });
+        tableY += 12;
+        doc.text('NOMBRE', margin, tableY, { width: 50 });
+        doc
+          .font('Helvetica')
+          .text(payload.clientName, margin + 55, tableY, { width: 250 });
+        if (payload.clientIdentification) {
+          tableY += 12;
+          doc.font('Helvetica-Bold').text('C.I/RUC', margin, tableY, { width: 50 });
+          doc
+            .font('Helvetica')
+            .text(payload.clientIdentification, margin + 55, tableY, {
+              width: 200,
+            });
+        }
+      }
+
+      // 6. Footer on all pages
+      const range = doc.bufferedPageRange();
+      for (let i = range.start; i < range.start + range.count; i++) {
+        doc.switchToPage(i);
+        doc
+          .fillColor('#64748B')
+          .font('Helvetica')
+          .fontSize(7)
+          .text(
+            `${printDate}  |  NexoCaja - Sistema de Caja Comunitaria`,
+            margin,
+            doc.page.height - 25,
+            { width: contentWidth / 2, align: 'left', lineBreak: false },
+          );
+        doc.text(
+          `Página ${i + 1} de ${range.count}`,
+          margin + contentWidth / 2,
+          doc.page.height - 25,
+          { width: contentWidth / 2, align: 'right', lineBreak: false },
+        );
+      }
+
+      doc.end();
+    });
   }
 }

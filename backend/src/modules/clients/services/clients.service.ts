@@ -119,11 +119,44 @@ export class ClientsService {
   }
 
   private buildWhereClause(query: QueryClientDto): Prisma.ClientWhereInput {
-    const { status, search, identificationNumber, startDate, endDate } = query || {};
+    const {
+      status,
+      search,
+      identificationNumber,
+      memberCode,
+      identificationFilter,
+      name,
+      startDate,
+      endDate,
+    } = query || {};
+
+    const nameTokens = name
+      ?.trim()
+      .split(/\s+/)
+      .filter(Boolean);
 
     return {
       ...(status && { status }),
       ...(identificationNumber && { identificationNumber }),
+      ...(memberCode?.trim() && {
+        memberCode: { contains: memberCode.trim(), mode: 'insensitive' },
+      }),
+      ...(identificationFilter?.trim() && {
+        identificationNumber: {
+          contains: identificationFilter.trim(),
+          mode: 'insensitive',
+        },
+      }),
+      ...(nameTokens &&
+        nameTokens.length > 0 && {
+          AND: nameTokens.map((token) => ({
+            OR: [
+              { firstName: { contains: token, mode: 'insensitive' } },
+              { lastName: { contains: token, mode: 'insensitive' } },
+              { tradeName: { contains: token, mode: 'insensitive' } },
+            ],
+          })),
+        }),
       ...(search && {
         OR: [
           { firstName: { contains: search, mode: 'insensitive' } },
