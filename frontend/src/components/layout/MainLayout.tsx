@@ -5,7 +5,7 @@ import { useUiStore, type ModuleType } from '@/stores/ui.store';
 import { Button } from '@/components/ui/button';
 import { ModulesMenuDropdown } from '@/components/common/ModulesMenuDropdown';
 import { NotificationBell } from '@/components/common/NotificationBell';
-import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, Grid, ArrowLeft, Sun, Moon, Calculator, Layers, Banknote, ClipboardCheck } from 'lucide-react';
+import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, ArrowLeft, Sun, Moon, Calculator, Layers, Banknote, ClipboardCheck } from 'lucide-react';
 
 export default function MainLayout() {
   const { user, logout } = useAuthStore();
