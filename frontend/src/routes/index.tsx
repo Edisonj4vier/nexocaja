@@ -16,6 +16,7 @@ import LoanProductsPage from '@/features/loans/LoanProductsPage';
 import LoansPage from '@/features/loans/LoansPage';
 import LoanRequestPage from '@/features/loans/LoanRequestPage';
 import LoanDetailPage from '@/features/loans/LoanDetailPage';
+import LoanApprovalsPage from '@/features/approvals/LoanApprovalsPage';
 import MainLayout from '@/components/layout/MainLayout';
 import { useAuthStore } from '@/stores/auth.store';
 
@@ -80,6 +81,7 @@ export default function AppRoutes() {
         <Route path="loans/simulator" element={<LoanSimulatorPage />} />
         <Route path="loans/products" element={<LoanProductsPage />} />
         <Route path="loans/:id" element={<LoanDetailPage />} />
+        <Route path="approvals" element={<LoanApprovalsPage />} />
         <Route path="reports" element={<ReportsPage />} />
       </Route>
 

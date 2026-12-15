@@ -4,14 +4,12 @@ import { useUiStore, type ModuleType } from '@/stores/ui.store';
 import { useAuthStore } from '@/stores/auth.store';
 import { useDashboard } from './hooks/useDashboard';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { ModulesMenuDropdown } from '@/components/common/ModulesMenuDropdown';
+import { NotificationBell } from '@/components/common/NotificationBell';
 import {
   LogOut,
   Users,
   Landmark,
-  FileText,
-  BarChart3,
-  ShieldCheck,
   UserPlus,
   ArrowRightLeft,
   Clock,
@@ -20,7 +18,6 @@ import {
   TrendingUp,
   TrendingDown,
   CheckCircle2,
-  Calculator,
 } from 'lucide-react';
 
 export default function ModulesHubPage() {
@@ -59,7 +56,6 @@ export default function ModulesHubPage() {
     typeof user?.role === 'string'
       ? user.role
       : (user?.role as any)?.name || 'USUARIO';
-  const isAdmin = roleName === 'ADMIN';
   const canOperateCash = roleName === 'ADMIN' || roleName === 'CASHIER';
 
   // Greeting by hour
@@ -93,7 +89,7 @@ export default function ModulesHubPage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-zinc-50 to-slate-100/70 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950 flex flex-col font-sans text-slate-900 dark:text-zinc-100">
       {/* Top Header */}
-      <header className="h-16 border-b border-slate-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md px-6 lg:px-12 flex items-center justify-between sticky top-0 z-30 shadow-xs">
+      <header className="h-16 border-b border-slate-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md px-6 lg:px-12 flex items-center justify-between sticky top-0 z-40 shadow-xs">
         {/* Logo & Branch */}
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-sm shadow-emerald-500/25">
@@ -116,22 +112,14 @@ export default function ModulesHubPage() {
         </div>
 
         {/* Right Info & Actions */}
-        <div className="flex items-center gap-4">
-          {/* Cash Register Pill */}
-          <div
-            onClick={() => handleNavigate('CAJAS', '/app/cash-register')}
-            className="cursor-pointer group flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-xs hover:border-emerald-300"
-            title="Ver estado de caja"
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                isCashOpen ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
-              }`}
-            />
-            <span className="text-slate-700 dark:text-zinc-300">
-              {isCashOpen ? `Caja Abierta: ${cashBalance}` : 'Caja Cerrada'}
-            </span>
-          </div>
+        <div className="flex items-center gap-3">
+          <NotificationBell />
+          <ModulesMenuDropdown
+            label="Módulos"
+            isCashOpen={isCashOpen}
+            activeLoansCount={summary?.loanPortfolio?.activeCount ?? 0}
+            netFlow={netFlow}
+          />
 
           {/* Refresh button */}
           <Button
@@ -217,7 +205,7 @@ export default function ModulesHubPage() {
         </div>
 
         {/* Live Operational Metrics Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-xl p-4 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
@@ -281,324 +269,40 @@ export default function ModulesHubPage() {
               {summary?.todayWithdrawals?.count ?? 0} operaciones
             </p>
           </div>
-        </div>
 
-        {/* Core Modules Grid */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
-              Módulos del Sistema Financiero
-            </h2>
-            <span className="text-xs text-slate-400 font-medium">
-              Acceso seguro con privilegios de {roleName}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {/* Card 1: Atención al Cliente */}
-            <div
-              onClick={() => handleNavigate('ATENCION_CLIENTE', '/app/clients')}
-              className="group cursor-pointer bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-6 shadow-xs hover:shadow-lg hover:border-emerald-400/80 dark:hover:border-emerald-600 transition-all duration-300 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-100 dark:border-emerald-800/80 flex items-center justify-center text-emerald-600 group-hover:scale-110 group-hover:bg-emerald-600 group-hover:text-white transition-all duration-300 shadow-xs">
-                    <Users className="w-6 h-6" />
-                  </div>
-                  <Badge variant="outline" className="text-[11px] font-semibold text-emerald-700 bg-emerald-50/70 border-emerald-200 dark:border-emerald-800/60 dark:text-emerald-400 dark:bg-emerald-950/40">
-                    Socios & Cuentas
-                  </Badge>
-                </div>
-
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors">
-                  Atención al Cliente
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-                  Registro y administración de socios, apertura de libretas de ahorro y actualización de expedientes.
-                </p>
-
-                {/* Mini Stats inside Card */}
-                <div className="grid grid-cols-2 gap-2 mt-5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Socios
-                    </span>
-                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                      {summary?.totalClients ?? 0}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Cuentas
-                    </span>
-                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                      {summary?.activeAccounts ?? 0}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-emerald-600 group-hover:translate-x-1 transition-transform">
-                <span>Gestionar Socios y Cuentas</span>
-              </div>
-            </div>
-
-            {/* Card 2: Operaciones de Caja */}
-            {canOperateCash && (
-            <div
-              onClick={() => handleNavigate('CAJAS', '/app/cash-register')}
-              className="group cursor-pointer bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-6 shadow-xs hover:shadow-lg hover:border-teal-400/80 dark:hover:border-teal-600 transition-all duration-300 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-teal-50 dark:bg-teal-950/70 border border-teal-100 dark:border-teal-800/80 flex items-center justify-center text-teal-600 group-hover:scale-110 group-hover:bg-teal-600 group-hover:text-white transition-all duration-300 shadow-xs">
-                    <Landmark className="w-6 h-6" />
-                  </div>
-                  <Badge
-                    variant="outline"
-                    className={`text-[11px] font-semibold ${
-                      isCashOpen
-                        ? 'text-emerald-700 bg-emerald-50/70 border-emerald-200'
-                        : 'text-amber-700 bg-amber-50/70 border-amber-200'
-                    }`}
-                  >
-                    {isCashOpen ? 'Caja Abierta' : 'Caja Cerrada'}
-                  </Badge>
-                </div>
-
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-teal-600 transition-colors">
-                  Operaciones de Caja
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-                  Apertura de turno, depósitos, retiros en efectivo en ventanilla, arqueo de valores y balance diario.
-                </p>
-
-                {/* Mini Stats inside Card */}
-                <div className="grid grid-cols-2 gap-2 mt-5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Saldo en Caja
-                    </span>
-                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                      {cashBalance}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Estado
-                    </span>
-                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                      {isCashOpen ? 'En Operación' : 'Inactiva'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-teal-600 group-hover:translate-x-1 transition-transform">
-                <span>Ir a Ventanilla de Caja</span>
-              </div>
-            </div>
-            )}
-
-            {/* Card 3: Préstamos y Crédito */}
-            <div
-              onClick={() => handleNavigate('PRESTAMOS', '/app/loans')}
-              className="group cursor-pointer bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-6 shadow-xs hover:shadow-lg hover:border-amber-400/80 dark:hover:border-amber-600 transition-all duration-300 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/70 border border-amber-100 dark:border-amber-800/80 flex items-center justify-center text-amber-600 group-hover:scale-110 group-hover:bg-amber-600 group-hover:text-white transition-all duration-300 shadow-xs">
-                    <Calculator className="w-6 h-6" />
-                  </div>
-                  <Badge variant="outline" className="text-[11px] font-semibold text-amber-700 bg-amber-50/70 border-amber-200 dark:border-amber-800/60 dark:text-amber-400 dark:bg-amber-950/40">
-                    Cartera & Simulador
-                  </Badge>
-                </div>
-
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-amber-600 transition-colors">
-                  Préstamos y Crédito
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-                  Solicitudes de crédito, aprobación, desembolso a cuenta, simulador y tablas de amortización.
-                </p>
-
-                <div className="grid grid-cols-2 gap-2 mt-5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Cartera Activa
-                    </span>
-                    <span className="text-sm font-bold font-mono text-slate-800 dark:text-zinc-200">
-                      ${Number(summary?.loanPortfolio?.activeBalance ?? 0).toFixed(2)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Vigentes / Mora
-                    </span>
-                    <span className="text-sm font-bold font-mono text-slate-800 dark:text-zinc-200">
-                      {summary?.loanPortfolio?.activeCount ?? 0} /{' '}
-                      <span className="text-rose-600">
-                        {summary?.loanPortfolio?.overdueCount ?? 0}
-                      </span>
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-amber-600 group-hover:translate-x-1 transition-transform">
-                <span>Gestionar Cartera y Simulador</span>
-              </div>
-            </div>
-
-            {/* Card 4: Reportes y Auditoría */}
-            <div
-              onClick={() => handleNavigate('REPORTES', '/app/reports')}
-              className="group cursor-pointer bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-6 shadow-xs hover:shadow-lg hover:border-blue-400/80 dark:hover:border-blue-600 transition-all duration-300 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/70 border border-blue-100 dark:border-blue-800/80 flex items-center justify-center text-blue-600 group-hover:scale-110 group-hover:bg-blue-600 group-hover:text-white transition-all duration-300 shadow-xs">
-                    <FileText className="w-6 h-6" />
-                  </div>
-                  <Badge variant="outline" className="text-[11px] font-semibold text-blue-700 bg-blue-50/70 border-blue-200 dark:border-blue-800/60 dark:text-blue-400 dark:bg-blue-950/40">
-                    PDF & Excel
-                  </Badge>
-                </div>
-
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-blue-600 transition-colors">
-                  Reportes y Auditoría
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-                  Historial detallado de transacciones, arqueos diarios, filtros por fecha y exportación de archivos oficiales.
-                </p>
-
-                {/* Mini Stats inside Card */}
-                <div className="grid grid-cols-2 gap-2 mt-5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Depósitos
-                    </span>
-                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                      ${todayDepositsTotal.toFixed(2)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Retiros
-                    </span>
-                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                      ${todayWithdrawalsTotal.toFixed(2)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-blue-600 group-hover:translate-x-1 transition-transform">
-                <span>Generar y Exportar Reportes</span>
-              </div>
-            </div>
-
-            {/* Card 4: Visión Global (Dashboard) */}
-            <div
-              onClick={() => handleNavigate('DASHBOARD', '/app/dashboard')}
-              className="group cursor-pointer bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-6 shadow-xs hover:shadow-lg hover:border-indigo-400/80 dark:hover:border-indigo-600 transition-all duration-300 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-100 dark:border-indigo-800/80 flex items-center justify-center text-indigo-600 group-hover:scale-110 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-300 shadow-xs">
-                    <BarChart3 className="w-6 h-6" />
-                  </div>
-                  <Badge variant="outline" className="text-[11px] font-semibold text-indigo-700 bg-indigo-50/70 border-indigo-200 dark:border-indigo-800/60 dark:text-indigo-400 dark:bg-indigo-950/40">
-                    Analítica
-                  </Badge>
-                </div>
-
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 transition-colors">
-                  Visión Global
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-                  Gráficos de liquidez, flujo neto del día, comparación de ingresos y métricas globales de la sucursal.
-                </p>
-
-                {/* Mini Stats inside Card */}
-                <div className="grid grid-cols-2 gap-2 mt-5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Flujo Neto Hoy
-                    </span>
-                    <span
-                      className={`text-sm font-bold ${
-                        netFlow >= 0 ? 'text-emerald-600' : 'text-rose-600'
-                      }`}
-                    >
-                      {netFlow >= 0 ? `+$${netFlow.toFixed(2)}` : `-$${Math.abs(netFlow).toFixed(2)}`}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                      Operaciones
-                    </span>
-                    <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                      {(summary?.todayDeposits?.count || 0) + (summary?.todayWithdrawals?.count || 0)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-indigo-600 group-hover:translate-x-1 transition-transform">
-                <span>Ver Analítica Completa</span>
-              </div>
-            </div>
-
-            {/* Card 5: Administración (Solo Admins) */}
-            {isAdmin && (
+          <div
+            onClick={() => canOperateCash && handleNavigate('CAJAS', '/app/cash-register')}
+            className={`bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-xl p-4 shadow-xs ${
+              canOperateCash
+                ? 'cursor-pointer hover:border-emerald-400/80 transition-colors'
+                : ''
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+                {isCashOpen ? 'Caja Abierta' : 'Caja Cerrada'}
+              </span>
               <div
-                onClick={() => handleNavigate('ADMINISTRACION', '/app/users')}
-                className="group cursor-pointer bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-6 shadow-xs hover:shadow-lg hover:border-slate-400/80 dark:hover:border-zinc-600 transition-all duration-300 flex flex-col justify-between"
+                className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                  isCashOpen
+                    ? 'bg-emerald-50 dark:bg-emerald-950/80 text-emerald-600'
+                    : 'bg-slate-100 dark:bg-zinc-800 text-slate-500'
+                }`}
               >
-                <div>
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 flex items-center justify-center text-slate-700 dark:text-zinc-200 group-hover:scale-110 group-hover:bg-slate-800 group-hover:text-white transition-all duration-300 shadow-xs">
-                      <ShieldCheck className="w-6 h-6" />
-                    </div>
-                    <Badge variant="outline" className="text-[11px] font-semibold text-slate-700 bg-slate-100 border-slate-200 dark:border-zinc-700 dark:text-zinc-300 dark:bg-zinc-800">
-                      Acceso Total
-                    </Badge>
-                  </div>
-
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-slate-800 dark:group-hover:text-zinc-100 transition-colors">
-                    Administración
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-                    Gestión de usuarios y cajeros, asignación de perfiles, permisos y configuración de seguridad.
-                  </p>
-
-                  {/* Mini Stats inside Card */}
-                  <div className="grid grid-cols-2 gap-2 mt-5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
-                    <div>
-                      <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                        Usuarios
-                      </span>
-                      <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                        {summary?.totalUsers ?? 1}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase font-semibold text-slate-400 block">
-                        Seguridad
-                      </span>
-                      <span className="text-sm font-bold text-emerald-600">
-                        Activa
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-zinc-300 group-hover:translate-x-1 transition-transform">
-                  <span>Administrar Usuarios</span>
-                </div>
+                <Landmark className="w-3.5 h-3.5" />
               </div>
-            )}
+            </div>
+            <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+              {cashBalance}
+            </div>
+            <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isCashOpen ? 'bg-emerald-500' : 'bg-slate-400'
+                }`}
+              />
+              {isCashOpen ? 'Saldo en caja en operación' : 'Sin turno activo'}
+            </p>
           </div>
         </div>
 

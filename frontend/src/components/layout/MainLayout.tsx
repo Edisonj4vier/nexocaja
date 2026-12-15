@@ -3,7 +3,9 @@ import { Outlet, NavLink, Navigate, useNavigate, useLocation } from 'react-route
 import { useAuthStore } from '@/stores/auth.store';
 import { useUiStore, type ModuleType } from '@/stores/ui.store';
 import { Button } from '@/components/ui/button';
-import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, Grid, ArrowLeft, Sun, Moon, Calculator, Layers, Banknote } from 'lucide-react';
+import { ModulesMenuDropdown } from '@/components/common/ModulesMenuDropdown';
+import { NotificationBell } from '@/components/common/NotificationBell';
+import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, Grid, ArrowLeft, Sun, Moon, Calculator, Layers, Banknote, ClipboardCheck } from 'lucide-react';
 
 export default function MainLayout() {
   const { user, logout } = useAuthStore();
@@ -45,6 +47,7 @@ export default function MainLayout() {
     if (path.startsWith('/app/clients') || path.startsWith('/app/accounts')) return 'ATENCION_CLIENTE';
     if (path.startsWith('/app/cash-register') || path.startsWith('/app/movements')) return 'CAJAS';
     if (path.startsWith('/app/loans')) return 'PRESTAMOS';
+    if (path.startsWith('/app/approvals')) return 'APROBACIONES';
     if (path.startsWith('/app/users')) return 'ADMINISTRACION';
     if (path.startsWith('/app/reports')) return 'REPORTES';
     if (path.startsWith('/app/dashboard')) return 'DASHBOARD';
@@ -82,6 +85,7 @@ export default function MainLayout() {
     { name: 'Cartera', icon: Banknote, path: '/app/loans', module: 'PRESTAMOS', allowed: true },
     { name: 'Simulador', icon: Calculator, path: '/app/loans/simulator', module: 'PRESTAMOS', allowed: true },
     { name: 'Productos', icon: Layers, path: '/app/loans/products', module: 'PRESTAMOS', allowed: true },
+    { name: 'Bandeja Aprobaciones', icon: ClipboardCheck, path: '/app/approvals', module: 'APROBACIONES', allowed: isAdmin },
     { name: 'Reportes', icon: FileText, path: '/app/reports', module: 'REPORTES', allowed: true },
   ].filter((item) => item.allowed && item.module === effectiveModule);
 
@@ -91,6 +95,7 @@ export default function MainLayout() {
     'ATENCION_CLIENTE': 'Atención al Cliente',
     'CAJAS': 'Cajas y Operaciones',
     'PRESTAMOS': 'Préstamos y Crédito',
+    'APROBACIONES': 'Aprobaciones',
     'ADMINISTRACION': 'Administración',
     'REPORTES': 'Reportes',
   };
@@ -132,7 +137,7 @@ export default function MainLayout() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden relative">
         {/* Header */}
-        <header className="h-16 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800/50 flex items-center justify-between px-6 sticky top-0 z-10">
+        <header className="h-16 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800/50 flex items-center justify-between px-6 sticky top-0 z-40">
           <div className="flex items-center gap-4">
             <h2 className="text-lg font-semibold text-zinc-800 dark:text-zinc-200 hidden md:block">
               Bienvenido, {user?.lastName} {user?.firstName}
@@ -149,10 +154,10 @@ export default function MainLayout() {
             >
               {isDark ? <Sun className="w-5 h-5 text-amber-500" /> : <Moon className="w-5 h-5 text-zinc-500" />}
             </Button>
-            <Button variant="outline" size="sm" onClick={handleGoToHub} className="hidden sm:flex rounded-full border-zinc-200 dark:border-zinc-700 bg-white/50 dark:bg-zinc-900/50 backdrop-blur-sm hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
-              <Grid className="w-4 h-4 mr-2 text-zinc-500" />
-              Ver Módulos
-            </Button>
+            <NotificationBell />
+            <div className="hidden sm:block">
+              <ModulesMenuDropdown label="Ver Módulos" showHomeLink />
+            </div>
             <span className="text-xs font-semibold tracking-wider uppercase text-primary bg-primary/10 dark:bg-primary/20 px-3 py-1.5 rounded-full border border-primary/20">
               {roleName}
             </span>

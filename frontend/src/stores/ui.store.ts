@@ -1,7 +1,15 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type ModuleType = 'DASHBOARD' | 'ATENCION_CLIENTE' | 'CAJAS' | 'PRESTAMOS' | 'ADMINISTRACION' | 'REPORTES' | null;
+export type ModuleType =
+  | 'DASHBOARD'
+  | 'ATENCION_CLIENTE'
+  | 'CAJAS'
+  | 'PRESTAMOS'
+  | 'APROBACIONES'
+  | 'ADMINISTRACION'
+  | 'REPORTES'
+  | null;
 
 interface UiState {
   activeModule: ModuleType;
