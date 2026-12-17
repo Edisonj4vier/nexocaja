@@ -1,18 +1,25 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import LoginPage from '@/features/auth/LoginPage';
-import DashboardPage from '@/features/dashboard/DashboardPage';
-import ModulesHubPage from '@/features/dashboard/ModulesHubPage';
-import UsersPage from '@/features/users/UsersPage';
-import ClientsPage from '@/features/clients/ClientsPage';
-import ClientProfilePage from '@/features/clients/ClientProfilePage';
-import AccountsPage from '@/features/accounts/AccountsPage';
-import AccountDetailPage from '@/features/accounts/AccountDetailPage';
-import CashRegisterPage from '@/features/cash-register/CashRegisterPage';
-import MovementsPage from '@/features/movements/MovementsPage';
-import ReportsPage from '@/features/reports/ReportsPage';
 import MainLayout from '@/components/layout/MainLayout';
 import { useAuthStore } from '@/stores/auth.store';
+
+const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'));
+const ModulesHubPage = lazy(() => import('@/features/dashboard/ModulesHubPage'));
+const UsersPage = lazy(() => import('@/features/users/UsersPage'));
+const ClientsPage = lazy(() => import('@/features/clients/ClientsPage'));
+const ClientProfilePage = lazy(() => import('@/features/clients/ClientProfilePage'));
+const AccountsPage = lazy(() => import('@/features/accounts/AccountsPage'));
+const AccountDetailPage = lazy(() => import('@/features/accounts/AccountDetailPage'));
+const CashRegisterPage = lazy(() => import('@/features/cash-register/CashRegisterPage'));
+const MovementsPage = lazy(() => import('@/features/movements/MovementsPage'));
+const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'));
+
+const PageLoader = () => (
+  <div className="flex h-[50vh] w-full items-center justify-center text-sm text-zinc-500">
+    Cargando módulo...
+  </div>
+);
 
 // Protected Route Wrapper
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -34,7 +41,8 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
 
 export default function AppRoutes() {
   return (
-    <Routes>
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
       <Route
         path="/login"
         element={
@@ -84,5 +92,6 @@ export default function AppRoutes() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }
