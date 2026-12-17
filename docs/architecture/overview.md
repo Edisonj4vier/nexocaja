@@ -91,11 +91,16 @@ src/
     │
     ├── auth/
     ├── users/
-    ├── customers/
+    ├── roles/
+    ├── clients/
+    ├── financial-products/
     ├── accounts/
-    ├── cashier/
-    ├── accounting/
+    ├── cash-registers/
+    ├── movements/
+    ├── loans/
+    ├── dashboard/
     ├── reports/
+    ├── export/
     └── health/
 ```
 

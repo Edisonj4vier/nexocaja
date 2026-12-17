@@ -14,7 +14,12 @@ const AccountDetailPage = lazy(() => import('@/features/accounts/AccountDetailPa
 const CashRegisterPage = lazy(() => import('@/features/cash-register/CashRegisterPage'));
 const MovementsPage = lazy(() => import('@/features/movements/MovementsPage'));
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'));
-
+const LoanSimulatorPage = lazy(() => import('@/features/loans/LoanSimulatorPage'));
+const LoanProductsPage = lazy(() => import('@/features/loans/LoanProductsPage'));
+const LoansPage = lazy(() => import('@/features/loans/LoansPage'));
+const LoanRequestPage = lazy(() => import('@/features/loans/LoanRequestPage'));
+const LoanDetailPage = lazy(() => import('@/features/loans/LoanDetailPage'));
+const LoanApprovalsPage = lazy(() => import('@/features/approvals/LoanApprovalsPage'));
 const PageLoader = () => (
   <div className="flex h-[50vh] w-full items-center justify-center text-sm text-zinc-500">
     Cargando módulo...
@@ -78,6 +83,12 @@ export default function AppRoutes() {
         <Route path="accounts/:id" element={<AccountDetailPage />} />
         <Route path="cash-register" element={<CashRegisterPage />} />
         <Route path="movements" element={<MovementsPage />} />
+        <Route path="loans" element={<LoansPage />} />
+        <Route path="loans/new" element={<LoanRequestPage />} />
+        <Route path="loans/simulator" element={<LoanSimulatorPage />} />
+        <Route path="loans/products" element={<LoanProductsPage />} />
+        <Route path="loans/:id" element={<LoanDetailPage />} />
+        <Route path="approvals" element={<LoanApprovalsPage />} />
         <Route path="reports" element={<ReportsPage />} />
       </Route>
 
@@ -88,6 +99,7 @@ export default function AppRoutes() {
       <Route path="/accounts" element={<Navigate to="/app/accounts" replace />} />
       <Route path="/cash-register" element={<Navigate to="/app/cash-register" replace />} />
       <Route path="/movements" element={<Navigate to="/app/movements" replace />} />
+      <Route path="/loans" element={<Navigate to="/app/loans" replace />} />
       <Route path="/reports" element={<Navigate to="/app/reports" replace />} />
 
       <Route path="*" element={<Navigate to="/" replace />} />

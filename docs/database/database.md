@@ -356,15 +356,21 @@ Se utilizará:
 
 ---
 
+# Entidades Incorporadas (Post-MVP / Módulo de Préstamos)
+
+Además de las entidades base anteriores (`Role`, `User`, `Client`, `Account`, `CashRegister`, `Movement`), el esquema actual en `backend/prisma/schema.prisma` incluye:
+
+- **`FinancialProduct` (`financial_products`):** Líneas de ahorro, ahorro programado, plazo fijo y aportaciones sociales.
+- **`Beneficiary` (`beneficiaries`):** Beneficiarios designados por cuenta con porcentaje de participación.
+- **`LoanProduct` (`loan_products`):** Líneas de crédito (tasas, límites de monto/plazo, mora, días de gracia, encaje).
+- **`Loan` (`loans`):** Solicitudes y créditos vigentes con seguimiento de ciclo de vida (`PENDING_APPROVAL` → `APPROVED` → `ACTIVE` / `OVERDUE` → `PAID_OFF`).
+- **`LoanInstallment` (`loan_installments`):** Tabla de amortización oficial materializada (Francés / Alemán).
+- **`LoanPayment` (`loan_payments`) y `LoanPaymentAllocation` (`loan_payment_allocations`):** Cobros de cuotas en efectivo o débito a cuenta y su distribución Mora → Interés → Capital.
+- **`LoanGuarantor` (`loan_guarantors`):** Garantes personales asociados al crédito.
+
+> Ver detalle en [loans.md](./loans.md), [accounts.md](./accounts.md), [clients.md](./clients.md) y [cash-registers.md](./cash-registers.md).
+
 # Próximas entidades
 
-Después del MVP se incorporarán:
-
-- Créditos
-- Tabla de amortización
-- Pagos
-- Mora
-- Intereses
-- Garantías
-- Fiadores
-- Contabilidad General
+- Contabilidad General (asientos contables automáticos)
+- Auditoría avanzada de eventos

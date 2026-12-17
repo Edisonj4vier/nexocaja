@@ -3,6 +3,7 @@ import { useCashRegister } from './hooks/useCashRegister';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { CurrencyInput } from '@/components/ui/currency-input';
 import { Label } from '@/components/ui/label';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Landmark, DoorOpen, DoorClosed } from 'lucide-react';
@@ -145,14 +146,10 @@ export default function CashRegisterPage() {
           <div className="space-y-4 pt-2">
             <div className="space-y-2">
               <Label htmlFor="openingBalance">Saldo Inicial ($)</Label>
-              <Input
+              <CurrencyInput
                 id="openingBalance"
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
                 value={openingBalance}
-                onChange={(e) => setOpeningBalance(e.target.value)}
+                onValueChange={(val) => setOpeningBalance(val === '' ? '' : String(val))}
               />
             </div>
             <div className="space-y-2">

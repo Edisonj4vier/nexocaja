@@ -172,7 +172,7 @@ export interface CashRegister {
 }
 
 // --- Movements ---
-export type MovementType = 'DEPOSIT' | 'WITHDRAWAL';
+export type MovementType = 'DEPOSIT' | 'WITHDRAWAL' | 'LOAN_DISBURSEMENT' | 'LOAN_PAYMENT';
 
 export interface Movement {
   id: string;
@@ -200,6 +200,14 @@ export interface DashboardSummary {
   todayWithdrawals: {
     total: number;
     count: number;
+  };
+  loanPortfolio?: {
+    activeCount: number;
+    activeBalance: number;
+    overdueCount: number;
+    overdueBalance: number;
+    todayPaymentsTotal: number;
+    todayPaymentsCount: number;
   };
   currentCashRegister: {
     id: string;

@@ -10,6 +10,8 @@ import {
   Landmark,
   RefreshCw,
   Clock,
+  Banknote,
+  AlertTriangle,
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -60,6 +62,30 @@ export default function DashboardPage() {
       color: 'text-rose-500',
       bgColor: 'bg-rose-50 dark:bg-rose-950/40',
     },
+    {
+      title: 'Cartera Activa',
+      value: `$${Number(summary?.loanPortfolio?.activeBalance || 0).toFixed(2)}`,
+      detail: `${summary?.loanPortfolio?.activeCount || 0} crédito(s) vigentes`,
+      icon: Banknote,
+      color: 'text-amber-600',
+      bgColor: 'bg-amber-50 dark:bg-amber-950/40',
+    },
+    {
+      title: 'Cobros Préstamos Hoy',
+      value: `$${Number(summary?.loanPortfolio?.todayPaymentsTotal || 0).toFixed(2)}`,
+      detail: `${summary?.loanPortfolio?.todayPaymentsCount || 0} pago(s) recibidos`,
+      icon: Banknote,
+      color: 'text-teal-600',
+      bgColor: 'bg-teal-50 dark:bg-teal-950/40',
+    },
+    {
+      title: 'Cartera en Mora',
+      value: `$${Number(summary?.loanPortfolio?.overdueBalance || 0).toFixed(2)}`,
+      detail: `${summary?.loanPortfolio?.overdueCount || 0} crédito(s) vencidos`,
+      icon: AlertTriangle,
+      color: 'text-rose-600',
+      bgColor: 'bg-rose-50 dark:bg-rose-950/40',
+    },
   ];
 
   return (
@@ -94,7 +120,7 @@ export default function DashboardPage() {
       )}
 
       {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat, i) => (
           <Card key={i} className="relative overflow-hidden border-zinc-200 dark:border-zinc-800">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -141,30 +167,40 @@ export default function DashboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                  {summary.recentMovements.map((m) => (
+                  {summary.recentMovements.map((m) => {
+                    const isCredit = m.type === 'DEPOSIT' || m.type === 'LOAN_DISBURSEMENT';
+                    const typeLabel =
+                      m.type === 'LOAN_DISBURSEMENT'
+                        ? 'Desembolso'
+                        : m.type === 'LOAN_PAYMENT'
+                          ? 'Pago Cuota'
+                          : m.type === 'DEPOSIT'
+                            ? 'Depósito'
+                            : 'Retiro';
+                    return (
                     <tr
                       key={m.id}
                       className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"
                     >
                       <td className="px-4 py-3 font-medium">
-                        {m.type === 'DEPOSIT' ? (
+                        {isCredit ? (
                           <Badge className="bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200 hover:bg-green-100">
-                            <ArrowDownToLine className="mr-1 h-3 w-3" /> Depósito
+                            <ArrowDownToLine className="mr-1 h-3 w-3" /> {typeLabel}
                           </Badge>
                         ) : (
                           <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200 hover:bg-rose-100">
-                            <ArrowUpFromLine className="mr-1 h-3 w-3" /> Retiro
+                            <ArrowUpFromLine className="mr-1 h-3 w-3" /> {typeLabel}
                           </Badge>
                         )}
                       </td>
                       <td
                         className={`px-4 py-3 font-bold ${
-                          m.type === 'DEPOSIT'
+                          isCredit
                             ? 'text-green-600 dark:text-green-400'
                             : 'text-rose-600 dark:text-rose-400'
                         }`}
                       >
-                        {m.type === 'DEPOSIT' ? '+' : '-'}$
+                        {isCredit ? '+' : '-'}$
                         {Number(m.amount).toFixed(2)}
                       </td>
                       <td className="px-4 py-3 font-mono text-zinc-600 dark:text-zinc-300">
@@ -184,7 +220,8 @@ export default function DashboardPage() {
                         {new Date(m.createdAt).toLocaleString('es-EC')}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

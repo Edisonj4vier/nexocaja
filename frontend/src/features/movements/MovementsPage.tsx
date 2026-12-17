@@ -144,10 +144,19 @@ export default function MovementsPage() {
       header: 'Descripción',
       cell: ({ row }) => {
         const type = row.original.type;
-        const observations = row.original.observations || (type === 'DEPOSIT' ? 'Depósito en ventanilla' : 'Retiro en ventanilla');
+        const isCredit = type === 'DEPOSIT' || type === 'LOAN_DISBURSEMENT';
+        const observations =
+          row.original.observations ||
+          (type === 'LOAN_DISBURSEMENT'
+            ? 'Desembolso de préstamo'
+            : type === 'LOAN_PAYMENT'
+              ? 'Débito por pago de cuota'
+              : type === 'DEPOSIT'
+                ? 'Depósito en ventanilla'
+                : 'Retiro en ventanilla');
         return (
           <div className="flex items-center gap-3">
-            {type === 'DEPOSIT' ? (
+            {isCredit ? (
               <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center flex-shrink-0">
                 <ArrowDownToLine className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               </div>
@@ -196,8 +205,9 @@ export default function MovementsPage() {
       header: () => <div className="text-right">Monto</div>,
       cell: ({ row }) => {
         const type = row.original.type;
-        const color = type === 'DEPOSIT' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
-        const sign = type === 'DEPOSIT' ? '+' : '-';
+        const isCredit = type === 'DEPOSIT' || type === 'LOAN_DISBURSEMENT';
+        const color = isCredit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+        const sign = isCredit ? '+' : '-';
         const amount = Number(row.original.amount).toLocaleString('en-US', {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,

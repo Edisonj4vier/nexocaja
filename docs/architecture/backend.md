@@ -28,16 +28,18 @@ prisma/
 modules/
 
     auth/
-
     users/
-
-    customers/
-
+    roles/
+    clients/
+    financial-products/
     accounts/
-
-    cashier/
-
+    cash-registers/
+    movements/
+    loans/
+    dashboard/
     reports/
+    export/
+    health/
 ```
 
 ---

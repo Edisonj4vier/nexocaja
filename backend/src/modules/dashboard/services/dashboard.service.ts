@@ -17,6 +17,9 @@ export class DashboardService {
       todayWithdrawalsAgg,
       currentCashRegister,
       recentMovements,
+      activeLoansAgg,
+      overdueLoansAgg,
+      todayLoanPaymentsAgg,
     ] = await Promise.all([
       this.prisma.client.count(),
       this.prisma.account.count({ where: { status: 'ACTIVE' } }),
@@ -44,6 +47,7 @@ export class DashboardService {
         },
         include: {
           movements: true,
+          loanPayments: true,
         },
       }),
       this.prisma.movement.findMany({
@@ -65,6 +69,27 @@ export class DashboardService {
           },
         },
       }),
+      this.prisma.loan.aggregate({
+        _sum: { outstandingPrincipal: true },
+        _count: { id: true },
+        where: {
+          status: { in: ['ACTIVE', 'OVERDUE'] },
+        },
+      }),
+      this.prisma.loan.aggregate({
+        _sum: { outstandingPrincipal: true },
+        _count: { id: true },
+        where: {
+          status: 'OVERDUE',
+        },
+      }),
+      this.prisma.loanPayment.aggregate({
+        _sum: { totalAmount: true },
+        _count: { id: true },
+        where: {
+          paymentDate: { gte: today },
+        },
+      }),
     ]);
 
     let cashRegisterBalance = 0;
@@ -76,7 +101,10 @@ export class DashboardService {
       const withdrawals = currentCashRegister.movements
         .filter((m) => m.type === 'WITHDRAWAL')
         .reduce((sum, m) => sum + Number(m.amount), 0);
-      cashRegisterBalance = opening + deposits - withdrawals;
+      const loanPaymentsCash = (currentCashRegister.loanPayments ?? [])
+        .filter((p) => p.paymentMethod === 'CASH')
+        .reduce((sum, p) => sum + Number(p.totalAmount), 0);
+      cashRegisterBalance = opening + deposits + loanPaymentsCash - withdrawals;
     }
 
     return {
@@ -90,6 +118,14 @@ export class DashboardService {
       todayWithdrawals: {
         total: Number(todayWithdrawalsAgg._sum.amount || 0),
         count: todayWithdrawalsAgg._count.id || 0,
+      },
+      loanPortfolio: {
+        activeCount: activeLoansAgg._count.id || 0,
+        activeBalance: Number(activeLoansAgg._sum.outstandingPrincipal || 0),
+        overdueCount: overdueLoansAgg._count.id || 0,
+        overdueBalance: Number(overdueLoansAgg._sum.outstandingPrincipal || 0),
+        todayPaymentsTotal: Number(todayLoanPaymentsAgg._sum.totalAmount || 0),
+        todayPaymentsCount: todayLoanPaymentsAgg._count.id || 0,
       },
       currentCashRegister: currentCashRegister
         ? {
