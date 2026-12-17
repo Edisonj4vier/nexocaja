@@ -1,14 +1,18 @@
 # Entidad: Account (Cuentas)
 
-Representa la cuenta bancaria / caja de ahorro de un cliente.
+Representa la cuenta de ahorro, ahorro programado, plazo fijo o aportaciones sociales de un socio.
 
 ## Campos Principales
 - `id`: UUID único.
-- `accountNumber`: Número autogenerado de 10 dígitos (único).
-- `balance`: Saldo actual de la cuenta. Tipo `Decimal(12, 2)` (Precisión financiera).
-- `status`: Enum (`ACTIVE`, `INACTIVE`).
-- `clientId`: Referencia al dueño de la cuenta.
+- `accountNumber`: Número autogenerado único.
+- `clientId`: Referencia al socio titular (`Client`).
+- `productId`: Referencia al producto financiero (`FinancialProduct`).
+- `balance`: Saldo actual de la cuenta. Tipo `Decimal(12, 2)`.
+- `interestRate`: Tasa de interés anual (%) heredada del producto.
+- `status`: Enum (`ACTIVE`, `BLOCKED`, `INACTIVE`, `CLOSED`, `FROZEN`).
 
 ## Relaciones
-- Pertenece a un `Client`.
-- Tiene muchos `Movement` (Depósitos y retiros hechos a esta cuenta).
+- Pertenece a un `Client` y a un `FinancialProduct`.
+- Tiene muchos `Movement` (depósitos, retiros, desembolsos y débitos de cuotas).
+- Tiene muchos `Beneficiary` (beneficiarios designados).
+- Tiene muchos `Loan` (`disbursedLoans` — préstamos desembolsados hacia esta cuenta).

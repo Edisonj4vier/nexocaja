@@ -312,4 +312,4 @@ Al finalizar el MVP el cliente recibirá:
 
 El MVP debe permitir que una pequeña caja comunitaria pueda registrar clientes, administrar cuentas, realizar operaciones de caja y consultar reportes básicos desde una aplicación web segura y fácil de usar.
 
-Las funcionalidades relacionadas con créditos, contabilidad avanzada y auditoría se implementarán en fases posteriores.
+Las funcionalidades relacionadas con créditos (simulador, solicitudes, aprobación, desembolso, recaudación y morosidad) ya fueron incorporadas en la evolución post-MVP (`loans`). La contabilidad general automatizada y auditoría avanzada de eventos quedan para fases posteriores.

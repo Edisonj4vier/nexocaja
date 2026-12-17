@@ -1,15 +1,19 @@
-# Entidad: Client (Clientes)
+# Entidad: Client (Clientes / Socios)
 
-Personas naturales que se registran en el banco y que son dueñas de las cuentas de ahorro.
+Personas naturales o jurídicas registradas como socias de la caja comunitaria.
 
 ## Campos Principales
 - `id`: UUID único.
-- `firstName`, `lastName`: Nombres completos.
-- `identificationType`: Enum (`CEDULA`, `PASSPORT`, `RUC`).
+- `personType`: Enum (`NATURAL`, `LEGAL`).
+- `memberCode`: Código único de socio (`SOC-000001`).
+- `firstName`, `lastName`, `tradeName`: Nombres completos / razón social.
+- `identificationType`: Enum (`CEDULA`, `RUC`, `PASAPORTE`).
 - `identificationNumber`: Número de documento (único).
-- `email`: Correo del cliente (único).
-- `phoneNumber`: Teléfono de contacto.
-- `status`: Enum (`ACTIVE`, `INACTIVE`).
+- `monthlyIncome`: Ingreso mensual declarado (`Decimal(12, 2)`).
+- `totalContributions`: Total acumulado en aportaciones sociales (`Decimal(12, 2)`).
+- `status`: Enum (`ACTIVE`, `INACTIVE`, `BLOCKED`, `SUSPENDED`).
 
 ## Relaciones
-- Tiene muchas `Account` (Cuentas de ahorro a su nombre).
+- Tiene muchas `Account` (cuentas de ahorro y aportaciones a su nombre).
+- Tiene muchos `Loan` (créditos solicitados u otorgados).
+- Tiene muchos `LoanGuarantor` (`guarantees` — préstamos que respalda como garante).
