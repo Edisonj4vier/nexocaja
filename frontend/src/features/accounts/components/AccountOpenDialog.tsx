@@ -184,6 +184,13 @@ export function AccountOpenDialog({
   const totalBasisPoints = sumPercentageBasisPoints(beneficiaries);
   const totalPercentage = totalBasisPoints / 100;
 
+  const handleBeneficiaryKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleAddBeneficiary();
+    }
+  };
+
   const handleAddBeneficiary = () => {
     if (!newBenName.trim() || !newBenRelation.trim() || !newBenPercentage) return;
     const perc = Number(newBenPercentage);
@@ -724,12 +731,7 @@ export function AccountOpenDialog({
                           placeholder="Ej. Carmen Rodríguez"
                           value={newBenName}
                           onChange={(e) => setNewBenName(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleAddBeneficiary();
-                            }
-                          }}
+                          onKeyDown={handleBeneficiaryKeyDown}
                           className="h-9 text-xs"
                         />
                       </div>
@@ -746,12 +748,7 @@ export function AccountOpenDialog({
                           maxLength={10}
                           value={newBenId}
                           onChange={(e) => setNewBenId(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleAddBeneficiary();
-                            }
-                          }}
+                          onKeyDown={handleBeneficiaryKeyDown}
                           className="h-9 text-xs font-mono"
                         />
                       </div>
@@ -768,12 +765,7 @@ export function AccountOpenDialog({
                           placeholder="Ej. Cónyuge, Hijo/a"
                           value={newBenRelation}
                           onChange={(e) => setNewBenRelation(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleAddBeneficiary();
-                            }
-                          }}
+                          onKeyDown={handleBeneficiaryKeyDown}
                           className="h-9 text-xs"
                         />
                         <datalist id="account-relationships-list">
@@ -802,12 +794,7 @@ export function AccountOpenDialog({
                             placeholder="Ej. 50"
                             value={newBenPercentage}
                             onChange={(e) => setNewBenPercentage(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleAddBeneficiary();
-                              }
-                            }}
+                            onKeyDown={handleBeneficiaryKeyDown}
                             className="h-9 text-xs pr-6 font-mono font-medium"
                           />
                           <span className="absolute right-2 top-2.5 text-xs text-slate-400 pointer-events-none">%</span>
