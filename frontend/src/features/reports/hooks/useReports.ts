@@ -1,14 +1,61 @@
 import { useState, useCallback } from 'react';
 import api from '@/lib/axios';
+import { getApiErrorMessage } from '@/lib/utils';
+
+export interface ReportPreviewRow {
+  id: string;
+  type?: string;
+  amount?: string | number;
+  accountNumber?: string;
+  clientName?: string;
+  cashier?: string;
+  observations?: string;
+  createdAt?: string;
+  identificationType?: string;
+  identificationNumber?: string;
+  fullName?: string;
+  phone?: string;
+  email?: string;
+  status?: string;
+  accountsCount?: number;
+  totalBalance?: string | number;
+  clientIdentification?: string;
+  balance?: string | number;
+  openedAt?: string;
+  openingBalance?: string | number;
+  closingBalance?: string | number;
+  movementsCount?: number;
+  closedAt?: string;
+  loanNumber?: string;
+  clientDni?: string;
+  productName?: string;
+  principalAmount?: string | number;
+  outstandingPrincipal?: string | number;
+  interestRate?: string | number;
+  termCount?: number;
+  overdueInstallments?: number;
+  daysPastDue?: number;
+  bucket?: string;
+}
+
+export interface ReportPreviewData {
+  summary?: {
+    totalMovements?: number;
+    totalDeposits?: string | number;
+    totalWithdrawals?: string | number;
+    netFlow?: string | number;
+  };
+  data: ReportPreviewRow[];
+}
 
 export function useReports() {
   const [isLoading, setIsLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [reportData, setReportData] = useState<any>(null);
+  const [reportData, setReportData] = useState<ReportPreviewData | null>(null);
 
   const fetchReportPreview = useCallback(
-    async (endpoint: string, params: Record<string, any> = {}) => {
+    async (endpoint: string, params: Record<string, unknown> = {}) => {
       setIsLoading(true);
       setError(null);
       try {
@@ -16,10 +63,10 @@ export function useReports() {
           params: { ...params, format: 'json' },
         });
         setReportData(response.data);
-      } catch (err: any) {
+      } catch (err: unknown) {
         setReportData(null);
         setError(
-          err.response?.data?.message || 'Error al obtener datos del reporte',
+          getApiErrorMessage(err, 'Error al obtener datos del reporte'),
         );
       } finally {
         setIsLoading(false);
@@ -30,7 +77,7 @@ export function useReports() {
 
   const downloadFile = async (
     endpoint: string,
-    params: Record<string, any>,
+    params: Record<string, unknown>,
     format: 'xlsx' | 'pdf',
     filenamePrefix: string,
   ) => {
@@ -60,7 +107,7 @@ export function useReports() {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-    } catch (err: any) {
+    } catch {
       setError('Error al descargar el archivo de reporte.');
     } finally {
       setIsExporting(false);

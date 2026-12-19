@@ -71,7 +71,7 @@ export default function MainLayout() {
   const roleName =
     typeof user?.role === 'string'
       ? user.role
-      : (user?.role as any)?.name || '';
+      : (user?.role as { name?: string } | undefined)?.name || '';
   const isAdmin = roleName === 'ADMIN';
   const canOperateCash = roleName === 'ADMIN' || roleName === 'CASHIER';
 

@@ -22,7 +22,8 @@ export class CreateLoanPaymentDto {
   paymentMethod: LoanPaymentMethod;
 
   @ApiPropertyOptional({
-    description: 'ID de la cuenta de ahorros del socio (requerido si paymentMethod = ACCOUNT_DEBIT)',
+    description:
+      'ID de la cuenta de ahorros del socio (requerido si paymentMethod = ACCOUNT_DEBIT)',
   })
   @IsUUID()
   @IsOptional()

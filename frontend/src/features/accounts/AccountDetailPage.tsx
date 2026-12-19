@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAccountDetail } from './hooks/useAccountDetail';
 import { useAccounts } from './hooks/useAccounts';
-import { buildAccountStatusOptions } from './AccountsPage';
+import { buildAccountStatusOptions } from './accountStatusOptions';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { StatusChangeDialog } from '@/components/shared/StatusChangeDialog';

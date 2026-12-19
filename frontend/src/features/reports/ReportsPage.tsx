@@ -84,7 +84,7 @@ export default function ReportsPage() {
   };
 
   const getFilterParams = () => {
-    const params: Record<string, any> = {};
+    const params: Record<string, unknown> = {};
     if (startDate) params.startDate = startDate;
     if (endDate) params.endDate = endDate;
     if (statusFilter !== 'ALL') params.status = statusFilter;
@@ -451,7 +451,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {reportData.data.map((row: any) => (
+                      {reportData.data.map((row) => (
                         <tr
                           key={row.id}
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
@@ -510,7 +510,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {reportData.data.map((row: any) => (
+                      {reportData.data.map((row) => (
                         <tr
                           key={row.id}
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
@@ -566,7 +566,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {reportData.data.map((row: any) => (
+                      {reportData.data.map((row) => (
                         <tr
                           key={row.id}
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
@@ -617,7 +617,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {reportData.data.map((row: any) => (
+                      {reportData.data.map((row) => (
                         <tr
                           key={row.id}
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
@@ -672,7 +672,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {reportData.data.map((row: any) => (
+                      {reportData.data.map((row) => (
                         <tr
                           key={row.id}
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
@@ -720,7 +720,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {reportData.data.map((row: any) => (
+                      {reportData.data.map((row) => (
                         <tr
                           key={row.id}
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"

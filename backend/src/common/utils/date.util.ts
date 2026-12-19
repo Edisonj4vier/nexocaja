@@ -23,7 +23,9 @@ export function endOfEcuadorDay(dateStr: string): Date {
  * Formatea un objeto Date a formato YYYY-MM-DD garantizando la zona horaria de Ecuador.
  */
 export function formatEcuadorDateYMD(d: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guayaquil' }).format(d);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Guayaquil',
+  }).format(d);
 }
 
 /**

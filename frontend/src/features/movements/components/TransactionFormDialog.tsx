@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import type { Account, TransactionVoucher } from '@/types';
 import {
   Dialog,
@@ -19,7 +19,7 @@ interface TransactionFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   type: 'deposit' | 'withdrawal';
-  onSubmit: (data: { accountId: string; amount: number; observations?: string }) => Promise<any>;
+  onSubmit: (data: { accountId: string; amount: number; observations?: string }) => Promise<unknown>;
   isLoading: boolean;
   initialAccountNumber?: string;
 }
@@ -42,8 +42,7 @@ export function TransactionFormDialog({
   const [isVoucherOpen, setIsVoucherOpen] = useState(false);
 
 
-  const searchAccount = async (targetAccountNum?: string) => {
-    const term = (targetAccountNum !== undefined ? targetAccountNum : accountSearch).trim();
+  const fetchAccountByNumber = useCallback(async (term: string) => {
     if (!term) {
       setSearchError('Por favor ingresa un número de cuenta');
       return;
@@ -92,6 +91,11 @@ export function TransactionFormDialog({
     } finally {
       setIsSearching(false);
     }
+  }, [type]);
+
+  const searchAccount = (targetAccountNum?: string) => {
+    const term = (targetAccountNum !== undefined ? targetAccountNum : accountSearch).trim();
+    void fetchAccountByNumber(term);
   };
 
   useEffect(() => {
@@ -105,10 +109,10 @@ export function TransactionFormDialog({
       setIsSearching(false);
 
       if (initial) {
-        void searchAccount(initial);
+        void fetchAccountByNumber(initial.trim());
       }
     }
-  }, [open, initialAccountNumber]);
+  }, [open, initialAccountNumber, fetchAccountByNumber]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,7 +137,7 @@ export function TransactionFormDialog({
     const result = await onSubmit(payload);
     if (result) {
       onOpenChange(false);
-      if (typeof result === 'object' && result.documentNumber) {
+      if (typeof result === 'object' && result !== null && 'documentNumber' in result && (result as TransactionVoucher).documentNumber) {
         setEmittedVoucher(result as TransactionVoucher);
         setIsVoucherOpen(true);
       }

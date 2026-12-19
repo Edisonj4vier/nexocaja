@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import {
   AccountStatus,
   ClientStatus,
@@ -24,7 +28,7 @@ import {
 const ZERO = new Prisma.Decimal(0);
 const MAX_EXPORT_ROWS = 5000;
 
-function formatAccountStatusLabel(status: AccountStatus | string): string {
+function formatAccountStatusLabel(status: string): string {
   switch (status) {
     case AccountStatus.ACTIVE:
       return 'Activa';
@@ -51,7 +55,9 @@ export class AccountsService {
   private async generateUniqueAccountNumber(): Promise<string> {
     if (typeof this.prisma.$queryRaw === 'function') {
       try {
-        const rows = await this.prisma.$queryRaw<Array<{ seq: bigint | number }>>`
+        const rows = await this.prisma.$queryRaw<
+          Array<{ seq: bigint | number }>
+        >`
           SELECT nextval('account_number_seq') AS seq
         `;
         if (rows?.[0]?.seq !== undefined) {
@@ -81,7 +87,8 @@ export class AccountsService {
   }
 
   private buildWhereClause(query: QueryAccountDto): Prisma.AccountWhereInput {
-    const { status, accountNumber, clientId, search, startDate, endDate } = query || {};
+    const { status, accountNumber, clientId, search, startDate, endDate } =
+      query || {};
 
     return {
       ...(status && { status }),
@@ -92,7 +99,11 @@ export class AccountsService {
           { accountNumber: { contains: search, mode: 'insensitive' } },
           { client: { firstName: { contains: search, mode: 'insensitive' } } },
           { client: { lastName: { contains: search, mode: 'insensitive' } } },
-          { client: { identificationNumber: { contains: search, mode: 'insensitive' } } },
+          {
+            client: {
+              identificationNumber: { contains: search, mode: 'insensitive' },
+            },
+          },
           { client: { memberCode: { contains: search, mode: 'insensitive' } } },
         ],
       }),
@@ -341,7 +352,12 @@ export class AccountsService {
     const columns: ExportColumn[] = [
       { header: 'N° CUENTA', key: 'accountNumber', width: 18, align: 'left' },
       { header: 'PRODUCTO', key: 'productName', width: 26, align: 'left' },
-      { header: 'SOCIO / TITULAR', key: 'clientName', width: 32, align: 'left' },
+      {
+        header: 'SOCIO / TITULAR',
+        key: 'clientName',
+        width: 32,
+        align: 'left',
+      },
       { header: 'IDENTIFICACIÓN', key: 'clientDni', width: 16, align: 'left' },
       { header: 'SALDO', key: 'balance', width: 14, align: 'right' },
       { header: 'ESTADO', key: 'status', width: 12, align: 'center' },
@@ -359,7 +375,11 @@ export class AccountsService {
     }));
 
     if (format === 'excel') {
-      return this.exportService.generateExcel(columns, data, 'Cuentas Financieras');
+      return this.exportService.generateExcel(
+        columns,
+        data,
+        'Cuentas Financieras',
+      );
     }
     return this.exportService.generatePdf(
       'Listado Oficial de Cuentas Financieras',
@@ -368,7 +388,11 @@ export class AccountsService {
     );
   }
 
-  async getAccountStatement(accountId: string, startDate?: string, endDate?: string) {
+  async getAccountStatement(
+    accountId: string,
+    startDate?: string,
+    endDate?: string,
+  ) {
     const account = await this.prisma.account.findUnique({
       where: { id: accountId },
       include: {
@@ -472,7 +496,9 @@ export class AccountsService {
       }).format(created);
 
       const docNumber = `VCH-${year}-${m.id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
-      const cashierName = m.user ? `${m.user.firstName} ${m.user.lastName}` : 'Cajero';
+      const cashierName = m.user
+        ? `${m.user.firstName} ${m.user.lastName}`
+        : 'Cajero';
       const amountNum = amountDec.toDecimalPlaces(2).toNumber();
 
       return {
@@ -522,11 +548,15 @@ export class AccountsService {
       },
       client: {
         id: account.client.id,
-        fullName: `${account.client.lastName} ${account.client.firstName}`.toUpperCase(),
+        fullName:
+          `${account.client.lastName} ${account.client.firstName}`.toUpperCase(),
         firstName: account.client.firstName,
         lastName: account.client.lastName,
         identificationNumber: account.client.identificationNumber,
-        phone: account.client.phone || account.client.secondaryPhone || 'No registrado',
+        phone:
+          account.client.phone ||
+          account.client.secondaryPhone ||
+          'No registrado',
         address: account.client.address || fallbackAddress || 'No registrada',
         city: account.client.city,
         province: account.client.province,
@@ -551,8 +581,16 @@ export class AccountsService {
     };
   }
 
-  async exportStatementPdf(accountId: string, startDate?: string, endDate?: string) {
-    const statement = await this.getAccountStatement(accountId, startDate, endDate);
+  async exportStatementPdf(
+    accountId: string,
+    startDate?: string,
+    endDate?: string,
+  ) {
+    const statement = await this.getAccountStatement(
+      accountId,
+      startDate,
+      endDate,
+    );
     return this.exportService.generateCooperativeStatementPdf(statement);
   }
 }

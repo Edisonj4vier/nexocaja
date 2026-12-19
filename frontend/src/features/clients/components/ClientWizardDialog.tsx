@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -228,7 +228,7 @@ export function ClientWizardDialog({
   const [currentStep, setCurrentStep] = useState(1);
 
   const form = useForm<ClientFormValues>({
-    resolver: zodResolver(clientSchema) as any,
+    resolver: zodResolver(clientSchema) as Resolver<ClientFormValues>,
     defaultValues: EMPTY_CLIENT_DEFAULTS,
   });
 

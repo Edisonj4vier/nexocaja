@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
+import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -33,7 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { downloadFile } from '@/lib/utils';
+import { downloadFile, getApiErrorMessage } from '@/lib/utils';
 import { printPdf } from '@/lib/print-pdf';
 import { toast } from '@/stores/toast.store';
 
@@ -83,7 +83,7 @@ export default function LoanSimulatorPage() {
   const didInitRef = useRef(false);
 
   const form = useForm<SimulatorFormValues>({
-    resolver: zodResolver(simulatorSchema) as any,
+    resolver: zodResolver(simulatorSchema) as Resolver<SimulatorFormValues>,
     defaultValues: {
       productId: '',
       principalAmount: 3000,
@@ -191,9 +191,9 @@ export default function LoanSimulatorPage() {
         includeComparison: values.includeComparison,
       });
       setResult(response);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error(
-        err?.response?.data?.message || 'Error al simular la tabla de amortización.',
+        getApiErrorMessage(err, 'Error al simular la tabla de amortización.'),
       );
     }
   };
@@ -229,8 +229,8 @@ export default function LoanSimulatorPage() {
         );
         toast.success(`Tabla exportada en formato ${format.toUpperCase()}.`);
       }
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al exportar la simulación.');
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Error al exportar la simulación.'));
     }
   };
 

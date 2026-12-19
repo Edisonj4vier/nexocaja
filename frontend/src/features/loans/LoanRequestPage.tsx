@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import api from '@/lib/axios';
+import { getApiErrorMessage } from '@/lib/utils';
 import { useLoans } from './hooks/useLoans';
 import type { Client, Account } from '@/types';
 import type {
@@ -70,6 +71,25 @@ export default function LoanRequestPage() {
 
   // Guarantors
   const [guarantors, setGuarantors] = useState<LoanGuarantorInput[]>([]);
+
+  const handleSelectClient = async (client: Client) => {
+    setSelectedClient(client);
+    setDisbursementAccountId('');
+    try {
+      const { data } = await api.get<{ data: Account[] }>(
+        `/accounts?clientId=${client.id}&limit=20`,
+      );
+      const activeSavings = (data.data ?? []).filter(
+        (a) => a.status === 'ACTIVE' && a.product?.type !== 'CONTRIBUTION',
+      );
+      setClientAccounts(activeSavings);
+      if (activeSavings.length > 0) {
+        setDisbursementAccountId(activeSavings[0].id);
+      }
+    } catch {
+      setClientAccounts([]);
+    }
+  };
 
   useEffect(() => {
     const paramClientId = searchParams.get('clientId');
@@ -145,25 +165,6 @@ export default function LoanRequestPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchActiveProducts]);
 
-  const handleSelectClient = async (client: Client) => {
-    setSelectedClient(client);
-    setDisbursementAccountId('');
-    try {
-      const { data } = await api.get<{ data: Account[] }>(
-        `/accounts?clientId=${client.id}&limit=20`,
-      );
-      const activeSavings = (data.data ?? []).filter(
-        (a) => a.status === 'ACTIVE' && a.product?.type !== 'CONTRIBUTION',
-      );
-      setClientAccounts(activeSavings);
-      if (activeSavings.length > 0) {
-        setDisbursementAccountId(activeSavings[0].id);
-      }
-    } catch {
-      setClientAccounts([]);
-    }
-  };
-
   const handleProductChange = (productId: string) => {
     const found = products.find((p) => p.id === productId);
     if (!found) return;
@@ -191,8 +192,8 @@ export default function LoanRequestPage() {
         firstPaymentDate: firstPaymentDate || undefined,
       });
       setPreview(res);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al previsualizar cuotas.');
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Error al previsualizar cuotas.'));
     }
   };
 
@@ -253,9 +254,9 @@ export default function LoanRequestPage() {
       });
       toast.success(`Solicitud ${created.loanNumber} registrada correctamente.`);
       navigate(`/app/loans/${created.id}`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error(
-        err?.response?.data?.message || 'Error al registrar la solicitud de crédito.',
+        getApiErrorMessage(err, 'Error al registrar la solicitud de crédito.'),
       );
     }
   };

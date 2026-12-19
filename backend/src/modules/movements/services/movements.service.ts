@@ -13,7 +13,10 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { ExportService, ExportColumn } from '../../export/export.service';
 import { CreateMovementDto } from '../dto/create-movement.dto';
 import { QueryMovementDto } from '../dto/query-movement.dto';
-import { startOfEcuadorDay, endOfEcuadorDay } from '../../../common/utils/date.util';
+import {
+  startOfEcuadorDay,
+  endOfEcuadorDay,
+} from '../../../common/utils/date.util';
 
 const ZERO = new Prisma.Decimal(0);
 
@@ -95,11 +98,17 @@ export class MovementsService {
     const movement = await this.prisma.$transaction(async (tx) => {
       const account = await this.lockAndValidateAccount(tx, dto.accountId);
       const currentBalance = new Prisma.Decimal(account.balance);
-      const minOpeningAmount = new Prisma.Decimal(account.product.minOpeningAmount);
+      const minOpeningAmount = new Prisma.Decimal(
+        account.product.minOpeningAmount,
+      );
 
       const isFirstDeposit =
         account._count.movements === 0 && currentBalance.equals(ZERO);
-      if (isFirstDeposit && minOpeningAmount.gt(ZERO) && amountDecimal.lt(minOpeningAmount)) {
+      if (
+        isFirstDeposit &&
+        minOpeningAmount.gt(ZERO) &&
+        amountDecimal.lt(minOpeningAmount)
+      ) {
         throw new BadRequestException(
           `El primer depósito para ${account.product.name} debe ser de al menos $${minOpeningAmount.toFixed(2)}.`,
         );
@@ -203,7 +212,15 @@ export class MovementsService {
   }
 
   async findAll(query: QueryMovementDto) {
-    const { page = 1, limit = 10, type, accountId, search, startDate, endDate } = query;
+    const {
+      page = 1,
+      limit = 10,
+      type,
+      accountId,
+      search,
+      startDate,
+      endDate,
+    } = query;
     const skip = (page - 1) * limit;
 
     const where: Prisma.MovementWhereInput = {
@@ -211,9 +228,21 @@ export class MovementsService {
       ...(accountId && { accountId }),
       ...(search && {
         OR: [
-          { account: { accountNumber: { contains: search, mode: 'insensitive' } } },
-          { account: { client: { firstName: { contains: search, mode: 'insensitive' } } } },
-          { account: { client: { lastName: { contains: search, mode: 'insensitive' } } } },
+          {
+            account: {
+              accountNumber: { contains: search, mode: 'insensitive' },
+            },
+          },
+          {
+            account: {
+              client: { firstName: { contains: search, mode: 'insensitive' } },
+            },
+          },
+          {
+            account: {
+              client: { lastName: { contains: search, mode: 'insensitive' } },
+            },
+          },
           { user: { firstName: { contains: search, mode: 'insensitive' } } },
           { user: { lastName: { contains: search, mode: 'insensitive' } } },
         ],
@@ -271,9 +300,21 @@ export class MovementsService {
       ...(accountId && { accountId }),
       ...(search && {
         OR: [
-          { account: { accountNumber: { contains: search, mode: 'insensitive' } } },
-          { account: { client: { firstName: { contains: search, mode: 'insensitive' } } } },
-          { account: { client: { lastName: { contains: search, mode: 'insensitive' } } } },
+          {
+            account: {
+              accountNumber: { contains: search, mode: 'insensitive' },
+            },
+          },
+          {
+            account: {
+              client: { firstName: { contains: search, mode: 'insensitive' } },
+            },
+          },
+          {
+            account: {
+              client: { lastName: { contains: search, mode: 'insensitive' } },
+            },
+          },
           { user: { firstName: { contains: search, mode: 'insensitive' } } },
           { user: { lastName: { contains: search, mode: 'insensitive' } } },
         ],
@@ -299,7 +340,9 @@ export class MovementsService {
     });
 
     const data = movements.map((m) => ({
-      date: m.createdAt.toLocaleString('es-EC', { timeZone: 'America/Guayaquil' }),
+      date: m.createdAt.toLocaleString('es-EC', {
+        timeZone: 'America/Guayaquil',
+      }),
       type: m.type === 'DEPOSIT' ? 'Depósito' : 'Retiro',
       accountNumber: m.account.accountNumber,
       client: `${m.account.client.lastName} ${m.account.client.firstName}`,
@@ -310,16 +353,29 @@ export class MovementsService {
     const columns: ExportColumn[] = [
       { header: 'Fecha', key: 'date', width: 18, align: 'center' },
       { header: 'Tipo', key: 'type', width: 14, align: 'center' },
-      { header: 'N° de Cuenta', key: 'accountNumber', width: 18, align: 'left' },
+      {
+        header: 'N° de Cuenta',
+        key: 'accountNumber',
+        width: 18,
+        align: 'left',
+      },
       { header: 'Cliente', key: 'client', width: 30, align: 'left' },
       { header: 'Monto ($)', key: 'amount', width: 14, align: 'right' },
       { header: 'Cajero', key: 'user', width: 22, align: 'left' },
     ];
 
     if (format === 'excel') {
-      return this.exportService.generateExcel(columns, data, 'Movimientos de Caja');
+      return this.exportService.generateExcel(
+        columns,
+        data,
+        'Movimientos de Caja',
+      );
     } else {
-      return this.exportService.generatePdf('Reporte de Movimientos', columns, data);
+      return this.exportService.generatePdf(
+        'Reporte de Movimientos',
+        columns,
+        data,
+      );
     }
   }
 
@@ -358,7 +414,9 @@ export class MovementsService {
       select: { type: true, amount: true },
     });
 
-    const openingAmount = new Prisma.Decimal(movement.account.openingAmount || 0);
+    const openingAmount = new Prisma.Decimal(
+      movement.account.openingAmount || 0,
+    );
     const priorNet = priorMovements.reduce((acc, m) => {
       const amt = new Prisma.Decimal(m.amount);
       return m.type === 'DEPOSIT' ? acc.plus(amt) : acc.minus(amt);
@@ -391,7 +449,9 @@ export class MovementsService {
       clientName: `${movement.account.client.lastName} ${movement.account.client.firstName}`,
       clientDni: movement.account.client.identificationNumber,
       cashierId: movement.user?.id,
-      cashierName: movement.user ? `${movement.user.firstName} ${movement.user.lastName}` : 'Cajero de Ventanilla',
+      cashierName: movement.user
+        ? `${movement.user.firstName} ${movement.user.lastName}`
+        : 'Cajero de Ventanilla',
       cashRegisterId: movement.cashRegisterId,
     };
   }

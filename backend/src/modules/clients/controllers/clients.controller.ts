@@ -55,7 +55,8 @@ export class ClientsController {
   async exportExcel(@Query() query: QueryClientDto, @Res() res: Response) {
     const buffer = await this.clientsService.export(query, 'excel');
     res.set({
-      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': 'attachment; filename=clientes.xlsx',
       'Content-Length': buffer.length,
     });

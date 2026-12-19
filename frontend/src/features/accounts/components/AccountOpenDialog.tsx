@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -24,7 +24,7 @@ import { toast } from '@/stores/toast.store';
 import { useFinancialProducts } from '../hooks/useFinancialProducts';
 import type { Client } from '@/types';
 import api from '@/lib/axios';
-import { cn, formatCurrency } from '@/lib/utils';
+import { cn, formatCurrency, getApiErrorMessage } from '@/lib/utils';
 import { validateEcuadorianCedula } from '@/utils/ecuadorianIdValidator';
 import {
   Wallet,
@@ -119,7 +119,7 @@ export function AccountOpenDialog({
   const [newBenPercentage, setNewBenPercentage] = useState('100');
 
   const form = useForm<AccountFormValues>({
-    resolver: zodResolver(accountSchema) as any,
+    resolver: zodResolver(accountSchema) as Resolver<AccountFormValues>,
     defaultValues: EMPTY_ACCOUNT_DEFAULTS,
   });
 
@@ -325,10 +325,10 @@ export function AccountOpenDialog({
           },
         },
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error(
         'Error al aperturar cuenta',
-        err.response?.data?.message || 'Error en el servidor',
+        getApiErrorMessage(err, 'Error en el servidor'),
       );
     } finally {
       setIsSubmitting(false);

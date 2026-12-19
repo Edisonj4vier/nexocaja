@@ -538,7 +538,9 @@ describe('NexoCaja E2E Tests', () => {
         await request(app.getHttpServer())
           .post('/api/cash-registers/close')
           .set('Authorization', `Bearer ${adminToken}`);
-      } catch {}
+      } catch {
+        // Ignore if there is no open cash register
+      }
     });
 
     it('6.1 — Consultar caja sin tener una abierta', async () => {

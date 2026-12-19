@@ -9,7 +9,11 @@ describe('CashRegistersService (Accounting Integrity)', () => {
     cashRegister: { findFirst: jest.Mock; update: jest.Mock };
   };
   let prisma: {
-    cashRegister: { findFirst: jest.Mock; create: jest.Mock; update: jest.Mock };
+    cashRegister: {
+      findFirst: jest.Mock;
+      create: jest.Mock;
+      update: jest.Mock;
+    };
     $transaction: jest.Mock;
   };
 
@@ -24,7 +28,9 @@ describe('CashRegistersService (Accounting Integrity)', () => {
         create: jest.fn(),
         update: jest.fn(),
       },
-      $transaction: jest.fn((cb: (tx: typeof txMock) => Promise<unknown>) => cb(txMock)),
+      $transaction: jest.fn((cb: (tx: typeof txMock) => Promise<unknown>) =>
+        cb(txMock),
+      ),
     };
 
     const module: TestingModule = await Test.createTestingModule({

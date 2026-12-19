@@ -2,7 +2,7 @@ import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ReportsService } from '../services/reports.service';
-import { QueryReportDto } from '../dto/query-report.dto';
+import { QueryReportDto, ReportFormat } from '../dto/query-report.dto';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -17,7 +17,10 @@ export class ReportsController {
   @Roles('ADMIN', 'CASHIER')
   @Get('clients')
   async getClientsReport(@Query() query: QueryReportDto, @Res() res: Response) {
-    if (query.format === 'xlsx' || query.format === 'pdf') {
+    if (
+      query.format === ReportFormat.XLSX ||
+      query.format === ReportFormat.PDF
+    ) {
       return this.reportsService.getClientsReport(query, res);
     }
     const data = await this.reportsService.getClientsReport(query);
@@ -30,7 +33,10 @@ export class ReportsController {
     @Query() query: QueryReportDto,
     @Res() res: Response,
   ) {
-    if (query.format === 'xlsx' || query.format === 'pdf') {
+    if (
+      query.format === ReportFormat.XLSX ||
+      query.format === ReportFormat.PDF
+    ) {
       return this.reportsService.getAccountsReport(query, res);
     }
     const data = await this.reportsService.getAccountsReport(query);
@@ -43,7 +49,10 @@ export class ReportsController {
     @Query() query: QueryReportDto,
     @Res() res: Response,
   ) {
-    if (query.format === 'xlsx' || query.format === 'pdf') {
+    if (
+      query.format === ReportFormat.XLSX ||
+      query.format === ReportFormat.PDF
+    ) {
       return this.reportsService.getMovementsReport(query, res);
     }
     const data = await this.reportsService.getMovementsReport(query);
@@ -56,7 +65,10 @@ export class ReportsController {
     @Query() query: QueryReportDto,
     @Res() res: Response,
   ) {
-    if (query.format === 'xlsx' || query.format === 'pdf') {
+    if (
+      query.format === ReportFormat.XLSX ||
+      query.format === ReportFormat.PDF
+    ) {
       return this.reportsService.getCashRegistersReport(query, res);
     }
     const data = await this.reportsService.getCashRegistersReport(query);
@@ -66,7 +78,10 @@ export class ReportsController {
   @Roles('ADMIN', 'CASHIER')
   @Get('loans')
   async getLoansReport(@Query() query: QueryReportDto, @Res() res: Response) {
-    if (query.format === 'xlsx' || query.format === 'pdf') {
+    if (
+      query.format === ReportFormat.XLSX ||
+      query.format === ReportFormat.PDF
+    ) {
       return this.reportsService.getLoansReport(query, res);
     }
     const data = await this.reportsService.getLoansReport(query);
@@ -79,7 +94,10 @@ export class ReportsController {
     @Query() query: QueryReportDto,
     @Res() res: Response,
   ) {
-    if (query.format === 'xlsx' || query.format === 'pdf') {
+    if (
+      query.format === ReportFormat.XLSX ||
+      query.format === ReportFormat.PDF
+    ) {
       return this.reportsService.getLoanDelinquencyReport(query, res);
     }
     const data = await this.reportsService.getLoanDelinquencyReport(query);

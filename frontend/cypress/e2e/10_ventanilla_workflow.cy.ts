@@ -56,7 +56,7 @@ describe('10. Flujo Integral: Socio 360° -> Ventanilla (Depósito Automático)'
       cy.contains('button', 'Cerrar').click({ force: true });
       cy.get('[role="dialog"]', { timeout: 8000 }).should('not.exist');
       cy.contains(accountNumber, { timeout: 10000 }).should('be.visible');
-      cy.contains('+$15.00').should('be.visible');
+      cy.contains('+$15.00').scrollIntoView().should('be.visible');
     });
   });
 });

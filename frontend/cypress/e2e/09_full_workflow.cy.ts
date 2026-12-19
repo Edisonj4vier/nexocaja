@@ -90,7 +90,7 @@ describe('9. Flujo Integral de Negocio (Full Journey E2E)', () => {
     cy.contains('Centro de Reportes').should('be.visible');
     cy.contains('button', 'Movimientos').should('be.visible');
     cy.contains('button', 'Consultar').click({ force: true });
-    cy.contains('Vista Previa del Reporte').should('be.visible');
+    cy.contains('Vista Previa del Reporte').scrollIntoView().should('be.visible');
 
     // 6. Validar Dashboard actualizado
     cy.visit('/app/dashboard');

@@ -17,7 +17,9 @@ import {
 } from 'class-validator';
 
 export class CreateLoanGuarantorDto {
-  @ApiPropertyOptional({ description: 'ID del socio si el garante ya es socio' })
+  @ApiPropertyOptional({
+    description: 'ID del socio si el garante ya es socio',
+  })
   @IsUUID()
   @IsOptional()
   clientId?: string;
@@ -58,7 +60,9 @@ export class CreateLoanDto {
   @IsUUID()
   productId: string;
 
-  @ApiPropertyOptional({ description: 'ID de la cuenta de ahorros para acreditación del desembolso' })
+  @ApiPropertyOptional({
+    description: 'ID de la cuenta de ahorros para acreditación del desembolso',
+  })
   @IsUUID()
   @IsOptional()
   disbursementAccountId?: string;
@@ -75,7 +79,9 @@ export class CreateLoanDto {
   @Max(360)
   termCount: number;
 
-  @ApiPropertyOptional({ description: 'Tasa de interés anual (%) — si se omite usa la del producto' })
+  @ApiPropertyOptional({
+    description: 'Tasa de interés anual (%) — si se omite usa la del producto',
+  })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(100)
@@ -92,7 +98,9 @@ export class CreateLoanDto {
   @IsOptional()
   frequency?: LoanFrequency;
 
-  @ApiPropertyOptional({ description: 'Fecha estimada de primer pago (YYYY-MM-DD)' })
+  @ApiPropertyOptional({
+    description: 'Fecha estimada de primer pago (YYYY-MM-DD)',
+  })
   @IsDateString()
   @IsOptional()
   firstPaymentDate?: string;

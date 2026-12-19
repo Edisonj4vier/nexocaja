@@ -14,13 +14,17 @@ import {
 
 export class CreateLoanProductDto {
   @ApiProperty({ description: 'Código único del producto (ej. MICRO-01)' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsString()
   @IsNotEmpty()
   code: string;
 
   @ApiProperty({ description: 'Nombre del producto de crédito' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @IsNotEmpty()
   name: string;
@@ -50,32 +54,47 @@ export class CreateLoanProductDto {
   @Min(1)
   maxTermMonths: number;
 
-  @ApiProperty({ description: 'Tasa de interés nominal anual (%)', example: 16.5 })
+  @ApiProperty({
+    description: 'Tasa de interés nominal anual (%)',
+    example: 16.5,
+  })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(100)
   interestRate: number;
 
-  @ApiPropertyOptional({ description: 'Tasa de interés de mora anual (%)', default: 0 })
+  @ApiPropertyOptional({
+    description: 'Tasa de interés de mora anual (%)',
+    default: 0,
+  })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(100)
   @IsOptional()
   lateFeeRate?: number;
 
-  @ApiPropertyOptional({ description: 'Días de gracia antes de aplicar mora', default: 0 })
+  @ApiPropertyOptional({
+    description: 'Días de gracia antes de aplicar mora',
+    default: 0,
+  })
   @IsInt()
   @Min(0)
   @Max(90)
   @IsOptional()
   graceDays?: number;
 
-  @ApiPropertyOptional({ enum: AmortizationMethod, default: AmortizationMethod.FRENCH })
+  @ApiPropertyOptional({
+    enum: AmortizationMethod,
+    default: AmortizationMethod.FRENCH,
+  })
   @IsEnum(AmortizationMethod)
   @IsOptional()
   defaultAmortizationMethod?: AmortizationMethod;
 
-  @ApiPropertyOptional({ description: 'Porcentaje mínimo en aportaciones (%)', default: 0 })
+  @ApiPropertyOptional({
+    description: 'Porcentaje mínimo en aportaciones (%)',
+    default: 0,
+  })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(100)

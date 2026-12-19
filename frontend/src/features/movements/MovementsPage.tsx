@@ -84,7 +84,7 @@ export default function MovementsPage() {
   const debouncedSearch = useDebounce(search, 500);
 
   useEffect(() => {
-    const params: Record<string, any> = { page, search: debouncedSearch, startDate, endDate };
+    const params: Record<string, unknown> = { page, search: debouncedSearch, startDate, endDate };
     if (filterType !== 'ALL') params.type = filterType;
     fetchMovements(params);
   }, [fetchMovements, page, filterType, debouncedSearch, startDate, endDate]);
@@ -99,7 +99,7 @@ export default function MovementsPage() {
   }, [debouncedSearch, startDate, endDate]);
 
   const handleExport = async (format: 'excel' | 'pdf') => {
-    const params: Record<string, any> = { search: debouncedSearch, startDate, endDate };
+    const params: Record<string, unknown> = { search: debouncedSearch, startDate, endDate };
     if (filterType !== 'ALL') params.type = filterType;
 
     const blob = await exportMovements(format, params);

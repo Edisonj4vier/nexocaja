@@ -78,7 +78,7 @@ describe('useClients hook', () => {
       },
     };
 
-    (api.get as any).mockResolvedValueOnce(mockApiResponse);
+    vi.mocked(api.get).mockResolvedValueOnce(mockApiResponse);
 
     const { result } = renderHook(() => useClients());
 
@@ -101,7 +101,7 @@ describe('useClients hook', () => {
       data: [{ id: '1', firstName: 'Carlos', lastName: 'Gómez' }],
     };
 
-    (api.get as any).mockResolvedValueOnce(mockApiResponse);
+    vi.mocked(api.get).mockResolvedValueOnce(mockApiResponse);
 
     const { result } = renderHook(() => useClients());
 
@@ -115,13 +115,13 @@ describe('useClients hook', () => {
   });
 
   it('sends PATCH /clients/:id/status with status and reason', async () => {
-    (api.patch as any).mockResolvedValueOnce({
+    vi.mocked(api.patch).mockResolvedValueOnce({
       data: { id: 'c-1', status: 'BLOCKED' },
     });
 
     const { result } = renderHook(() => useClients());
 
-    let response: any;
+    let response: unknown;
     await act(async () => {
       response = await result.current.updateClientStatus(
         'c-1',

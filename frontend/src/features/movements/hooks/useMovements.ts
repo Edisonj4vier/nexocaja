@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import api from '@/lib/axios';
+import { getApiErrorMessage } from '@/lib/utils';
 import type { Movement } from '@/types';
 
 export interface PaginationMeta {
@@ -14,7 +15,7 @@ export const useMovements = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchMovements = useCallback(async (params?: Record<string, any>) => {
+  const fetchMovements = useCallback(async (params?: Record<string, unknown>) => {
     try {
       setIsLoading(true);
       setError(null);
@@ -44,8 +45,8 @@ export const useMovements = () => {
         setMovements([]);
         setPagination({ total: 0, page: 1, lastPage: 1 });
       }
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al cargar movimientos');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Error al cargar movimientos'));
     } finally {
       setIsLoading(false);
     }
@@ -58,8 +59,8 @@ export const useMovements = () => {
       const response = await api.post('/movements/deposit', data);
       await fetchMovements();
       return response.data;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al registrar depósito');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Error al registrar depósito'));
       setIsLoading(false);
       return false;
     }
@@ -72,8 +73,8 @@ export const useMovements = () => {
       const response = await api.post('/movements/withdrawal', data);
       await fetchMovements();
       return response.data;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al registrar retiro');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Error al registrar retiro'));
       setIsLoading(false);
       return false;
     }
@@ -83,13 +84,13 @@ export const useMovements = () => {
     try {
       const response = await api.get(`/movements/${movementId}/voucher`);
       return response.data;
-    } catch (err: any) {
+    } catch {
       setError('Error al obtener comprobante');
       return null;
     }
   };
 
-  const exportMovements = async (format: 'excel' | 'pdf', params?: Record<string, any>) => {
+  const exportMovements = async (format: 'excel' | 'pdf', params?: Record<string, unknown>) => {
     try {
       setIsLoading(true);
       const response = await api.get(`/movements/export/${format}`, {
@@ -97,7 +98,7 @@ export const useMovements = () => {
         responseType: 'blob',
       });
       return response.data;
-    } catch (err: any) {
+    } catch {
       setError('Error al exportar movimientos');
       return null;
     } finally {

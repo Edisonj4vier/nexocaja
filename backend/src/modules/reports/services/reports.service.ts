@@ -1,9 +1,87 @@
 import { Injectable } from '@nestjs/common';
+import {
+  AccountStatus,
+  CashRegisterStatus,
+  ClientStatus,
+  LoanStatus,
+  MovementType,
+  Prisma,
+} from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { QueryReportDto, ReportFormat } from '../dto/query-report.dto';
 import type { Response } from 'express';
-import { startOfEcuadorDay, endOfEcuadorDay } from '../../../common/utils/date.util';
+import {
+  startOfEcuadorDay,
+  endOfEcuadorDay,
+} from '../../../common/utils/date.util';
 import { ExportService, ExportColumn } from '../../export/export.service';
+
+interface ClientReportRow extends Record<string, unknown> {
+  id: string;
+  identificationType: string;
+  identificationNumber: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  status: string;
+  accountsCount: number;
+  totalBalance: string;
+  createdAt: string;
+}
+
+interface AccountReportRow extends Record<string, unknown> {
+  id: string;
+  accountNumber: string;
+  clientName: string;
+  clientIdentification: string;
+  balance: string;
+  status: string;
+  openedAt: string;
+}
+
+interface MovementReportRow extends Record<string, unknown> {
+  id: string;
+  type: string;
+  amount: string;
+  accountNumber: string;
+  clientName: string;
+  cashier: string;
+  observations: string;
+  createdAt: string;
+}
+
+interface MovementSummary {
+  totalMovements: number;
+  totalDeposits: string;
+  totalWithdrawals: string;
+  netFlow: string;
+}
+
+interface CashRegisterReportRow extends Record<string, unknown> {
+  id: string;
+  cashier: string;
+  status: string;
+  openingBalance: string;
+  closingBalance: string | null;
+  movementsCount: number;
+  openedAt: string;
+  closedAt: string | null;
+  observations: string;
+}
+
+function buildDateFilter(
+  startDate?: string,
+  endDate?: string,
+): Prisma.DateTimeFilter | undefined {
+  const filter: Prisma.DateTimeFilter = {};
+  if (startDate && !Number.isNaN(new Date(startDate).getTime())) {
+    filter.gte = startOfEcuadorDay(startDate);
+  }
+  if (endDate && !Number.isNaN(new Date(endDate).getTime())) {
+    filter.lte = endOfEcuadorDay(endDate);
+  }
+  return Object.keys(filter).length > 0 ? filter : undefined;
+}
 
 @Injectable()
 export class ReportsService {
@@ -13,21 +91,13 @@ export class ReportsService {
   ) {}
 
   async getClientsReport(query: QueryReportDto, res?: Response) {
-    const where: any = {};
+    const where: Prisma.ClientWhereInput = {};
     if (query.status && ['ACTIVE', 'INACTIVE'].includes(query.status)) {
-      where.status = query.status;
+      where.status = query.status as ClientStatus;
     }
-    if (query.startDate || query.endDate) {
-      where.createdAt = {};
-      if (query.startDate && !Number.isNaN(new Date(query.startDate).getTime())) {
-        where.createdAt.gte = startOfEcuadorDay(query.startDate);
-      }
-      if (query.endDate && !Number.isNaN(new Date(query.endDate).getTime())) {
-        where.createdAt.lte = endOfEcuadorDay(query.endDate);
-      }
-      if (Object.keys(where.createdAt).length === 0) {
-        delete where.createdAt;
-      }
+    const createdAtFilter = buildDateFilter(query.startDate, query.endDate);
+    if (createdAtFilter) {
+      where.createdAt = createdAtFilter;
     }
 
     const clients = await this.prisma.client.findMany({
@@ -68,21 +138,13 @@ export class ReportsService {
   }
 
   async getAccountsReport(query: QueryReportDto, res?: Response) {
-    const where: any = {};
+    const where: Prisma.AccountWhereInput = {};
     if (query.status && ['ACTIVE', 'INACTIVE'].includes(query.status)) {
-      where.status = query.status;
+      where.status = query.status as AccountStatus;
     }
-    if (query.startDate || query.endDate) {
-      where.openedAt = {};
-      if (query.startDate && !Number.isNaN(new Date(query.startDate).getTime())) {
-        where.openedAt.gte = startOfEcuadorDay(query.startDate);
-      }
-      if (query.endDate && !Number.isNaN(new Date(query.endDate).getTime())) {
-        where.openedAt.lte = endOfEcuadorDay(query.endDate);
-      }
-      if (Object.keys(where.openedAt).length === 0) {
-        delete where.openedAt;
-      }
+    const openedAtFilter = buildDateFilter(query.startDate, query.endDate);
+    if (openedAtFilter) {
+      where.openedAt = openedAtFilter;
     }
 
     const accounts = await this.prisma.account.findMany({
@@ -114,25 +176,17 @@ export class ReportsService {
   }
 
   async getMovementsReport(query: QueryReportDto, res?: Response) {
-    const where: any = {};
+    const where: Prisma.MovementWhereInput = {};
     if (query.type && ['DEPOSIT', 'WITHDRAWAL'].includes(query.type)) {
-      where.type = query.type as any;
+      where.type = query.type as MovementType;
     }
     if (query.accountId) where.accountId = query.accountId;
     if (query.cashRegisterId) where.cashRegisterId = query.cashRegisterId;
     if (query.userId) where.userId = query.userId;
 
-    if (query.startDate || query.endDate) {
-      where.createdAt = {};
-      if (query.startDate && !Number.isNaN(new Date(query.startDate).getTime())) {
-        where.createdAt.gte = startOfEcuadorDay(query.startDate);
-      }
-      if (query.endDate && !Number.isNaN(new Date(query.endDate).getTime())) {
-        where.createdAt.lte = endOfEcuadorDay(query.endDate);
-      }
-      if (Object.keys(where.createdAt).length === 0) {
-        delete where.createdAt;
-      }
+    const movementCreatedAt = buildDateFilter(query.startDate, query.endDate);
+    if (movementCreatedAt) {
+      where.createdAt = movementCreatedAt;
     }
 
     const movements = await this.prisma.movement.findMany({
@@ -187,23 +241,15 @@ export class ReportsService {
   }
 
   async getCashRegistersReport(query: QueryReportDto, res?: Response) {
-    const where: any = {};
+    const where: Prisma.CashRegisterWhereInput = {};
     if (query.status && ['OPEN', 'CLOSED'].includes(query.status)) {
-      where.status = query.status as any;
+      where.status = query.status as CashRegisterStatus;
     }
     if (query.userId) where.userId = query.userId;
 
-    if (query.startDate || query.endDate) {
-      where.openedAt = {};
-      if (query.startDate && !Number.isNaN(new Date(query.startDate).getTime())) {
-        where.openedAt.gte = startOfEcuadorDay(query.startDate);
-      }
-      if (query.endDate && !Number.isNaN(new Date(query.endDate).getTime())) {
-        where.openedAt.lte = endOfEcuadorDay(query.endDate);
-      }
-      if (Object.keys(where.openedAt).length === 0) {
-        delete where.openedAt;
-      }
+    const registerOpenedAt = buildDateFilter(query.startDate, query.endDate);
+    if (registerOpenedAt) {
+      where.openedAt = registerOpenedAt;
     }
 
     const registers = await this.prisma.cashRegister.findMany({
@@ -250,17 +296,37 @@ export class ReportsService {
     return { total: data.length, data };
   }
 
-  private async exportClientsExcel(data: any[], res: Response) {
+  private async exportClientsExcel(data: ClientReportRow[], res: Response) {
     const columns: ExportColumn[] = [
-      { header: 'Tipo Doc.', key: 'identificationType', width: 14, align: 'center' },
-      { header: 'Identificación', key: 'identificationNumber', width: 18, align: 'left' },
+      {
+        header: 'Tipo Doc.',
+        key: 'identificationType',
+        width: 14,
+        align: 'center',
+      },
+      {
+        header: 'Identificación',
+        key: 'identificationNumber',
+        width: 18,
+        align: 'left',
+      },
       { header: 'Nombre Completo', key: 'fullName', width: 32, align: 'left' },
       { header: 'Teléfono', key: 'phone', width: 16, align: 'left' },
       { header: 'Email', key: 'email', width: 28, align: 'left' },
       { header: 'Estado', key: 'status', width: 14, align: 'center' },
       { header: 'Cuentas', key: 'accountsCount', width: 12, align: 'center' },
-      { header: 'Saldo Total ($)', key: 'totalBalance', width: 16, align: 'right' },
-      { header: 'Fecha Registro', key: 'createdAt', width: 20, align: 'center' },
+      {
+        header: 'Saldo Total ($)',
+        key: 'totalBalance',
+        width: 16,
+        align: 'right',
+      },
+      {
+        header: 'Fecha Registro',
+        key: 'createdAt',
+        width: 20,
+        align: 'center',
+      },
     ];
 
     const formattedData = data.map((c) => ({
@@ -286,22 +352,41 @@ export class ReportsService {
     res.send(buffer);
   }
 
-  private async exportAccountsExcel(data: any[], res: Response) {
+  private async exportAccountsExcel(data: AccountReportRow[], res: Response) {
     const columns: ExportColumn[] = [
-      { header: 'Número de Cuenta', key: 'accountNumber', width: 20, align: 'left' },
+      {
+        header: 'Número de Cuenta',
+        key: 'accountNumber',
+        width: 20,
+        align: 'left',
+      },
       { header: 'Cliente', key: 'clientName', width: 32, align: 'left' },
-      { header: 'Identificación', key: 'clientIdentification', width: 18, align: 'left' },
+      {
+        header: 'Identificación',
+        key: 'clientIdentification',
+        width: 18,
+        align: 'left',
+      },
       { header: 'Saldo ($)', key: 'balance', width: 16, align: 'right' },
       { header: 'Estado', key: 'status', width: 14, align: 'center' },
-      { header: 'Fecha de Apertura', key: 'openedAt', width: 20, align: 'center' },
+      {
+        header: 'Fecha de Apertura',
+        key: 'openedAt',
+        width: 20,
+        align: 'center',
+      },
     ];
 
     const formatStatus = (s: string) => {
       switch (s) {
-        case 'ACTIVE': return 'Activa';
-        case 'BLOCKED': return 'Bloqueada';
-        case 'INACTIVE': return 'Inactiva';
-        default: return s;
+        case 'ACTIVE':
+          return 'Activa';
+        case 'BLOCKED':
+          return 'Bloqueada';
+        case 'INACTIVE':
+          return 'Inactiva';
+        default:
+          return s;
       }
     };
 
@@ -309,7 +394,9 @@ export class ReportsService {
       ...a,
       status: formatStatus(a.status),
       balance: `$${Number(a.balance).toFixed(2)}`,
-      openedAt: new Date(a.openedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }),
+      openedAt: new Date(a.openedAt).toLocaleDateString('es-EC', {
+        timeZone: 'America/Guayaquil',
+      }),
     }));
 
     const buffer = await this.exportService.generateExcel(
@@ -329,7 +416,11 @@ export class ReportsService {
     res.send(buffer);
   }
 
-  private async exportMovementsExcel(data: any[], summary: any, res: Response) {
+  private async exportMovementsExcel(
+    data: MovementReportRow[],
+    summary: MovementSummary,
+    res: Response,
+  ) {
     const columns: ExportColumn[] = [
       { header: 'Fecha y Hora', key: 'date', width: 20, align: 'center' },
       { header: 'Tipo', key: 'type', width: 15, align: 'center' },
@@ -337,11 +428,18 @@ export class ReportsService {
       { header: 'Cliente', key: 'clientName', width: 32, align: 'left' },
       { header: 'Cajero', key: 'cashier', width: 22, align: 'left' },
       { header: 'Monto ($)', key: 'amount', width: 16, align: 'right' },
-      { header: 'Observaciones', key: 'observations', width: 28, align: 'left' },
+      {
+        header: 'Observaciones',
+        key: 'observations',
+        width: 28,
+        align: 'left',
+      },
     ];
 
     const formattedData = data.map((m) => ({
-      date: new Date(m.createdAt).toLocaleString('es-EC', { timeZone: 'America/Guayaquil' }),
+      date: new Date(m.createdAt).toLocaleString('es-EC', {
+        timeZone: 'America/Guayaquil',
+      }),
       type: m.type === 'DEPOSIT' ? 'Depósito' : 'Retiro',
       accountNumber: m.accountNumber,
       clientName: m.clientName,
@@ -367,26 +465,58 @@ export class ReportsService {
     res.send(buffer);
   }
 
-  private async exportCashRegistersExcel(data: any[], res: Response) {
+  private async exportCashRegistersExcel(
+    data: CashRegisterReportRow[],
+    res: Response,
+  ) {
     const columns: ExportColumn[] = [
       { header: 'Cajero / Usuario', key: 'cashier', width: 26, align: 'left' },
       { header: 'Estado', key: 'status', width: 14, align: 'center' },
-      { header: 'Saldo Inicial ($)', key: 'openingBalance', width: 16, align: 'right' },
-      { header: 'Saldo Cierre ($)', key: 'closingBalance', width: 18, align: 'right' },
-      { header: 'N° Movimientos', key: 'movementsCount', width: 15, align: 'center' },
+      {
+        header: 'Saldo Inicial ($)',
+        key: 'openingBalance',
+        width: 16,
+        align: 'right',
+      },
+      {
+        header: 'Saldo Cierre ($)',
+        key: 'closingBalance',
+        width: 18,
+        align: 'right',
+      },
+      {
+        header: 'N° Movimientos',
+        key: 'movementsCount',
+        width: 15,
+        align: 'center',
+      },
       { header: 'Apertura', key: 'openedAt', width: 20, align: 'center' },
       { header: 'Cierre', key: 'closedAt', width: 20, align: 'center' },
-      { header: 'Observaciones', key: 'observations', width: 26, align: 'left' },
+      {
+        header: 'Observaciones',
+        key: 'observations',
+        width: 26,
+        align: 'left',
+      },
     ];
 
     const formattedData = data.map((r) => ({
       cashier: r.cashier,
       status: r.status === 'OPEN' ? 'Abierta' : 'Cerrada',
       openingBalance: `$${Number(r.openingBalance).toFixed(2)}`,
-      closingBalance: r.closingBalance != null ? `$${Number(r.closingBalance).toFixed(2)}` : '-',
+      closingBalance:
+        r.closingBalance != null
+          ? `$${Number(r.closingBalance).toFixed(2)}`
+          : '-',
       movementsCount: r.movementsCount,
-      openedAt: new Date(r.openedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }),
-      closedAt: r.closedAt ? new Date(r.closedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }) : '-',
+      openedAt: new Date(r.openedAt).toLocaleDateString('es-EC', {
+        timeZone: 'America/Guayaquil',
+      }),
+      closedAt: r.closedAt
+        ? new Date(r.closedAt).toLocaleDateString('es-EC', {
+            timeZone: 'America/Guayaquil',
+          })
+        : '-',
       observations: r.observations || '-',
     }));
 
@@ -407,14 +537,29 @@ export class ReportsService {
     res.send(buffer);
   }
 
-  private async exportClientsPdf(data: any[], res: Response) {
+  private async exportClientsPdf(data: ClientReportRow[], res: Response) {
     const columns: ExportColumn[] = [
-      { header: 'TIPO DOC.', key: 'identificationType', width: 12, align: 'center' },
-      { header: 'IDENTIFICACIÓN', key: 'identificationNumber', width: 16, align: 'left' },
+      {
+        header: 'TIPO DOC.',
+        key: 'identificationType',
+        width: 12,
+        align: 'center',
+      },
+      {
+        header: 'IDENTIFICACIÓN',
+        key: 'identificationNumber',
+        width: 16,
+        align: 'left',
+      },
       { header: 'NOMBRE COMPLETO', key: 'fullName', width: 30, align: 'left' },
       { header: 'TELÉFONO', key: 'phone', width: 15, align: 'left' },
       { header: 'ESTADO', key: 'status', width: 12, align: 'center' },
-      { header: 'N° CUENTAS', key: 'accountsCount', width: 12, align: 'center' },
+      {
+        header: 'N° CUENTAS',
+        key: 'accountsCount',
+        width: 12,
+        align: 'center',
+      },
       { header: 'SALDO TOTAL', key: 'totalBalance', width: 15, align: 'right' },
     ];
 
@@ -438,11 +583,16 @@ export class ReportsService {
     res.send(buffer);
   }
 
-  private async exportAccountsPdf(data: any[], res: Response) {
+  private async exportAccountsPdf(data: AccountReportRow[], res: Response) {
     const columns: ExportColumn[] = [
       { header: 'N° CUENTA', key: 'accountNumber', width: 18, align: 'left' },
       { header: 'CLIENTE', key: 'clientName', width: 30, align: 'left' },
-      { header: 'IDENTIFICACIÓN', key: 'clientIdentification', width: 16, align: 'left' },
+      {
+        header: 'IDENTIFICACIÓN',
+        key: 'clientIdentification',
+        width: 16,
+        align: 'left',
+      },
       { header: 'SALDO', key: 'balance', width: 14, align: 'right' },
       { header: 'ESTADO', key: 'status', width: 12, align: 'center' },
       { header: 'FECHA APERTURA', key: 'openedAt', width: 16, align: 'center' },
@@ -450,10 +600,14 @@ export class ReportsService {
 
     const formatStatus = (s: string) => {
       switch (s) {
-        case 'ACTIVE': return 'Activa';
-        case 'BLOCKED': return 'Bloqueada';
-        case 'INACTIVE': return 'Inactiva';
-        default: return s;
+        case 'ACTIVE':
+          return 'Activa';
+        case 'BLOCKED':
+          return 'Bloqueada';
+        case 'INACTIVE':
+          return 'Inactiva';
+        default:
+          return s;
       }
     };
 
@@ -461,7 +615,9 @@ export class ReportsService {
       ...a,
       status: formatStatus(a.status),
       balance: `$${Number(a.balance).toFixed(2)}`,
-      openedAt: new Date(a.openedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }),
+      openedAt: new Date(a.openedAt).toLocaleDateString('es-EC', {
+        timeZone: 'America/Guayaquil',
+      }),
     }));
 
     const buffer = await this.exportService.generatePdf(
@@ -478,7 +634,11 @@ export class ReportsService {
     res.send(buffer);
   }
 
-  private async exportMovementsPdf(data: any[], summary: any, res: Response) {
+  private async exportMovementsPdf(
+    data: MovementReportRow[],
+    summary: MovementSummary,
+    res: Response,
+  ) {
     const columns: ExportColumn[] = [
       { header: 'Fecha y Hora', key: 'date', width: 18, align: 'center' },
       { header: 'Tipo', key: 'type', width: 14, align: 'center' },
@@ -486,11 +646,18 @@ export class ReportsService {
       { header: 'Cliente', key: 'clientName', width: 28, align: 'left' },
       { header: 'Cajero', key: 'cashier', width: 20, align: 'left' },
       { header: 'Monto ($)', key: 'amount', width: 14, align: 'right' },
-      { header: 'Observaciones', key: 'observations', width: 22, align: 'left' },
+      {
+        header: 'Observaciones',
+        key: 'observations',
+        width: 22,
+        align: 'left',
+      },
     ];
 
     const formattedData = data.map((m) => ({
-      date: new Date(m.createdAt).toLocaleString('es-EC', { timeZone: 'America/Guayaquil' }),
+      date: new Date(m.createdAt).toLocaleString('es-EC', {
+        timeZone: 'America/Guayaquil',
+      }),
       type: m.type === 'DEPOSIT' ? 'Depósito' : 'Retiro',
       accountNumber: m.accountNumber,
       clientName: m.clientName,
@@ -513,13 +680,31 @@ export class ReportsService {
     res.send(buffer);
   }
 
-  private async exportCashRegistersPdf(data: any[], res: Response) {
+  private async exportCashRegistersPdf(
+    data: CashRegisterReportRow[],
+    res: Response,
+  ) {
     const columns: ExportColumn[] = [
       { header: 'Cajero / Usuario', key: 'cashier', width: 26, align: 'left' },
       { header: 'Estado', key: 'status', width: 12, align: 'center' },
-      { header: 'Saldo Inicial', key: 'openingBalance', width: 15, align: 'right' },
-      { header: 'Saldo Cierre', key: 'closingBalance', width: 15, align: 'right' },
-      { header: 'Movimientos', key: 'movementsCount', width: 12, align: 'center' },
+      {
+        header: 'Saldo Inicial',
+        key: 'openingBalance',
+        width: 15,
+        align: 'right',
+      },
+      {
+        header: 'Saldo Cierre',
+        key: 'closingBalance',
+        width: 15,
+        align: 'right',
+      },
+      {
+        header: 'Movimientos',
+        key: 'movementsCount',
+        width: 12,
+        align: 'center',
+      },
       { header: 'Apertura', key: 'openedAt', width: 18, align: 'center' },
       { header: 'Cierre', key: 'closedAt', width: 18, align: 'center' },
     ];
@@ -528,10 +713,19 @@ export class ReportsService {
       cashier: r.cashier,
       status: r.status === 'OPEN' ? 'Abierta' : 'Cerrada',
       openingBalance: `$${Number(r.openingBalance).toFixed(2)}`,
-      closingBalance: r.closingBalance != null ? `$${Number(r.closingBalance).toFixed(2)}` : '-',
+      closingBalance:
+        r.closingBalance != null
+          ? `$${Number(r.closingBalance).toFixed(2)}`
+          : '-',
       movementsCount: r.movementsCount,
-      openedAt: new Date(r.openedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }),
-      closedAt: r.closedAt ? new Date(r.closedAt).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' }) : '-',
+      openedAt: new Date(r.openedAt).toLocaleDateString('es-EC', {
+        timeZone: 'America/Guayaquil',
+      }),
+      closedAt: r.closedAt
+        ? new Date(r.closedAt).toLocaleDateString('es-EC', {
+            timeZone: 'America/Guayaquil',
+          })
+        : '-',
     }));
 
     const buffer = await this.exportService.generatePdf(
@@ -549,7 +743,7 @@ export class ReportsService {
   }
 
   async getLoansReport(query: QueryReportDto, res?: Response) {
-    const where: any = {};
+    const where: Prisma.LoanWhereInput = {};
     if (
       query.status &&
       [
@@ -562,20 +756,12 @@ export class ReportsService {
         'CANCELLED',
       ].includes(query.status)
     ) {
-      where.status = query.status;
+      where.status = query.status as LoanStatus;
     }
 
-    if (query.startDate || query.endDate) {
-      where.requestedAt = {};
-      if (query.startDate && !Number.isNaN(new Date(query.startDate).getTime())) {
-        where.requestedAt.gte = startOfEcuadorDay(query.startDate);
-      }
-      if (query.endDate && !Number.isNaN(new Date(query.endDate).getTime())) {
-        where.requestedAt.lte = endOfEcuadorDay(query.endDate);
-      }
-      if (Object.keys(where.requestedAt).length === 0) {
-        delete where.requestedAt;
-      }
+    const requestedAtFilter = buildDateFilter(query.startDate, query.endDate);
+    if (requestedAtFilter) {
+      where.requestedAt = requestedAtFilter;
     }
 
     const loans = await this.prisma.loan.findMany({
@@ -597,19 +783,40 @@ export class ReportsService {
       outstandingPrincipal: Number(l.outstandingPrincipal).toFixed(2),
       interestRate: `${Number(l.interestRate).toFixed(2)}%`,
       termCount: l.termCount,
-      amortizationMethod: l.amortizationMethod === 'FRENCH' ? 'Francés' : 'Alemán',
+      amortizationMethod:
+        l.amortizationMethod === 'FRENCH' ? 'Francés' : 'Alemán',
       status: l.status,
       requestedAt: l.requestedAt.toISOString(),
     }));
 
     if (query.format === ReportFormat.XLSX && res) {
       const columns: ExportColumn[] = [
-        { header: 'N° Préstamo', key: 'loanNumber', width: 16, align: 'center' },
+        {
+          header: 'N° Préstamo',
+          key: 'loanNumber',
+          width: 16,
+          align: 'center',
+        },
         { header: 'Socio', key: 'clientName', width: 28, align: 'left' },
         { header: 'Cédula/RUC', key: 'clientDni', width: 14, align: 'center' },
-        { header: 'Línea Crédito', key: 'productName', width: 22, align: 'left' },
-        { header: 'Monto ($)', key: 'principalAmount', width: 14, align: 'right' },
-        { header: 'Saldo ($)', key: 'outstandingPrincipal', width: 14, align: 'right' },
+        {
+          header: 'Línea Crédito',
+          key: 'productName',
+          width: 22,
+          align: 'left',
+        },
+        {
+          header: 'Monto ($)',
+          key: 'principalAmount',
+          width: 14,
+          align: 'right',
+        },
+        {
+          header: 'Saldo ($)',
+          key: 'outstandingPrincipal',
+          width: 14,
+          align: 'right',
+        },
         { header: 'Tasa', key: 'interestRate', width: 10, align: 'right' },
         { header: 'Cuotas', key: 'termCount', width: 9, align: 'center' },
         { header: 'Estado', key: 'status', width: 16, align: 'center' },
@@ -632,12 +839,27 @@ export class ReportsService {
 
     if (query.format === ReportFormat.PDF && res) {
       const columns: ExportColumn[] = [
-        { header: 'N° Préstamo', key: 'loanNumber', width: 16, align: 'center' },
+        {
+          header: 'N° Préstamo',
+          key: 'loanNumber',
+          width: 16,
+          align: 'center',
+        },
         { header: 'Socio', key: 'clientName', width: 28, align: 'left' },
         { header: 'Cédula', key: 'clientDni', width: 14, align: 'center' },
         { header: 'Línea', key: 'productName', width: 22, align: 'left' },
-        { header: 'Monto ($)', key: 'principalAmount', width: 14, align: 'right' },
-        { header: 'Saldo ($)', key: 'outstandingPrincipal', width: 14, align: 'right' },
+        {
+          header: 'Monto ($)',
+          key: 'principalAmount',
+          width: 14,
+          align: 'right',
+        },
+        {
+          header: 'Saldo ($)',
+          key: 'outstandingPrincipal',
+          width: 14,
+          align: 'right',
+        },
         { header: 'Tasa', key: 'interestRate', width: 10, align: 'right' },
         { header: 'Estado', key: 'status', width: 16, align: 'center' },
       ];
@@ -725,12 +947,27 @@ export class ReportsService {
 
     if (query.format === ReportFormat.XLSX && res) {
       const columns: ExportColumn[] = [
-        { header: 'N° Préstamo', key: 'loanNumber', width: 16, align: 'center' },
+        {
+          header: 'N° Préstamo',
+          key: 'loanNumber',
+          width: 16,
+          align: 'center',
+        },
         { header: 'Socio', key: 'clientName', width: 28, align: 'left' },
         { header: 'Cédula', key: 'clientDni', width: 14, align: 'center' },
         { header: 'Línea', key: 'productName', width: 22, align: 'left' },
-        { header: 'Saldo Capital ($)', key: 'outstandingPrincipal', width: 16, align: 'right' },
-        { header: 'Cuotas Venc.', key: 'overdueInstallments', width: 12, align: 'center' },
+        {
+          header: 'Saldo Capital ($)',
+          key: 'outstandingPrincipal',
+          width: 16,
+          align: 'right',
+        },
+        {
+          header: 'Cuotas Venc.',
+          key: 'overdueInstallments',
+          width: 12,
+          align: 'center',
+        },
         { header: 'Días Mora', key: 'daysPastDue', width: 12, align: 'center' },
         { header: 'Tramo Mora', key: 'bucket', width: 14, align: 'center' },
       ];
@@ -752,11 +989,26 @@ export class ReportsService {
 
     if (query.format === ReportFormat.PDF && res) {
       const columns: ExportColumn[] = [
-        { header: 'N° Préstamo', key: 'loanNumber', width: 16, align: 'center' },
+        {
+          header: 'N° Préstamo',
+          key: 'loanNumber',
+          width: 16,
+          align: 'center',
+        },
         { header: 'Socio', key: 'clientName', width: 28, align: 'left' },
         { header: 'Cédula', key: 'clientDni', width: 14, align: 'center' },
-        { header: 'Saldo ($)', key: 'outstandingPrincipal', width: 15, align: 'right' },
-        { header: 'Cuotas Venc.', key: 'overdueInstallments', width: 12, align: 'center' },
+        {
+          header: 'Saldo ($)',
+          key: 'outstandingPrincipal',
+          width: 15,
+          align: 'right',
+        },
+        {
+          header: 'Cuotas Venc.',
+          key: 'overdueInstallments',
+          width: 12,
+          align: 'center',
+        },
         { header: 'Días Mora', key: 'daysPastDue', width: 12, align: 'center' },
         { header: 'Tramo', key: 'bucket', width: 14, align: 'center' },
       ];

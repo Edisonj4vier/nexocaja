@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Layers, Pencil, Plus } from 'lucide-react';
 import { useLoans } from './hooks/useLoans';
+import { getApiErrorMessage } from '@/lib/utils';
 import type { AmortizationMethod, LoanProduct } from '@/types/loan';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -63,7 +64,7 @@ export default function LoanProductsPage() {
   const [editingProduct, setEditingProduct] = useState<LoanProduct | null>(null);
 
   const form = useForm<ProductFormValues>({
-    resolver: zodResolver(productSchema) as any,
+    resolver: zodResolver(productSchema) as Resolver<ProductFormValues>,
     defaultValues: {
       code: '',
       name: '',
@@ -141,7 +142,8 @@ export default function LoanProductsPage() {
   const onSubmit = async (values: ProductFormValues) => {
     try {
       if (editingProduct) {
-        const { code: _code, ...rest } = values;
+        const rest = { ...values };
+        delete (rest as Partial<ProductFormValues>).code;
         await updateProduct(editingProduct.id, rest);
         toast.success('Producto de crédito actualizado.');
       } else {
@@ -150,9 +152,9 @@ export default function LoanProductsPage() {
       }
       setIsDialogOpen(false);
       await loadProducts();
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error(
-        err?.response?.data?.message || 'Error al guardar el producto de crédito.',
+        getApiErrorMessage(err, 'Error al guardar el producto de crédito.'),
       );
     }
   };

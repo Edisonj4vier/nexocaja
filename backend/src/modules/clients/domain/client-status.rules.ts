@@ -22,7 +22,10 @@ export function validateClientStatusTransition(
   }
 
   const trimmedReason = (reason ?? '').trim();
-  if (nextStatus !== ClientStatus.ACTIVE && trimmedReason.length < MIN_REASON_LENGTH) {
+  if (
+    nextStatus !== ClientStatus.ACTIVE &&
+    trimmedReason.length < MIN_REASON_LENGTH
+  ) {
     throw new BadRequestException(
       `Debe indicar un motivo válido (mínimo ${MIN_REASON_LENGTH} caracteres) para cambiar el estado del socio.`,
     );

@@ -97,8 +97,18 @@ describe('Account Domain Rules', () => {
     it('rejects duplicate beneficiary identification numbers', () => {
       expect(() =>
         validateBeneficiaries([
-          { fullName: 'A', identificationNumber: '1752466951', relationship: 'HIJO', percentage: 50 },
-          { fullName: 'B', identificationNumber: '1752466951', relationship: 'HIJO', percentage: 50 },
+          {
+            fullName: 'A',
+            identificationNumber: '1752466951',
+            relationship: 'HIJO',
+            percentage: 50,
+          },
+          {
+            fullName: 'B',
+            identificationNumber: '1752466951',
+            relationship: 'HIJO',
+            percentage: 50,
+          },
         ]),
       ).toThrow(BadRequestException);
     });
@@ -106,7 +116,12 @@ describe('Account Domain Rules', () => {
     it('rejects invalid beneficiary Ecuadorian cedula when 10 digits are supplied', () => {
       expect(() =>
         validateBeneficiaries([
-          { fullName: 'A', identificationNumber: '1752466952', relationship: 'HIJO', percentage: 100 },
+          {
+            fullName: 'A',
+            identificationNumber: '1752466952',
+            relationship: 'HIJO',
+            percentage: 100,
+          },
         ]),
       ).toThrow(BadRequestException);
     });

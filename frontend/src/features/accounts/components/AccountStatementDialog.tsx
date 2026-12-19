@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { AccountStatement, TransactionVoucher } from '@/types';
+import { getApiErrorMessage } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -77,8 +78,8 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
 
       const response = await api.get(`/accounts/${accountId}/statement`, { params });
       setStatement(response.data);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al obtener estado de cuenta');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Error al obtener estado de cuenta'));
     } finally {
       setIsLoading(false);
     }

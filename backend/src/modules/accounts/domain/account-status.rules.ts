@@ -32,7 +32,10 @@ export function validateAccountStatusTransition(
   }
 
   const trimmedReason = (reason ?? '').trim();
-  if (nextStatus !== AccountStatus.ACTIVE && trimmedReason.length < MIN_REASON_LENGTH) {
+  if (
+    nextStatus !== AccountStatus.ACTIVE &&
+    trimmedReason.length < MIN_REASON_LENGTH
+  ) {
     throw new BadRequestException(
       `Debe indicar un motivo válido (mínimo ${MIN_REASON_LENGTH} caracteres) para cambiar el estado a ${nextStatus}.`,
     );

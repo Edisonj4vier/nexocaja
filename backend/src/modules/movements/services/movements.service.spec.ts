@@ -69,8 +69,13 @@ describe('MovementsService (Accounting Integrity)', () => {
     prisma = {
       cashRegister: { findFirst: jest.fn().mockResolvedValue(activeRegister) },
       account: { findUnique: jest.fn() },
-      movement: { findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
-      $transaction: jest.fn((cb: (tx: typeof txMock) => Promise<unknown>) => cb(txMock)),
+      movement: {
+        findUnique: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      $transaction: jest.fn((cb: (tx: typeof txMock) => Promise<unknown>) =>
+        cb(txMock),
+      ),
     };
 
     exportService = {
@@ -128,7 +133,9 @@ describe('MovementsService (Accounting Integrity)', () => {
         },
       });
       txMock.movement.create.mockResolvedValue({ id: 'mov-contrib-1' });
-      jest.spyOn(service, 'getVoucher').mockResolvedValue({ id: 'mov-contrib-1' } as any);
+      jest
+        .spyOn(service, 'getVoucher')
+        .mockResolvedValue({ id: 'mov-contrib-1' } as any);
 
       await service.deposit('user-1', { accountId: 'acc-1', amount: 25 });
 
@@ -152,7 +159,9 @@ describe('MovementsService (Accounting Integrity)', () => {
     it('reads and locks account inside $transaction instead of outside', async () => {
       txMock.account.findUnique.mockResolvedValue(baseAccount);
       txMock.movement.create.mockResolvedValue({ id: 'mov-w-1' });
-      jest.spyOn(service, 'getVoucher').mockResolvedValue({ id: 'mov-w-1' } as any);
+      jest
+        .spyOn(service, 'getVoucher')
+        .mockResolvedValue({ id: 'mov-w-1' } as any);
 
       await service.withdrawal('user-1', { accountId: 'acc-1', amount: 50 });
 
@@ -165,7 +174,10 @@ describe('MovementsService (Accounting Integrity)', () => {
       txMock.account.findUnique.mockResolvedValue({
         ...baseAccount,
         balance: new Prisma.Decimal('10.00'),
-        product: { ...baseAccount.product, minBalance: new Prisma.Decimal('5.00') },
+        product: {
+          ...baseAccount.product,
+          minBalance: new Prisma.Decimal('5.00'),
+        },
       });
 
       await expect(
@@ -226,7 +238,9 @@ describe('MovementsService (Accounting Integrity)', () => {
         { type: MovementType.DEPOSIT, amount: new Prisma.Decimal('0.10') },
       ]);
 
-      const voucher = await service.getVoucher('12345678-aaaa-bbbb-cccc-1234567890ab');
+      const voucher = await service.getVoucher(
+        '12345678-aaaa-bbbb-cccc-1234567890ab',
+      );
 
       expect(voucher.previousBalance).toBe(0.1);
       expect(voucher.newBalance).toBe(0.3);

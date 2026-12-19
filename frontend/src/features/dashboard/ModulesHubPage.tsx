@@ -55,7 +55,7 @@ export default function ModulesHubPage() {
   const roleName =
     typeof user?.role === 'string'
       ? user.role
-      : (user?.role as any)?.name || 'USUARIO';
+      : (user?.role as { name?: string } | undefined)?.name || 'USUARIO';
   const canOperateCash = roleName === 'ADMIN' || roleName === 'CASHIER';
 
   // Greeting by hour

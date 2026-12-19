@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { Prisma, ProductStatus, ProductType } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateFinancialProductDto } from '../dto/create-financial-product.dto';
@@ -44,7 +48,9 @@ export class FinancialProductsService {
     });
 
     if (existing) {
-      throw new ConflictException('Ya existe un producto financiero con este código.');
+      throw new ConflictException(
+        'Ya existe un producto financiero con este código.',
+      );
     }
 
     return this.prisma.financialProduct.create({

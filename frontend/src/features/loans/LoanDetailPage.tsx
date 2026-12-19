@@ -13,7 +13,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useLoans } from './hooks/useLoans';
-import { LOAN_STATUS_META } from './LoansPage';
+import { LOAN_STATUS_META } from './loanStatusMeta';
+import { getApiErrorMessage } from '@/lib/utils';
 import type {
   InstallmentStatus,
   LoanDetail,
@@ -127,8 +128,8 @@ export default function LoanDetailPage() {
       await approveLoan(loan.id);
       toast.success(`Préstamo ${loan.loanNumber} aprobado.`);
       await loadDetail();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al aprobar el préstamo.');
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Error al aprobar el préstamo.'));
     }
   };
 
@@ -140,8 +141,8 @@ export default function LoanDetailPage() {
       toast.success(`Solicitud ${loan.loanNumber} rechazada.`);
       setIsRejectOpen(false);
       await loadDetail();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al rechazar.');
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Error al rechazar.'));
     }
   };
 
@@ -151,8 +152,8 @@ export default function LoanDetailPage() {
       await cancelLoan(loan.id);
       toast.success(`Solicitud ${loan.loanNumber} anulada.`);
       await loadDetail();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al anular.');
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Error al anular.'));
     }
   };
 
@@ -174,8 +175,8 @@ export default function LoanDetailPage() {
       );
       setIsDisburseOpen(false);
       await loadDetail();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al desembolsar.');
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Error al desembolsar.'));
     }
   };
 
@@ -231,8 +232,9 @@ export default function LoanDetailPage() {
         observations: paymentObs || undefined,
       });
       toast.success(`Pago ${created.receiptNumber} registrado correctamente.`);
-      if ((created as any)?.programmedSavingsReminder) {
-        toast.warning((created as any).programmedSavingsReminder);
+      const reminder = (created as { programmedSavingsReminder?: string }).programmedSavingsReminder;
+      if (reminder) {
+        toast.warning(reminder);
       }
       setIsPayOpen(false);
       await loadDetail();
@@ -243,8 +245,8 @@ export default function LoanDetailPage() {
       } catch {
         // Voucher print is optional if popups are blocked
       }
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Error al registrar el pago.');
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Error al registrar el pago.'));
     }
   };
 
