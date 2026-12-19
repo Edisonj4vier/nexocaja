@@ -216,7 +216,7 @@ export default function LoanSimulatorPage() {
       );
 
       if (printMode && format === 'pdf') {
-        printPdf(blob);
+        await printPdf(blob);
       } else {
         const mimeType =
           format === 'xlsx'

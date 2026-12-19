@@ -93,7 +93,7 @@ export default function ReportsPage() {
 
   const handleExport = async (format: 'xlsx' | 'pdf') => {
     if (format === 'xlsx') {
-      downloadFile(
+      await downloadFile(
         selectedReport,
         getFilterParams(),
         format,
@@ -480,7 +480,7 @@ export default function ReportsPage() {
                             {row.observations || '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.createdAt && !isNaN(new Date(row.createdAt).getTime())
+                            {row.createdAt && !Number.isNaN(new Date(row.createdAt).getTime())
                               ? new Date(row.createdAt).toLocaleDateString('es-EC')
                               : '-'}
                           </td>
@@ -540,7 +540,7 @@ export default function ReportsPage() {
                             ${row.totalBalance ?? '0.00'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.createdAt && !isNaN(new Date(row.createdAt).getTime())
+                            {row.createdAt && !Number.isNaN(new Date(row.createdAt).getTime())
                               ? new Date(row.createdAt).toLocaleDateString('es-EC')
                               : '-'}
                           </td>
@@ -590,7 +590,7 @@ export default function ReportsPage() {
                             </Badge>
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.openedAt && !isNaN(new Date(row.openedAt).getTime())
+                            {row.openedAt && !Number.isNaN(new Date(row.openedAt).getTime())
                               ? new Date(row.openedAt).toLocaleDateString('es-EC')
                               : '-'}
                           </td>
@@ -643,12 +643,12 @@ export default function ReportsPage() {
                             {row.movementsCount ?? 0}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.openedAt && !isNaN(new Date(row.openedAt).getTime())
+                            {row.openedAt && !Number.isNaN(new Date(row.openedAt).getTime())
                               ? new Date(row.openedAt).toLocaleString('es-EC')
                               : '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.closedAt && row.closedAt !== '-' && !isNaN(new Date(row.closedAt).getTime())
+                            {row.closedAt && row.closedAt !== '-' && !Number.isNaN(new Date(row.closedAt).getTime())
                               ? new Date(row.closedAt).toLocaleString('es-EC')
                               : '-'}
                           </td>

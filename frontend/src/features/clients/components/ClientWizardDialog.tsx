@@ -86,7 +86,7 @@ const clientSchema = z
     email: z
       .string()
       .transform((val) => (val ? val.trim().toLowerCase() : ''))
-      .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), 'Email inválido')
+      .refine((val) => !val || z.string().email().safeParse(val).success, 'Email inválido')
       .optional(),
     province: z.string().optional(),
     city: z.string().optional(),
@@ -439,7 +439,7 @@ export function ClientWizardDialog({
                 e.preventDefault();
                 e.stopPropagation();
                 if (currentStep < 4) {
-                  handleNextStep();
+                  void handleNextStep();
                 }
               }
             }}

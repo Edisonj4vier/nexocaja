@@ -100,7 +100,7 @@ export default function AccountDetailPage() {
   }
 
   const handleCopyAccount = () => {
-    navigator.clipboard.writeText(account.accountNumber);
+    void navigator.clipboard.writeText(account.accountNumber);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

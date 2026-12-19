@@ -105,7 +105,7 @@ export function TransactionFormDialog({
       setIsSearching(false);
 
       if (initial) {
-        searchAccount(initial);
+        void searchAccount(initial);
       }
     }
   }, [open, initialAccountNumber]);
@@ -114,8 +114,8 @@ export function TransactionFormDialog({
     e.preventDefault();
     if (!foundAccount) return;
 
-    const parsedAmount = parseFloat(amount);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) return;
+    const parsedAmount = Number.parseFloat(amount);
+    if (Number.isNaN(parsedAmount) || parsedAmount <= 0) return;
 
     if (type === 'withdrawal' && parsedAmount > Number(foundAccount.balance)) {
       setSearchError(`Saldo insuficiente. El saldo disponible es $${Number(foundAccount.balance).toFixed(2)}`);
@@ -141,8 +141,8 @@ export function TransactionFormDialog({
   };
 
   const isDeposit = type === 'deposit';
-  const parsedAmount = parseFloat(amount);
-  const isInsufficient = !isDeposit && foundAccount && !isNaN(parsedAmount) && parsedAmount > Number(foundAccount.balance);
+  const parsedAmount = Number.parseFloat(amount);
+  const isInsufficient = !isDeposit && foundAccount && !Number.isNaN(parsedAmount) && parsedAmount > Number(foundAccount.balance);
 
   return (
     <>
@@ -176,7 +176,7 @@ export function TransactionFormDialog({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    searchAccount();
+                    void searchAccount();
                   }
                 }}
                 disabled={isSearching}
@@ -268,7 +268,7 @@ export function TransactionFormDialog({
             </Button>
             <Button
               type="submit"
-              disabled={!foundAccount || !amount || parseFloat(amount) <= 0 || isInsufficient || isLoading}
+              disabled={!foundAccount || !amount || Number.parseFloat(amount) <= 0 || isInsufficient || isLoading}
               className={isDeposit ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
               variant={isDeposit ? 'default' : 'destructive'}
             >

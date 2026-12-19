@@ -94,7 +94,7 @@ export default function LoanProductsPage() {
   };
 
   useEffect(() => {
-    loadProducts();
+    void loadProducts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin]);
 

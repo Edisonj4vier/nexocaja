@@ -239,7 +239,7 @@ export default function LoanDetailPage() {
 
       try {
         const pdfBlob = await fetchPaymentVoucher(loan.id, created.id);
-        printPdf(pdfBlob);
+        await printPdf(pdfBlob);
       } catch {
         // Voucher print is optional if popups are blocked
       }
@@ -252,7 +252,7 @@ export default function LoanDetailPage() {
     if (!loan) return;
     try {
       const blob = await fetchPaymentVoucher(loan.id, paymentId);
-      printPdf(blob);
+      await printPdf(blob);
     } catch {
       toast.error('No se pudo generar el comprobante PDF.');
     }

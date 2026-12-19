@@ -37,7 +37,7 @@ export class LoanPaymentsService {
     let nextSeq = 1;
     if (lastPayment?.receiptNumber) {
       const parts = lastPayment.receiptNumber.split('-');
-      const parsed = parseInt(parts[2] ?? '0', 10);
+      const parsed = Number.parseInt(parts[2] ?? '0', 10);
       if (Number.isFinite(parsed)) nextSeq = parsed + 1;
     }
 

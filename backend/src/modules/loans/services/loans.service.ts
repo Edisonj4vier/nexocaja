@@ -245,7 +245,7 @@ export class LoansService {
     let nextSeq = 1;
     if (lastLoan?.loanNumber) {
       const parts = lastLoan.loanNumber.split('-');
-      const parsed = parseInt(parts[2] ?? '0', 10);
+      const parsed = Number.parseInt(parts[2] ?? '0', 10);
       if (Number.isFinite(parsed)) nextSeq = parsed + 1;
     }
 

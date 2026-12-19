@@ -187,7 +187,7 @@ export function AccountOpenDialog({
   const handleAddBeneficiary = () => {
     if (!newBenName.trim() || !newBenRelation.trim() || !newBenPercentage) return;
     const perc = Number(newBenPercentage);
-    if (isNaN(perc) || perc <= 0) {
+    if (Number.isNaN(perc) || perc <= 0) {
       toast.error('Porcentaje inválido', 'El porcentaje debe ser mayor a 0%.');
       return;
     }
@@ -402,7 +402,7 @@ export function AccountOpenDialog({
                 e.preventDefault();
                 e.stopPropagation();
                 if (step < 3) {
-                  handleNext();
+                  void handleNext();
                 }
               }
             }}
@@ -412,12 +412,16 @@ export function AccountOpenDialog({
             {step === 1 && (
               <div className="space-y-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-800 dark:text-zinc-200 block mb-1">
+                  <label
+                    htmlFor="client-search-input"
+                    className="text-xs font-bold text-slate-800 dark:text-zinc-200 block mb-1"
+                  >
                     Buscar Socio por Cédula, Código o Nombres
                   </label>
                   <div className="relative">
                     <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                     <Input
+                      id="client-search-input"
                       placeholder="Ej. 1712345678 o SOC-000101 o Edison Pérez..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
@@ -432,10 +436,11 @@ export function AccountOpenDialog({
                   {searchResults.length > 0 && (
                     <div className="mt-2 border border-slate-200 rounded-xl divide-y divide-slate-100 overflow-hidden shadow-xs">
                       {searchResults.map((c) => (
-                        <div
+                        <button
                           key={c.id}
+                          type="button"
                           onClick={() => handleSelectClient(c)}
-                          className="p-3 hover:bg-emerald-50/60 cursor-pointer flex items-center justify-between text-xs transition-colors"
+                          className="w-full text-left p-3 hover:bg-emerald-50/60 cursor-pointer flex items-center justify-between text-xs transition-colors"
                         >
                           <div>
                             <p className="font-bold text-slate-800">
@@ -448,7 +453,7 @@ export function AccountOpenDialog({
                           <Badge variant="outline" className="text-[10px] text-emerald-700 bg-emerald-50">
                             Seleccionar
                           </Badge>
-                        </div>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -507,13 +512,14 @@ export function AccountOpenDialog({
                     {productsList.map((prod) => {
                       const isSelected = form.watch('productId') === prod.id;
                       return (
-                        <div
+                        <button
                           key={prod.id}
+                          type="button"
                           onClick={() => {
                             form.setValue('productId', prod.id, { shouldValidate: true });
                             form.clearErrors('productId');
                           }}
-                          className={`p-4 rounded-xl border cursor-pointer transition-all ${
+                          className={`text-left p-4 rounded-xl border cursor-pointer transition-all ${
                             isSelected
                               ? 'border-emerald-600 bg-emerald-50/60 shadow-xs ring-2 ring-emerald-500/20'
                               : 'border-slate-200 hover:border-emerald-300 hover:bg-slate-50/60'
@@ -534,7 +540,7 @@ export function AccountOpenDialog({
                             <span className="text-slate-400">Primer Depósito Mín.:</span>
                             <span className="text-slate-700 font-semibold">{formatCurrency(prod.minOpeningAmount)}</span>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -707,10 +713,14 @@ export function AccountOpenDialog({
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                       <div className="sm:col-span-4">
-                        <label className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1">
+                        <label
+                          htmlFor="beneficiary-name-input"
+                          className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1"
+                        >
                           Nombres y Apellidos
                         </label>
                         <UppercaseInput
+                          id="beneficiary-name-input"
                           placeholder="Ej. Carmen Rodríguez"
                           value={newBenName}
                           onChange={(e) => setNewBenName(e.target.value)}
@@ -724,10 +734,14 @@ export function AccountOpenDialog({
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1">
+                        <label
+                          htmlFor="beneficiary-id-input"
+                          className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1"
+                        >
                           Cédula (Opcional)
                         </label>
                         <Input
+                          id="beneficiary-id-input"
                           placeholder="10 dígitos"
                           maxLength={10}
                           value={newBenId}
@@ -742,10 +756,14 @@ export function AccountOpenDialog({
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1">
+                        <label
+                          htmlFor="beneficiary-relation-input"
+                          className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1"
+                        >
                           Parentesco
                         </label>
                         <UppercaseInput
+                          id="beneficiary-relation-input"
                           list="account-relationships-list"
                           placeholder="Ej. Cónyuge, Hijo/a"
                           value={newBenRelation}
@@ -769,11 +787,15 @@ export function AccountOpenDialog({
                         </datalist>
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1">
+                        <label
+                          htmlFor="beneficiary-percentage-input"
+                          className="text-[10px] text-slate-400 dark:text-zinc-500 block mb-1"
+                        >
                           Porcentaje (%)
                         </label>
                         <div className="relative">
                           <Input
+                            id="beneficiary-percentage-input"
                             type="number"
                             min="1"
                             max="100"

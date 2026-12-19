@@ -86,7 +86,7 @@ export default function LoanRequestPage() {
         .get<Client>(`/clients/${paramClientId}`)
         .then(({ data }) => {
           if (data?.id) {
-            handleSelectClient(data);
+            void handleSelectClient(data);
           }
         })
         .catch(() => {});

@@ -19,10 +19,10 @@ export class ReportsService {
     }
     if (query.startDate || query.endDate) {
       where.createdAt = {};
-      if (query.startDate && !isNaN(new Date(query.startDate).getTime())) {
+      if (query.startDate && !Number.isNaN(new Date(query.startDate).getTime())) {
         where.createdAt.gte = startOfEcuadorDay(query.startDate);
       }
-      if (query.endDate && !isNaN(new Date(query.endDate).getTime())) {
+      if (query.endDate && !Number.isNaN(new Date(query.endDate).getTime())) {
         where.createdAt.lte = endOfEcuadorDay(query.endDate);
       }
       if (Object.keys(where.createdAt).length === 0) {
@@ -74,10 +74,10 @@ export class ReportsService {
     }
     if (query.startDate || query.endDate) {
       where.openedAt = {};
-      if (query.startDate && !isNaN(new Date(query.startDate).getTime())) {
+      if (query.startDate && !Number.isNaN(new Date(query.startDate).getTime())) {
         where.openedAt.gte = startOfEcuadorDay(query.startDate);
       }
-      if (query.endDate && !isNaN(new Date(query.endDate).getTime())) {
+      if (query.endDate && !Number.isNaN(new Date(query.endDate).getTime())) {
         where.openedAt.lte = endOfEcuadorDay(query.endDate);
       }
       if (Object.keys(where.openedAt).length === 0) {
@@ -124,10 +124,10 @@ export class ReportsService {
 
     if (query.startDate || query.endDate) {
       where.createdAt = {};
-      if (query.startDate && !isNaN(new Date(query.startDate).getTime())) {
+      if (query.startDate && !Number.isNaN(new Date(query.startDate).getTime())) {
         where.createdAt.gte = startOfEcuadorDay(query.startDate);
       }
-      if (query.endDate && !isNaN(new Date(query.endDate).getTime())) {
+      if (query.endDate && !Number.isNaN(new Date(query.endDate).getTime())) {
         where.createdAt.lte = endOfEcuadorDay(query.endDate);
       }
       if (Object.keys(where.createdAt).length === 0) {
@@ -195,10 +195,10 @@ export class ReportsService {
 
     if (query.startDate || query.endDate) {
       where.openedAt = {};
-      if (query.startDate && !isNaN(new Date(query.startDate).getTime())) {
+      if (query.startDate && !Number.isNaN(new Date(query.startDate).getTime())) {
         where.openedAt.gte = startOfEcuadorDay(query.startDate);
       }
-      if (query.endDate && !isNaN(new Date(query.endDate).getTime())) {
+      if (query.endDate && !Number.isNaN(new Date(query.endDate).getTime())) {
         where.openedAt.lte = endOfEcuadorDay(query.endDate);
       }
       if (Object.keys(where.openedAt).length === 0) {
@@ -567,10 +567,10 @@ export class ReportsService {
 
     if (query.startDate || query.endDate) {
       where.requestedAt = {};
-      if (query.startDate && !isNaN(new Date(query.startDate).getTime())) {
+      if (query.startDate && !Number.isNaN(new Date(query.startDate).getTime())) {
         where.requestedAt.gte = startOfEcuadorDay(query.startDate);
       }
-      if (query.endDate && !isNaN(new Date(query.endDate).getTime())) {
+      if (query.endDate && !Number.isNaN(new Date(query.endDate).getTime())) {
         where.requestedAt.lte = endOfEcuadorDay(query.endDate);
       }
       if (Object.keys(where.requestedAt).length === 0) {
