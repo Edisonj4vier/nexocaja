@@ -13,13 +13,17 @@ import {
 
 export class CreateFinancialProductDto {
   @ApiProperty({ description: 'Código único del producto (ej. AH-BASICA)' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsString()
   @IsNotEmpty()
   code: string;
 
   @ApiProperty({ description: 'Nombre comercial del producto financiero' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @IsNotEmpty()
   name: string;
@@ -35,19 +39,30 @@ export class CreateFinancialProductDto {
   @IsOptional()
   interestRate?: number;
 
-  @ApiPropertyOptional({ description: 'Periodicidad de cálculo (MENSUAL, ANUAL)', default: 'MENSUAL' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @ApiPropertyOptional({
+    description: 'Periodicidad de cálculo (MENSUAL, ANUAL)',
+    default: 'MENSUAL',
+  })
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsString()
   @IsOptional()
   interestPeriodicity?: string;
 
-  @ApiPropertyOptional({ description: 'Monto mínimo de depósito inicial (USD)', default: 0 })
+  @ApiPropertyOptional({
+    description: 'Monto mínimo de depósito inicial (USD)',
+    default: 0,
+  })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @IsOptional()
   minOpeningAmount?: number;
 
-  @ApiPropertyOptional({ description: 'Saldo mínimo obligatorio en cuenta (USD)', default: 0 })
+  @ApiPropertyOptional({
+    description: 'Saldo mínimo obligatorio en cuenta (USD)',
+    default: 0,
+  })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @IsOptional()

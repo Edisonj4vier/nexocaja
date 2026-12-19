@@ -11,7 +11,7 @@ export default defineConfig({
     specPattern: 'cypress/e2e/**/*.cy.ts',
     defaultCommandTimeout: 8000,
     requestTimeout: 8000,
-    setupNodeEvents(on, config) {
+    setupNodeEvents() {
       // implement node event listeners here
     },
   },

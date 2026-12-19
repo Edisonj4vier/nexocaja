@@ -25,7 +25,9 @@ export class LoanPaymentsService {
     private readonly exportService: ExportService,
   ) {}
 
-  private async generateReceiptNumber(tx: Prisma.TransactionClient): Promise<string> {
+  private async generateReceiptNumber(
+    tx: Prisma.TransactionClient,
+  ): Promise<string> {
     const year = new Date().getFullYear();
     const prefix = `PAG-${year}-`;
     const lastPayment = await tx.loanPayment.findFirst({
@@ -37,7 +39,7 @@ export class LoanPaymentsService {
     let nextSeq = 1;
     if (lastPayment?.receiptNumber) {
       const parts = lastPayment.receiptNumber.split('-');
-      const parsed = parseInt(parts[2] ?? '0', 10);
+      const parsed = Number.parseInt(parts[2] ?? '0', 10);
       if (Number.isFinite(parsed)) nextSeq = parsed + 1;
     }
 
@@ -50,7 +52,13 @@ export class LoanPaymentsService {
       include: {
         installments: {
           where: {
-            status: { in: [InstallmentStatus.PENDING, InstallmentStatus.PARTIAL, InstallmentStatus.OVERDUE] },
+            status: {
+              in: [
+                InstallmentStatus.PENDING,
+                InstallmentStatus.PARTIAL,
+                InstallmentStatus.OVERDUE,
+              ],
+            },
           },
           orderBy: { installmentNumber: 'asc' },
         },
@@ -67,18 +75,23 @@ export class LoanPaymentsService {
     let totalPayoffAmount = new Prisma.Decimal(0);
 
     const installmentsQuote = loan.installments.map((inst) => {
-      const remPrincipal = new Prisma.Decimal(inst.principalAmount).minus(inst.paidPrincipal);
-      const remInterest = new Prisma.Decimal(inst.interestAmount).minus(inst.paidInterest);
+      const remPrincipal = new Prisma.Decimal(inst.principalAmount).minus(
+        inst.paidPrincipal,
+      );
+      const remInterest = new Prisma.Decimal(inst.interestAmount).minus(
+        inst.paidInterest,
+      );
       const remProgrammedSavings = new Prisma.Decimal(
-        (inst as any).programmedSavingsAmount ?? 0,
-      ).minus((inst as any).paidProgrammedSavings ?? 0);
-      const { daysPastDue, lateFee } = this.amortizationService.calculateLateFee({
-        pendingPrincipal: remPrincipal.toNumber(),
-        dueDate: inst.dueDate,
-        graceDays: loan.graceDays,
-        annualLateFeeRate: Number(loan.lateFeeRate),
-        asOfDate: new Date(now.getTime()),
-      });
+        inst.programmedSavingsAmount ?? 0,
+      ).minus(inst.paidProgrammedSavings ?? 0);
+      const { daysPastDue, lateFee } =
+        this.amortizationService.calculateLateFee({
+          pendingPrincipal: remPrincipal.toNumber(),
+          dueDate: inst.dueDate,
+          graceDays: loan.graceDays,
+          annualLateFeeRate: Number(loan.lateFeeRate),
+          asOfDate: new Date(now.getTime()),
+        });
 
       const effectiveLateFee = Prisma.Decimal.max(
         new Prisma.Decimal(inst.lateFeeAmount),
@@ -122,10 +135,9 @@ export class LoanPaymentsService {
     });
 
     const nextInstallment = installmentsQuote[0] ?? null;
-    const suggestedAmount =
-      totalOverdueAmount.gt(0)
-        ? totalOverdueAmount.toNumber()
-        : nextInstallment?.pendingTotal ?? 0;
+    const suggestedAmount = totalOverdueAmount.gt(0)
+      ? totalOverdueAmount.toNumber()
+      : (nextInstallment?.pendingTotal ?? 0);
 
     return {
       loanId: loan.id,
@@ -142,7 +154,11 @@ export class LoanPaymentsService {
     };
   }
 
-  async recordPayment(loanId: string, userId: string, dto: CreateLoanPaymentDto) {
+  async recordPayment(
+    loanId: string,
+    userId: string,
+    dto: CreateLoanPaymentDto,
+  ) {
     const paymentAmountDec = new Prisma.Decimal(dto.amount).toDecimalPlaces(2);
 
     const payment = await this.prisma.$transaction(async (tx) => {
@@ -169,13 +185,18 @@ export class LoanPaymentsService {
       if (!loan) {
         throw new NotFoundException('Préstamo no encontrado.');
       }
-      if (loan.status !== LoanStatus.ACTIVE && loan.status !== LoanStatus.OVERDUE) {
+      if (
+        loan.status !== LoanStatus.ACTIVE &&
+        loan.status !== LoanStatus.OVERDUE
+      ) {
         throw new BadRequestException(
           'Solo se pueden registrar pagos en préstamos vigentes o en mora.',
         );
       }
       if (loan.installments.length === 0) {
-        throw new BadRequestException('Este préstamo no tiene cuotas pendientes.');
+        throw new BadRequestException(
+          'Este préstamo no tiene cuotas pendientes.',
+        );
       }
 
       // Validate payment source
@@ -265,10 +286,10 @@ export class LoanPaymentsService {
           inst.paidInterest,
         );
         const instProgrammedSavings = new Prisma.Decimal(
-          (inst as any).programmedSavingsAmount ?? 0,
+          inst.programmedSavingsAmount ?? 0,
         );
         const paidProgrammedSavings = new Prisma.Decimal(
-          (inst as any).paidProgrammedSavings ?? 0,
+          inst.paidProgrammedSavings ?? 0,
         );
         const remProgrammedSavings = Prisma.Decimal.max(
           new Prisma.Decimal(0),
@@ -310,7 +331,10 @@ export class LoanPaymentsService {
         );
         remainingPayment = remainingPayment.minus(allocProgrammedSavings);
 
-        const allocPrincipal = Prisma.Decimal.min(remainingPayment, remPrincipal);
+        const allocPrincipal = Prisma.Decimal.min(
+          remainingPayment,
+          remPrincipal,
+        );
         remainingPayment = remainingPayment.minus(allocPrincipal);
 
         if (
@@ -319,12 +343,18 @@ export class LoanPaymentsService {
           allocProgrammedSavings.gt(0) ||
           allocPrincipal.gt(0)
         ) {
-          const newPaidLateFee = new Prisma.Decimal(inst.paidLateFee).plus(allocLateFee);
-          const newPaidInterest = new Prisma.Decimal(inst.paidInterest).plus(allocInterest);
+          const newPaidLateFee = new Prisma.Decimal(inst.paidLateFee).plus(
+            allocLateFee,
+          );
+          const newPaidInterest = new Prisma.Decimal(inst.paidInterest).plus(
+            allocInterest,
+          );
           const newPaidProgrammedSavings = paidProgrammedSavings.plus(
             allocProgrammedSavings,
           );
-          const newPaidPrincipal = new Prisma.Decimal(inst.paidPrincipal).plus(allocPrincipal);
+          const newPaidPrincipal = new Prisma.Decimal(inst.paidPrincipal).plus(
+            allocPrincipal,
+          );
 
           const isFullyPaid =
             newPaidLateFee.gte(effectiveLateFee) &&
@@ -346,7 +376,7 @@ export class LoanPaymentsService {
                 ? InstallmentStatus.PAID
                 : InstallmentStatus.PARTIAL,
               paidAt: isFullyPaid ? now : null,
-            } as any,
+            },
           });
 
           allocationsToCreate.push({
@@ -366,7 +396,9 @@ export class LoanPaymentsService {
         }
       }
 
-      if (paymentAmountDec.gt(totalDebtAvailable.plus(new Prisma.Decimal('0.01')))) {
+      if (
+        paymentAmountDec.gt(totalDebtAvailable.plus(new Prisma.Decimal('0.01')))
+      ) {
         throw new BadRequestException(
           `El monto ingresado ($${paymentAmountDec.toFixed(2)}) supera el saldo total adeudado ($${totalDebtAvailable.toFixed(2)}).`,
         );
@@ -400,7 +432,7 @@ export class LoanPaymentsService {
               }),
             })),
           },
-        } as any,
+        },
       });
 
       let programmedSavingsReminder: string | null = null;
@@ -454,11 +486,14 @@ export class LoanPaymentsService {
             loanId: loan.id,
             status: { not: InstallmentStatus.PAID },
             dueDate: {
-              lt: new Date(now.getTime() - loan.graceDays * 24 * 60 * 60 * 1000),
+              lt: new Date(
+                now.getTime() - loan.graceDays * 24 * 60 * 60 * 1000,
+              ),
             },
           },
         });
-        nextStatus = overdueRemaining > 0 ? LoanStatus.OVERDUE : LoanStatus.ACTIVE;
+        nextStatus =
+          overdueRemaining > 0 ? LoanStatus.OVERDUE : LoanStatus.ACTIVE;
       }
 
       await tx.loan.update({

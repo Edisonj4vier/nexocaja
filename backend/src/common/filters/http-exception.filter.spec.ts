@@ -27,7 +27,10 @@ describe('HttpExceptionFilter', () => {
   it('extracts field validation errors from ValidationPipe BadRequestException instead of generic message', () => {
     const exception = new BadRequestException({
       statusCode: 400,
-      message: ['El número de identificación es requerido', 'El email es inválido'],
+      message: [
+        'El número de identificación es requerido',
+        'El email es inválido',
+      ],
       error: 'Bad Request',
     });
 
@@ -37,14 +40,21 @@ describe('HttpExceptionFilter', () => {
     expect(jsonMock).toHaveBeenCalledWith(
       expect.objectContaining({
         success: false,
-        message: 'El número de identificación es requerido. El email es inválido',
-        errors: ['El número de identificación es requerido', 'El email es inválido'],
+        message:
+          'El número de identificación es requerido. El email es inválido',
+        errors: [
+          'El número de identificación es requerido',
+          'El email es inválido',
+        ],
       }),
     );
   });
 
   it('preserves explicit HttpException string messages', () => {
-    filter.catch(new ConflictException('Ya existe un socio con esta identificación.'), host);
+    filter.catch(
+      new ConflictException('Ya existe un socio con esta identificación.'),
+      host,
+    );
 
     expect(statusMock).toHaveBeenCalledWith(409);
     expect(jsonMock).toHaveBeenCalledWith(
@@ -56,7 +66,10 @@ describe('HttpExceptionFilter', () => {
   });
 
   it('preserves ForbiddenException status and message', () => {
-    filter.catch(new ForbiddenException('No tiene permisos para esta operación.'), host);
+    filter.catch(
+      new ForbiddenException('No tiene permisos para esta operación.'),
+      host,
+    );
 
     expect(statusMock).toHaveBeenCalledWith(403);
     expect(jsonMock).toHaveBeenCalledWith(
@@ -68,11 +81,14 @@ describe('HttpExceptionFilter', () => {
   });
 
   it('maps Prisma P2002 unique constraint error to 409 Conflict', () => {
-    const prismaError = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-      code: 'P2002',
-      clientVersion: '6.16.0',
-      meta: { target: ['identification_number'] },
-    });
+    const prismaError = new Prisma.PrismaClientKnownRequestError(
+      'Unique constraint failed',
+      {
+        code: 'P2002',
+        clientVersion: '6.16.0',
+        meta: { target: ['identification_number'] },
+      },
+    );
 
     filter.catch(prismaError, host);
 
@@ -86,10 +102,13 @@ describe('HttpExceptionFilter', () => {
   });
 
   it('maps Prisma P2003 foreign key violation to 400 Bad Request', () => {
-    const prismaError = new Prisma.PrismaClientKnownRequestError('Foreign key constraint failed', {
-      code: 'P2003',
-      clientVersion: '6.16.0',
-    });
+    const prismaError = new Prisma.PrismaClientKnownRequestError(
+      'Foreign key constraint failed',
+      {
+        code: 'P2003',
+        clientVersion: '6.16.0',
+      },
+    );
 
     filter.catch(prismaError, host);
 
@@ -103,10 +122,13 @@ describe('HttpExceptionFilter', () => {
   });
 
   it('maps Prisma P2025 record not found to 404 Not Found', () => {
-    const prismaError = new Prisma.PrismaClientKnownRequestError('Record not found', {
-      code: 'P2025',
-      clientVersion: '6.16.0',
-    });
+    const prismaError = new Prisma.PrismaClientKnownRequestError(
+      'Record not found',
+      {
+        code: 'P2025',
+        clientVersion: '6.16.0',
+      },
+    );
 
     filter.catch(prismaError, host);
 
@@ -120,9 +142,12 @@ describe('HttpExceptionFilter', () => {
   });
 
   it('maps PrismaClientValidationError to 400 Bad Request', () => {
-    const validationError = new Prisma.PrismaClientValidationError('Invalid date', {
-      clientVersion: '6.16.0',
-    });
+    const validationError = new Prisma.PrismaClientValidationError(
+      'Invalid date',
+      {
+        clientVersion: '6.16.0',
+      },
+    );
 
     filter.catch(validationError, host);
 

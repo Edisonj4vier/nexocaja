@@ -1,6 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ExportService, ExportColumn } from './export.service';
-import PDFDocument from 'pdfkit';
 
 describe('ExportService', () => {
   let service: ExportService;
@@ -22,17 +21,33 @@ describe('ExportService', () => {
       const columns: ExportColumn[] = [
         { header: 'N° CUENTA', key: 'accountNumber', width: 18, align: 'left' },
         { header: 'PRODUCTO', key: 'productName', width: 26, align: 'left' },
-        { header: 'SOCIO / TITULAR', key: 'clientName', width: 32, align: 'left' },
-        { header: 'IDENTIFICACIÓN', key: 'clientDni', width: 16, align: 'left' },
+        {
+          header: 'SOCIO / TITULAR',
+          key: 'clientName',
+          width: 32,
+          align: 'left',
+        },
+        {
+          header: 'IDENTIFICACIÓN',
+          key: 'clientDni',
+          width: 16,
+          align: 'left',
+        },
         { header: 'SALDO', key: 'balance', width: 14, align: 'right' },
         { header: 'ESTADO', key: 'status', width: 12, align: 'center' },
-        { header: 'FECHA APERTURA', key: 'openedAt', width: 15, align: 'center' },
+        {
+          header: 'FECHA APERTURA',
+          key: 'openedAt',
+          width: 15,
+          align: 'center',
+        },
       ];
 
       // 35 realistic rows matching the user's accounts
       const data = Array.from({ length: 35 }, (_, i) => ({
         accountNumber: `2101000000${String(i + 1).padStart(2, '0')}`,
-        productName: i % 2 === 0 ? 'Cuenta de Ahorros Básica' : 'Ahorros Ordinaria',
+        productName:
+          i % 2 === 0 ? 'Cuenta de Ahorros Básica' : 'Ahorros Ordinaria',
         clientName: `Pérez Rodríguez Edison Javier ${i + 1}`,
         clientDni: `171-178969362${String(i).padStart(4, '0')}`,
         balance: `$${(i * 50 + 10).toFixed(2)}`,
@@ -131,4 +146,3 @@ describe('ExportService', () => {
     });
   });
 });
-

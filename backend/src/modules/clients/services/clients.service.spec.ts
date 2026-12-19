@@ -56,21 +56,33 @@ describe('ClientsService', () => {
         accountNumber: '210100000001',
         balance: new Prisma.Decimal('150.50'),
         status: AccountStatus.ACTIVE,
-        product: { name: 'Cuenta Básica', code: 'AH-BASICA', type: ProductType.SAVINGS },
+        product: {
+          name: 'Cuenta Básica',
+          code: 'AH-BASICA',
+          type: ProductType.SAVINGS,
+        },
       },
       {
         id: 'acc-2',
         accountNumber: '210100000002',
         balance: new Prisma.Decimal('50.00'),
         status: AccountStatus.INACTIVE,
-        product: { name: 'Ahorro Programado', code: 'AH-PROG', type: ProductType.PROGRAMMED_SAVINGS },
+        product: {
+          name: 'Ahorro Programado',
+          code: 'AH-PROG',
+          type: ProductType.PROGRAMMED_SAVINGS,
+        },
       },
       {
         id: 'acc-3',
         accountNumber: '210100000003',
         balance: new Prisma.Decimal('40.00'),
         status: AccountStatus.ACTIVE,
-        product: { name: 'Aportaciones Sociales', code: 'APORTACIONES', type: ProductType.CONTRIBUTION },
+        product: {
+          name: 'Aportaciones Sociales',
+          code: 'APORTACIONES',
+          type: ProductType.CONTRIBUTION,
+        },
       },
     ],
   };
@@ -166,7 +178,9 @@ describe('ClientsService', () => {
     it('throws ConflictException if identification already exists', async () => {
       prisma.client.findUnique.mockResolvedValue(mockClient);
 
-      await expect(service.create(createDto)).rejects.toThrow(ConflictException);
+      await expect(service.create(createDto)).rejects.toThrow(
+        ConflictException,
+      );
     });
   });
 
@@ -221,7 +235,10 @@ describe('ClientsService', () => {
 
       await service.updateStatus(
         'client-1',
-        { status: ClientStatus.BLOCKED, reason: 'Bloqueo preventivo por auditoría' },
+        {
+          status: ClientStatus.BLOCKED,
+          reason: 'Bloqueo preventivo por auditoría',
+        },
         'admin-1',
       );
 
@@ -242,7 +259,12 @@ describe('ClientsService', () => {
     it('separates totalSavings from CONTRIBUTION totalContributions without double-counting', async () => {
       prisma.client.findUnique.mockResolvedValue(mockClient);
       prisma.movement.findMany.mockResolvedValue([
-        { id: 'mov-1', type: 'DEPOSIT', amount: new Prisma.Decimal('100.00'), createdAt: new Date() },
+        {
+          id: 'mov-1',
+          type: 'DEPOSIT',
+          amount: new Prisma.Decimal('100.00'),
+          createdAt: new Date(),
+        },
       ]);
 
       const result = await service.findOne360('client-1');

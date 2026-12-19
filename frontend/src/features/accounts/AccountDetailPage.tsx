@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAccountDetail } from './hooks/useAccountDetail';
 import { useAccounts } from './hooks/useAccounts';
-import { buildAccountStatusOptions } from './AccountsPage';
+import { buildAccountStatusOptions } from './accountStatusOptions';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { StatusChangeDialog } from '@/components/shared/StatusChangeDialog';
@@ -100,7 +100,7 @@ export default function AccountDetailPage() {
   }
 
   const handleCopyAccount = () => {
-    navigator.clipboard.writeText(account.accountNumber);
+    void navigator.clipboard.writeText(account.accountNumber);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

@@ -17,7 +17,7 @@ describe('4. Gestión de Cuentas y Libretas de Ahorro', () => {
 
     // Paso 1: Buscar y seleccionar socio existente
     cy.get('[role="dialog"] input[placeholder*="Ej. 1712345678"]').type('17', { force: true });
-    cy.contains('[role="dialog"] div', 'Seleccionar', { timeout: 8000 }).first().click({ force: true });
+    cy.contains('[role="dialog"] button', 'Seleccionar', { timeout: 8000 }).first().click({ force: true });
     cy.contains('[role="dialog"] button', 'Siguiente').click({ force: true });
 
     // Paso 2: Seleccionar producto de ahorro del catálogo
@@ -25,8 +25,7 @@ describe('4. Gestión de Cuentas y Libretas de Ahorro', () => {
     cy.get('[role="dialog"]').contains('h4', 'Cuenta de Ahorros Básica').click({ force: true });
     cy.contains('[role="dialog"] button', 'Siguiente').click({ force: true });
 
-    // Paso 3: Saldo de apertura y confirmación
-    cy.get('[role="dialog"] input[name="openingAmount"]').clear({ force: true }).type('25.00', { force: true });
+    // Paso 3: Confirmar apertura
     cy.contains('[role="dialog"] button', 'Aperturar Cuenta').click({ force: true });
 
     // La tabla debe actualizarse y listar la cuenta aperturada

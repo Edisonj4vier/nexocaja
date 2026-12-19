@@ -62,7 +62,9 @@ export class AmortizationService {
     const principal = new Prisma.Decimal(input.principalAmount);
     const n = input.termCount;
     const periodsPerYear = PERIODS_PER_YEAR[input.frequency] ?? 12;
-    const annualRateDecimal = new Prisma.Decimal(input.annualInterestRate).div(100);
+    const annualRateDecimal = new Prisma.Decimal(input.annualInterestRate).div(
+      100,
+    );
     const periodicRate = annualRateDecimal.div(periodsPerYear);
     const dailyRate = annualRateDecimal.div(DAYS_PER_YEAR_COMMERCIAL);
 
@@ -99,7 +101,11 @@ export class AmortizationService {
     ).toDecimalPlaces(2);
 
     if (input.method === AmortizationMethod.FRENCH) {
-      const fixedInstallment = this.computeFrenchInstallment(principal, periodicRate, n);
+      const fixedInstallment = this.computeFrenchInstallment(
+        principal,
+        periodicRate,
+        n,
+      );
 
       for (let k = 1; k <= n; k++) {
         const dueDate = this.addPeriod(startDate, input.frequency, k - 1);
@@ -131,7 +137,8 @@ export class AmortizationService {
         if (balance.lt(0)) balance = new Prisma.Decimal(0);
 
         totalInterestAcc = totalInterestAcc.plus(interest);
-        totalProgrammedSavingsAcc = totalProgrammedSavingsAcc.plus(programmedSavings);
+        totalProgrammedSavingsAcc =
+          totalProgrammedSavingsAcc.plus(programmedSavings);
         totalPayableAcc = totalPayableAcc.plus(totalPart);
         prevDate = dueDate;
 
@@ -165,7 +172,8 @@ export class AmortizationService {
         if (balance.lt(0)) balance = new Prisma.Decimal(0);
 
         totalInterestAcc = totalInterestAcc.plus(interest);
-        totalProgrammedSavingsAcc = totalProgrammedSavingsAcc.plus(programmedSavings);
+        totalProgrammedSavingsAcc =
+          totalProgrammedSavingsAcc.plus(programmedSavings);
         totalPayableAcc = totalPayableAcc.plus(totalPart);
         prevDate = dueDate;
 
@@ -187,13 +195,18 @@ export class AmortizationService {
         principalAmount: principal.toDecimalPlaces(2).toNumber(),
         termCount: n,
         annualInterestRate: Number(input.annualInterestRate),
-        periodicInterestRate: periodicRate.mul(100).toDecimalPlaces(4).toNumber(),
+        periodicInterestRate: periodicRate
+          .mul(100)
+          .toDecimalPlaces(4)
+          .toNumber(),
         method: input.method,
         frequency: input.frequency,
         firstInstallmentAmount: schedule[0]?.totalAmount ?? 0,
         lastInstallmentAmount: schedule[schedule.length - 1]?.totalAmount ?? 0,
         totalInterest: totalInterestAcc.toDecimalPlaces(2).toNumber(),
-        totalProgrammedSavings: totalProgrammedSavingsAcc.toDecimalPlaces(2).toNumber(),
+        totalProgrammedSavings: totalProgrammedSavingsAcc
+          .toDecimalPlaces(2)
+          .toNumber(),
         totalPayable: totalPayableAcc.toDecimalPlaces(2).toNumber(),
       },
       schedule,
@@ -215,7 +228,11 @@ export class AmortizationService {
     return numerator.div(denominator).toDecimalPlaces(2);
   }
 
-  private addPeriod(baseDate: Date, frequency: LoanFrequency, steps: number): Date {
+  private addPeriod(
+    baseDate: Date,
+    frequency: LoanFrequency,
+    steps: number,
+  ): Date {
     const date = new Date(baseDate.getTime());
     if (steps === 0) return date;
 
@@ -240,7 +257,10 @@ export class AmortizationService {
   }
 
   private diffDays(from: Date, to: Date): number {
-    return Math.max(0, Math.round((to.getTime() - from.getTime()) / MS_PER_DAY));
+    return Math.max(
+      0,
+      Math.round((to.getTime() - from.getTime()) / MS_PER_DAY),
+    );
   }
 
   private formatDate(date: Date): string {
@@ -267,16 +287,22 @@ export class AmortizationService {
     const dueWithGrace = this.toUtcMidnight(params.dueDate);
     dueWithGrace.setUTCDate(dueWithGrace.getUTCDate() + params.graceDays);
 
-    const diffDays = Math.round((asOf.getTime() - dueWithGrace.getTime()) / MS_PER_DAY);
+    const diffDays = Math.round(
+      (asOf.getTime() - dueWithGrace.getTime()) / MS_PER_DAY,
+    );
 
-    if (diffDays <= 0 || params.pendingPrincipal <= 0 || params.annualLateFeeRate <= 0) {
+    if (
+      diffDays <= 0 ||
+      params.pendingPrincipal <= 0 ||
+      params.annualLateFeeRate <= 0
+    ) {
       return { daysPastDue: Math.max(0, diffDays), lateFee: 0 };
     }
 
     const surchargeFactor = this.getLateFeeSurchargeFactor(diffDays);
-    const effectiveAnnualRate = new Prisma.Decimal(params.annualLateFeeRate).mul(
-      surchargeFactor,
-    );
+    const effectiveAnnualRate = new Prisma.Decimal(
+      params.annualLateFeeRate,
+    ).mul(surchargeFactor);
 
     const fee = new Prisma.Decimal(params.pendingPrincipal)
       .mul(effectiveAnnualRate)

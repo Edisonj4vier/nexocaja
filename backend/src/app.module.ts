@@ -39,10 +39,12 @@ import { APP_GUARD } from '@nestjs/core';
     DashboardModule,
     ReportsModule,
     LoansModule,
-    ThrottlerModule.forRoot([{
-      ttl: 60000,
-      limit: 100,
-    }]),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000,
+        limit: 100,
+      },
+    ]),
   ],
   providers: [
     {

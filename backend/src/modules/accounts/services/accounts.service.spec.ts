@@ -151,7 +151,9 @@ describe('AccountsService', () => {
         status: ClientStatus.BLOCKED,
       });
 
-      await expect(service.create(createDto)).rejects.toThrow(BadRequestException);
+      await expect(service.create(createDto)).rejects.toThrow(
+        BadRequestException,
+      );
       expect(prisma.account.create).not.toHaveBeenCalled();
     });
 
@@ -162,7 +164,9 @@ describe('AccountsService', () => {
         status: ProductStatus.INACTIVE,
       });
 
-      await expect(service.create(createDto)).rejects.toThrow(BadRequestException);
+      await expect(service.create(createDto)).rejects.toThrow(
+        BadRequestException,
+      );
       expect(prisma.account.create).not.toHaveBeenCalled();
     });
 
@@ -170,7 +174,9 @@ describe('AccountsService', () => {
       prisma.client.findUnique.mockResolvedValue(mockClient);
       prisma.financialProduct.findUnique.mockResolvedValue(null);
 
-      await expect(service.create(createDto)).rejects.toThrow(NotFoundException);
+      await expect(service.create(createDto)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('rejects negative beneficiary percentages even if they sum to 100', async () => {
@@ -198,7 +204,11 @@ describe('AccountsService', () => {
       });
 
       await expect(
-        service.updateStatus('acc-1', { status: AccountStatus.ACTIVE }, 'admin-1'),
+        service.updateStatus(
+          'acc-1',
+          { status: AccountStatus.ACTIVE },
+          'admin-1',
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -231,7 +241,10 @@ describe('AccountsService', () => {
 
       await service.updateStatus(
         'acc-1',
-        { status: AccountStatus.CLOSED, reason: 'Liquidación de cuenta por socio' },
+        {
+          status: AccountStatus.CLOSED,
+          reason: 'Liquidación de cuenta por socio',
+        },
         'admin-1',
       );
 
@@ -325,14 +338,21 @@ describe('AccountsService', () => {
           },
         ]);
 
-      const statement = await service.getAccountStatement('acc-1', '2026-04-01', '2026-04-30');
+      const statement = await service.getAccountStatement(
+        'acc-1',
+        '2026-04-01',
+        '2026-04-30',
+      );
 
       expect(statement.conciliation.saldoAnterior).toBe(0.1);
       expect(statement.conciliation.totalCreditos).toBe(0.2);
       expect(statement.conciliation.saldoActual).toBe(0.3);
       expect(statement.movements[0].balance).toBe(0.3);
       expect(statement.client.address).toBe('No registrada');
-      expect(statement.period).toEqual({ startDate: '2026-04-01', endDate: '2026-04-30' });
+      expect(statement.period).toEqual({
+        startDate: '2026-04-01',
+        endDate: '2026-04-30',
+      });
     });
 
     it('rejects statement queries where startDate > endDate', async () => {

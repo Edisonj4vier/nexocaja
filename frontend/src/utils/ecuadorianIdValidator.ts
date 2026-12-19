@@ -250,7 +250,7 @@ export function validateEcuadorianCedula(cedula: string): IdentificationValidati
   }
 
   // Tercer dígito debe ser menor a 6 para personas naturales
-  const thirdDigit = parseInt(clean.charAt(2), 10);
+  const thirdDigit = Number.parseInt(clean.charAt(2), 10);
   if (thirdDigit < 0 || thirdDigit > 5) {
     return {
       isValid: false,
@@ -265,7 +265,7 @@ export function validateEcuadorianCedula(cedula: string): IdentificationValidati
   let sum = 0;
 
   for (let i = 0; i < 9; i++) {
-    let product = parseInt(clean.charAt(i), 10) * coefficients[i];
+    let product = Number.parseInt(clean.charAt(i), 10) * coefficients[i];
     if (product >= 10) {
       product -= 9;
     }
@@ -273,7 +273,7 @@ export function validateEcuadorianCedula(cedula: string): IdentificationValidati
   }
 
   const verifierDigit = (10 - (sum % 10)) % 10;
-  const lastDigit = parseInt(clean.charAt(9), 10);
+  const lastDigit = Number.parseInt(clean.charAt(9), 10);
 
   if (verifierDigit !== lastDigit) {
     return {
@@ -325,7 +325,7 @@ export function validateEcuadorianRuc(ruc: string): IdentificationValidationResu
     return { isValid: false, error: 'Código de provincia no válido en el RUC', documentType: 'RUC' };
   }
 
-  const thirdDigit = parseInt(clean.charAt(2), 10);
+  const thirdDigit = Number.parseInt(clean.charAt(2), 10);
 
   // 1. RUC de Persona Natural (tercer dígito entre 0 y 5)
   if (thirdDigit >= 0 && thirdDigit <= 5) {
@@ -353,11 +353,11 @@ export function validateEcuadorianRuc(ruc: string): IdentificationValidationResu
     const coefficients = [4, 3, 2, 7, 6, 5, 4, 3, 2];
     let sum = 0;
     for (let i = 0; i < 9; i++) {
-      sum += parseInt(clean.charAt(i), 10) * coefficients[i];
+      sum += Number.parseInt(clean.charAt(i), 10) * coefficients[i];
     }
     const remainder = sum % 11;
     const verifier = remainder === 0 ? 0 : 11 - remainder;
-    if (verifier !== parseInt(clean.charAt(9), 10)) {
+    if (verifier !== Number.parseInt(clean.charAt(9), 10)) {
       return { isValid: false, error: 'Dígito verificador de RUC jurídico incorrecto', province, documentType: 'RUC' };
     }
     const establishment = clean.substring(10, 13);
@@ -379,11 +379,11 @@ export function validateEcuadorianRuc(ruc: string): IdentificationValidationResu
     const coefficients = [3, 2, 7, 6, 5, 4, 3, 2];
     let sum = 0;
     for (let i = 0; i < 8; i++) {
-      sum += parseInt(clean.charAt(i), 10) * coefficients[i];
+      sum += Number.parseInt(clean.charAt(i), 10) * coefficients[i];
     }
     const remainder = sum % 11;
     const verifier = remainder === 0 ? 0 : 11 - remainder;
-    if (verifier !== parseInt(clean.charAt(8), 10)) {
+    if (verifier !== Number.parseInt(clean.charAt(8), 10)) {
       return { isValid: false, error: 'Dígito verificador de RUC público incorrecto', province, documentType: 'RUC' };
     }
     const establishment = clean.substring(9, 13);
@@ -446,7 +446,7 @@ export function validateIdentification(
     if (!rucResult.isValid) {
       return rucResult;
     }
-    const thirdDigit = parseInt(cleanNumber[2], 10);
+    const thirdDigit = Number.parseInt(cleanNumber[2], 10);
     if (personType === 'LEGAL' && thirdDigit !== 6 && thirdDigit !== 9) {
       return {
         isValid: false,
@@ -480,7 +480,7 @@ export function generateValidCedula(provinceCode = '17'): string {
   const coefficients = [2, 1, 2, 1, 2, 1, 2, 1, 2];
   let sum = 0;
   for (let i = 0; i < 9; i++) {
-    let product = parseInt(base.charAt(i), 10) * coefficients[i];
+    let product = Number.parseInt(base.charAt(i), 10) * coefficients[i];
     if (product >= 10) {
       product -= 9;
     }

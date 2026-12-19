@@ -1,5 +1,6 @@
 /// <reference types="cypress" />
 
+/* eslint-disable @typescript-eslint/no-namespace */
 declare namespace Cypress {
   interface Chainable {
     login(email: string, password: string): Chainable<void>;

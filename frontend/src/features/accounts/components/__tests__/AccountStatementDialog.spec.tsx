@@ -55,7 +55,7 @@ describe('AccountStatementDialog', () => {
   };
 
   it('renders statement with cooperative layout and conciliation box when opened', async () => {
-    (api.get as any).mockResolvedValueOnce({ data: mockStatementData });
+    vi.mocked(api.get).mockResolvedValueOnce({ data: mockStatementData });
 
     render(
       <AccountStatementDialog

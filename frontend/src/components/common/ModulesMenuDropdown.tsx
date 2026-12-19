@@ -167,7 +167,12 @@ export function ModulesMenuDropdown({
 
       {open && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <button
+            type="button"
+            aria-label="Cerrar menú de módulos"
+            className="fixed inset-0 z-40 bg-transparent cursor-default"
+            onClick={() => setOpen(false)}
+          />
           <div className="absolute right-0 mt-2 w-[330px] sm:w-[460px] z-50 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-2xl p-4 space-y-3">
             <div className="flex items-center justify-between px-1 pb-2 border-b border-slate-100 dark:border-zinc-800">
               <span className="text-xs font-bold text-slate-900 dark:text-zinc-100">

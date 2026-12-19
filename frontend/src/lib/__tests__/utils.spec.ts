@@ -4,7 +4,8 @@ import { cn, downloadFile, printPdf } from '../utils';
 describe('utils', () => {
   describe('cn', () => {
     it('should merge tailwind classes properly', () => {
-      expect(cn('p-4', 'bg-white', false && 'hidden')).toBe('p-4 bg-white');
+      const isHidden = false;
+      expect(cn('p-4', 'bg-white', isHidden && 'hidden')).toBe('p-4 bg-white');
     });
   });
 
@@ -72,7 +73,7 @@ describe('utils', () => {
       // Trigger load
       iframe?.dispatchEvent(new Event('load'));
       if (typeof iframe?.onload === 'function') {
-        (iframe.onload as any)(new Event('load'));
+        (iframe.onload as (ev: Event) => void)(new Event('load'));
       }
 
       vi.advanceTimersByTime(500);

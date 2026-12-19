@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -86,7 +86,7 @@ const clientSchema = z
     email: z
       .string()
       .transform((val) => (val ? val.trim().toLowerCase() : ''))
-      .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), 'Email inválido')
+      .refine((val) => !val || z.string().email().safeParse(val).success, 'Email inválido')
       .optional(),
     province: z.string().optional(),
     city: z.string().optional(),
@@ -228,7 +228,7 @@ export function ClientWizardDialog({
   const [currentStep, setCurrentStep] = useState(1);
 
   const form = useForm<ClientFormValues>({
-    resolver: zodResolver(clientSchema) as any,
+    resolver: zodResolver(clientSchema) as Resolver<ClientFormValues>,
     defaultValues: EMPTY_CLIENT_DEFAULTS,
   });
 
@@ -439,7 +439,7 @@ export function ClientWizardDialog({
                 e.preventDefault();
                 e.stopPropagation();
                 if (currentStep < 4) {
-                  handleNextStep();
+                  void handleNextStep();
                 }
               }
             }}

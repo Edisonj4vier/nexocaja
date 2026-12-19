@@ -54,10 +54,10 @@ export function displayToIsoDate(display: string | null | undefined): string {
   if (parts.length !== 3) return '';
   const [d, m, y] = parts;
   if (!d || !m || !y || y.length !== 4) return '';
-  const day = parseInt(d, 10);
-  const month = parseInt(m, 10);
-  const year = parseInt(y, 10);
-  if (isNaN(day) || isNaN(month) || isNaN(year)) return '';
+  const day = Number.parseInt(d, 10);
+  const month = Number.parseInt(m, 10);
+  const year = Number.parseInt(y, 10);
+  if (Number.isNaN(day) || Number.isNaN(month) || Number.isNaN(year)) return '';
   if (day < 1 || day > 31 || month < 1 || month > 12 || year < 1900 || year > 2100) return '';
 
   // Reject nonexistent calendar dates such as 31/02/2026

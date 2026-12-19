@@ -31,7 +31,7 @@ describe('2. Gestión de Usuarios y Roles', () => {
 
     // Verify cashier appears in table with formatted name
     cy.contains(testEmail, { timeout: 8000 }).should('be.visible');
-    cy.contains('Vargas Lorena').should('be.visible');
+    cy.contains(/Vargas Lorena/i).should('be.visible');
   });
 
   it('2.3 — Validar que el nuevo cajero pueda iniciar sesión y tenga RBAC aplicado', () => {

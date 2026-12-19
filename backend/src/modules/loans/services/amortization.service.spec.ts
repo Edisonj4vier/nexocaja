@@ -22,7 +22,10 @@ describe('AmortizationService', () => {
     expect(result.summary.firstInstallmentAmount).toBeCloseTo(88.85, 2);
     expect(result.schedule[11].remainingBalance).toBe(0);
 
-    const sumPrincipal = result.schedule.reduce((acc, row) => acc + row.principalAmount, 0);
+    const sumPrincipal = result.schedule.reduce(
+      (acc, row) => acc + row.principalAmount,
+      0,
+    );
     expect(sumPrincipal).toBeCloseTo(1000, 2);
   });
 
@@ -123,7 +126,9 @@ describe('AmortizationService', () => {
       frequency: LoanFrequency.MONTHLY,
     });
 
-    expect(german.summary.totalInterest).toBeLessThan(french.summary.totalInterest);
+    expect(german.summary.totalInterest).toBeLessThan(
+      french.summary.totalInterest,
+    );
   });
 
   it('adds fixed programmed savings per installment without altering principal or interest', () => {

@@ -55,7 +55,7 @@ export default function ModulesHubPage() {
   const roleName =
     typeof user?.role === 'string'
       ? user.role
-      : (user?.role as any)?.name || 'USUARIO';
+      : (user?.role as { name?: string } | undefined)?.name || 'USUARIO';
   const canOperateCash = roleName === 'ADMIN' || roleName === 'CASHIER';
 
   // Greeting by hour
@@ -270,9 +270,11 @@ export default function ModulesHubPage() {
             </p>
           </div>
 
-          <div
+          <button
+            type="button"
+            disabled={!canOperateCash}
             onClick={() => canOperateCash && handleNavigate('CAJAS', '/app/cash-register')}
-            className={`bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-xl p-4 shadow-xs ${
+            className={`text-left w-full bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-xl p-4 shadow-xs ${
               canOperateCash
                 ? 'cursor-pointer hover:border-emerald-400/80 transition-colors'
                 : ''
@@ -303,7 +305,7 @@ export default function ModulesHubPage() {
               />
               {isCashOpen ? 'Saldo en caja en operación' : 'Sin turno activo'}
             </p>
-          </div>
+          </button>
         </div>
 
         {/* Bottom System Status Bar */}

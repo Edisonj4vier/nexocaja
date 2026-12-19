@@ -61,15 +61,14 @@ describe('9. Flujo Integral de Negocio (Full Journey E2E)', () => {
 
     // Paso 1: Buscar por cédula del socio recién registrado
     cy.get('[role="dialog"] input[placeholder*="Ej. 1712345678"]').type(testCedula, { force: true });
-    cy.contains('[role="dialog"] div', 'Seleccionar', { timeout: 8000 }).click({ force: true });
+    cy.contains('[role="dialog"] button', 'Seleccionar', { timeout: 8000 }).click({ force: true });
     cy.contains('[role="dialog"] button', 'Siguiente').click({ force: true });
 
     // Paso 2: Seleccionar producto
     cy.get('[role="dialog"]').contains('h4', 'Cuenta de Ahorros Básica').click({ force: true });
     cy.contains('[role="dialog"] button', 'Siguiente').click({ force: true });
 
-    // Paso 3: Saldo y apertura
-    cy.get('[role="dialog"] input[name="openingAmount"]').clear({ force: true }).type('50.00', { force: true });
+    // Paso 3: Confirmar apertura
     cy.contains('[role="dialog"] button', 'Aperturar Cuenta').click({ force: true });
 
     // Validar cuenta en tabla
@@ -80,7 +79,7 @@ describe('9. Flujo Integral de Negocio (Full Journey E2E)', () => {
     cy.get('body').then(($body) => {
       if ($body.text().includes('No hay una caja abierta') || $body.text().includes('Abrir Caja')) {
         cy.contains('button', 'Abrir Caja').click({ force: true });
-        cy.get('input#openingBalance').clear({ force: true }).type('1000.00', { force: true });
+        cy.get('input#openingBalance').clear({ force: true }).type('1000.00', { delay: 30, force: true });
         cy.get('[role="dialog"] button').contains('Abrir Caja').click({ force: true });
         cy.contains('Caja Abierta', { timeout: 8000 }).should('be.visible');
       }
@@ -91,7 +90,7 @@ describe('9. Flujo Integral de Negocio (Full Journey E2E)', () => {
     cy.contains('Centro de Reportes').should('be.visible');
     cy.contains('button', 'Movimientos').should('be.visible');
     cy.contains('button', 'Consultar').click({ force: true });
-    cy.contains('Vista Previa del Reporte').should('be.visible');
+    cy.contains('Vista Previa del Reporte').scrollIntoView().should('be.visible');
 
     // 6. Validar Dashboard actualizado
     cy.visit('/app/dashboard');

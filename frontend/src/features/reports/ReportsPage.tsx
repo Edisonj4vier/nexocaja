@@ -38,6 +38,13 @@ type ReportType =
   | 'loans'
   | 'loan-delinquency';
 
+function formatReportDate(value: unknown, includeTime = false): string {
+  if (!value || value === '-') return '-';
+  const parsed = new Date(String(value));
+  if (Number.isNaN(parsed.getTime())) return '-';
+  return includeTime ? parsed.toLocaleString('es-EC') : parsed.toLocaleDateString('es-EC');
+}
+
 export default function ReportsPage() {
   const [selectedReport, setSelectedReport] = useState<ReportType>('movements');
   const [startDate, setStartDate] = useState('');
@@ -77,7 +84,7 @@ export default function ReportsPage() {
   };
 
   const getFilterParams = () => {
-    const params: Record<string, any> = {};
+    const params: Record<string, unknown> = {};
     if (startDate) params.startDate = startDate;
     if (endDate) params.endDate = endDate;
     if (statusFilter !== 'ALL') params.status = statusFilter;
@@ -93,7 +100,7 @@ export default function ReportsPage() {
 
   const handleExport = async (format: 'xlsx' | 'pdf') => {
     if (format === 'xlsx') {
-      downloadFile(
+      await downloadFile(
         selectedReport,
         getFilterParams(),
         format,
@@ -444,7 +451,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {reportData.data.map((row: any) => (
+                      {reportData.data.map((row) => (
                         <tr
                           key={row.id}
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
@@ -480,9 +487,7 @@ export default function ReportsPage() {
                             {row.observations || '-'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.createdAt && !isNaN(new Date(row.createdAt).getTime())
-                              ? new Date(row.createdAt).toLocaleDateString('es-EC')
-                              : '-'}
+                            {formatReportDate(row.createdAt)}
                           </td>
                         </tr>
                       ))}
@@ -505,7 +510,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {reportData.data.map((row: any) => (
+                      {reportData.data.map((row) => (
                         <tr
                           key={row.id}
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
@@ -540,9 +545,7 @@ export default function ReportsPage() {
                             ${row.totalBalance ?? '0.00'}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.createdAt && !isNaN(new Date(row.createdAt).getTime())
-                              ? new Date(row.createdAt).toLocaleDateString('es-EC')
-                              : '-'}
+                            {formatReportDate(row.createdAt)}
                           </td>
                         </tr>
                       ))}
@@ -563,7 +566,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {reportData.data.map((row: any) => (
+                      {reportData.data.map((row) => (
                         <tr
                           key={row.id}
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
@@ -590,9 +593,7 @@ export default function ReportsPage() {
                             </Badge>
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.openedAt && !isNaN(new Date(row.openedAt).getTime())
-                              ? new Date(row.openedAt).toLocaleDateString('es-EC')
-                              : '-'}
+                            {formatReportDate(row.openedAt)}
                           </td>
                         </tr>
                       ))}
@@ -616,7 +617,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {reportData.data.map((row: any) => (
+                      {reportData.data.map((row) => (
                         <tr
                           key={row.id}
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
@@ -643,14 +644,10 @@ export default function ReportsPage() {
                             {row.movementsCount ?? 0}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.openedAt && !isNaN(new Date(row.openedAt).getTime())
-                              ? new Date(row.openedAt).toLocaleString('es-EC')
-                              : '-'}
+                            {formatReportDate(row.openedAt, true)}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
-                            {row.closedAt && row.closedAt !== '-' && !isNaN(new Date(row.closedAt).getTime())
-                              ? new Date(row.closedAt).toLocaleString('es-EC')
-                              : '-'}
+                            {formatReportDate(row.closedAt, true)}
                           </td>
                           <td className="px-4 py-3 text-zinc-500 text-xs">
                             {row.observations || '-'}
@@ -675,7 +672,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {reportData.data.map((row: any) => (
+                      {reportData.data.map((row) => (
                         <tr
                           key={row.id}
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
@@ -723,7 +720,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                      {reportData.data.map((row: any) => (
+                      {reportData.data.map((row) => (
                         <tr
                           key={row.id}
                           className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50"

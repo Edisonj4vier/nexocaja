@@ -21,7 +21,10 @@ import {
   validateEcuadorianCedula,
   validateIdentification,
 } from '../../../common/validators/ecuadorian-id.validator';
-import { startOfEcuadorDay, endOfEcuadorDay } from '../../../common/utils/date.util';
+import {
+  startOfEcuadorDay,
+  endOfEcuadorDay,
+} from '../../../common/utils/date.util';
 import { validateClientStatusTransition } from '../domain/client-status.rules';
 
 const ZERO = new Prisma.Decimal(0);
@@ -39,7 +42,7 @@ function parseCalendarDate(value: string): Date {
   return date;
 }
 
-function formatClientStatusLabel(status: ClientStatus | string): string {
+function formatClientStatusLabel(status: string): string {
   switch (status) {
     case ClientStatus.ACTIVE:
       return 'Activo';
@@ -64,7 +67,9 @@ export class ClientsService {
   private async generateNextMemberCode(): Promise<string> {
     if (typeof this.prisma.$queryRaw === 'function') {
       try {
-        const rows = await this.prisma.$queryRaw<Array<{ seq: bigint | number }>>`
+        const rows = await this.prisma.$queryRaw<
+          Array<{ seq: bigint | number }>
+        >`
           SELECT nextval('client_member_code_seq') AS seq
         `;
         if (rows?.[0]?.seq !== undefined) {
@@ -78,12 +83,16 @@ export class ClientsService {
     const count = await this.prisma.client.count();
     let nextNum = count + 1;
     let code = `SOC-${String(nextNum).padStart(6, '0')}`;
-    let exists = await this.prisma.client.findUnique({ where: { memberCode: code } });
+    let exists = await this.prisma.client.findUnique({
+      where: { memberCode: code },
+    });
 
     while (exists) {
       nextNum++;
       code = `SOC-${String(nextNum).padStart(6, '0')}`;
-      exists = await this.prisma.client.findUnique({ where: { memberCode: code } });
+      exists = await this.prisma.client.findUnique({
+        where: { memberCode: code },
+      });
     }
 
     return code;
@@ -106,7 +115,9 @@ export class ClientsService {
     }
   }
 
-  private validateBirthDate(birthDateStr?: string | null): Date | null | undefined {
+  private validateBirthDate(
+    birthDateStr?: string | null,
+  ): Date | null | undefined {
     if (birthDateStr === undefined) return undefined;
     if (birthDateStr === null) return null;
     const parsed = parseCalendarDate(birthDateStr);
@@ -130,10 +141,7 @@ export class ClientsService {
       endDate,
     } = query || {};
 
-    const nameTokens = name
-      ?.trim()
-      .split(/\s+/)
-      .filter(Boolean);
+    const nameTokens = name?.trim().split(/\s+/).filter(Boolean);
 
     return {
       ...(status && { status }),
@@ -201,7 +209,9 @@ export class ClientsService {
     });
 
     if (existingClient) {
-      throw new ConflictException('Ya existe un socio con esta identificación.');
+      throw new ConflictException(
+        'Ya existe un socio con esta identificación.',
+      );
     }
 
     const memberCode = await this.generateNextMemberCode();
@@ -373,7 +383,9 @@ export class ClientsService {
 
     const nextPersonType = dto.personType ?? current.personType;
     const nextIdType = dto.identificationType ?? current.identificationType;
-    const nextIdNumber = (dto.identificationNumber ?? current.identificationNumber).trim();
+    const nextIdNumber = (
+      dto.identificationNumber ?? current.identificationNumber
+    ).trim();
 
     if (
       dto.identificationNumber !== undefined ||
@@ -407,7 +419,10 @@ export class ClientsService {
       }
     }
 
-    if (nextPersonType === PersonType.LEGAL && dto.legalRepresentativeId !== undefined) {
+    if (
+      nextPersonType === PersonType.LEGAL &&
+      dto.legalRepresentativeId !== undefined
+    ) {
       this.validateLegalRepresentativeId(dto.legalRepresentativeId);
     }
 
@@ -432,25 +447,37 @@ export class ClientsService {
         legalRepresentativeId: dto.legalRepresentativeId,
       }),
       ...(dto.phone !== undefined && { phone: dto.phone }),
-      ...(dto.secondaryPhone !== undefined && { secondaryPhone: dto.secondaryPhone }),
+      ...(dto.secondaryPhone !== undefined && {
+        secondaryPhone: dto.secondaryPhone,
+      }),
       ...(dto.email !== undefined && { email: dto.email }),
       ...(dto.address !== undefined && { address: dto.address }),
       ...(dto.province !== undefined && { province: dto.province }),
       ...(dto.city !== undefined && { city: dto.city }),
       ...(dto.parish !== undefined && { parish: dto.parish }),
-      ...(dto.addressReference !== undefined && { addressReference: dto.addressReference }),
+      ...(dto.addressReference !== undefined && {
+        addressReference: dto.addressReference,
+      }),
       ...(birthDate !== undefined && { birthDate }),
       ...(dto.gender !== undefined && { gender: dto.gender }),
-      ...(dto.maritalStatus !== undefined && { maritalStatus: dto.maritalStatus }),
+      ...(dto.maritalStatus !== undefined && {
+        maritalStatus: dto.maritalStatus,
+      }),
       ...(dto.nationality !== undefined && { nationality: dto.nationality }),
       ...(dto.occupation !== undefined && { occupation: dto.occupation }),
       ...(dto.profession !== undefined && { profession: dto.profession }),
-      ...(dto.employerCompany !== undefined && { employerCompany: dto.employerCompany }),
+      ...(dto.employerCompany !== undefined && {
+        employerCompany: dto.employerCompany,
+      }),
       ...(dto.monthlyIncome !== undefined && {
         monthlyIncome:
-          dto.monthlyIncome === null ? null : new Prisma.Decimal(dto.monthlyIncome),
+          dto.monthlyIncome === null
+            ? null
+            : new Prisma.Decimal(dto.monthlyIncome),
       }),
-      ...(dto.economicActivity !== undefined && { economicActivity: dto.economicActivity }),
+      ...(dto.economicActivity !== undefined && {
+        economicActivity: dto.economicActivity,
+      }),
       ...(dto.workAddress !== undefined && { workAddress: dto.workAddress }),
       ...(dto.emergencyContactName !== undefined && {
         emergencyContactName: dto.emergencyContactName,
@@ -509,13 +536,33 @@ export class ClientsService {
 
     const columns: ExportColumn[] = [
       { header: 'CÓDIGO', key: 'memberCode', width: 14, align: 'center' },
-      { header: 'TIPO IDENT.', key: 'identificationType', width: 12, align: 'center' },
-      { header: 'IDENTIFICACIÓN', key: 'identificationNumber', width: 16, align: 'left' },
-      { header: 'APELLIDOS Y NOMBRES', key: 'fullName', width: 32, align: 'left' },
+      {
+        header: 'TIPO IDENT.',
+        key: 'identificationType',
+        width: 12,
+        align: 'center',
+      },
+      {
+        header: 'IDENTIFICACIÓN',
+        key: 'identificationNumber',
+        width: 16,
+        align: 'left',
+      },
+      {
+        header: 'APELLIDOS Y NOMBRES',
+        key: 'fullName',
+        width: 32,
+        align: 'left',
+      },
       { header: 'TELÉFONO', key: 'phone', width: 15, align: 'left' },
       { header: 'EMAIL', key: 'email', width: 25, align: 'left' },
       { header: 'ESTADO', key: 'status', width: 12, align: 'center' },
-      { header: 'FECHA REGISTRO', key: 'createdAt', width: 16, align: 'center' },
+      {
+        header: 'FECHA REGISTRO',
+        key: 'createdAt',
+        width: 16,
+        align: 'center',
+      },
     ];
 
     const data = clients.map((c) => ({
@@ -532,7 +579,11 @@ export class ClientsService {
     }));
 
     if (format === 'excel') {
-      return this.exportService.generateExcel(columns, data, 'Socios Registrados');
+      return this.exportService.generateExcel(
+        columns,
+        data,
+        'Socios Registrados',
+      );
     }
     return this.exportService.generatePdf(
       'Listado Oficial de Socios Registrados',

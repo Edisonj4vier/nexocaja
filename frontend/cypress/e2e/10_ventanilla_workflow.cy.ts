@@ -11,7 +11,7 @@ describe('10. Flujo Integral: Socio 360° -> Ventanilla (Depósito Automático)'
     cy.get('body').then(($body) => {
       if ($body.find('button:contains("Abrir Caja")').length > 0) {
         cy.contains('button', 'Abrir Caja').click({ force: true });
-        cy.get('input#openingBalance').clear({ force: true }).type('200.00', { force: true });
+        cy.get('input#openingBalance').clear({ force: true }).type('200.00', { delay: 30, force: true });
         cy.get('[role="dialog"] button').contains('Abrir Caja').click({ force: true });
         cy.contains('Caja Abierta', { timeout: 10000 }).should('be.visible');
       } else {
@@ -45,7 +45,7 @@ describe('10. Flujo Integral: Socio 360° -> Ventanilla (Depósito Automático)'
       cy.contains('Cuenta Titular:', { timeout: 8000 }).should('be.visible');
 
       // Ingresar monto
-      cy.get('input#amountInput').clear({ force: true }).type('15.00', { force: true });
+      cy.get('input#amountInput').clear({ force: true }).type('15.00', { delay: 30, force: true });
 
       // Confirmar depósito
       cy.get('[role="dialog"] button[type="submit"]').click({ force: true });
@@ -56,7 +56,7 @@ describe('10. Flujo Integral: Socio 360° -> Ventanilla (Depósito Automático)'
       cy.contains('button', 'Cerrar').click({ force: true });
       cy.get('[role="dialog"]', { timeout: 8000 }).should('not.exist');
       cy.contains(accountNumber, { timeout: 10000 }).should('be.visible');
-      cy.contains('+$15.00').should('be.visible');
+      cy.contains('+$15.00').scrollIntoView().should('be.visible');
     });
   });
 });

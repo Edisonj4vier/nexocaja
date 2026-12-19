@@ -9,7 +9,7 @@ describe('ClientsTable component', () => {
     {
       id: 'c-1',
       memberCode: 'SOC-000001',
-      personType: 'NATURAL' as any,
+      personType: 'NATURAL',
       identificationType: 'CEDULA',
       identificationNumber: '1712345678',
       firstName: 'Edison',
@@ -21,7 +21,7 @@ describe('ClientsTable component', () => {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       accounts: [],
-    } as any,
+    } as unknown as Client,
   ];
 
   it('renders clients table with rows and correct data', () => {
