@@ -55,7 +55,7 @@ async function main() {
   const products = [
     {
       code: 'AH-BASICA',
-      name: 'Cuenta de Ahorros Básica',
+      name: 'Ahorro Capital de Trabajo',
       type: ProductType.SAVINGS,
       interestRate: 2.5,
       interestPeriodicity: 'MENSUAL',
