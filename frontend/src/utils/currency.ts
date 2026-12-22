@@ -46,7 +46,12 @@ function normalizeRawCurrencyString(raw: string): string {
 }
 
 function addThousandsCommas(integerPart: string): string {
-  return integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  if (integerPart.length <= 3) return integerPart;
+  const chunks: string[] = [];
+  for (let i = integerPart.length; i > 0; i -= 3) {
+    chunks.push(integerPart.slice(Math.max(0, i - 3), i));
+  }
+  return chunks.reverse().join(',');
 }
 
 /**

@@ -2,7 +2,7 @@ import * as React from "react";
 import { Input } from "./input";
 import { cn } from "@/lib/utils";
 
-export interface UppercaseInputProps extends React.ComponentProps<"input"> {}
+export type UppercaseInputProps = React.ComponentProps<"input">;
 
 export const UppercaseInput = React.forwardRef<HTMLInputElement, UppercaseInputProps>(
   ({ onChange, className, ...props }, ref) => {

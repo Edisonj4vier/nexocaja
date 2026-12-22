@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import type { Account, TransactionVoucher } from '@/types';
 import {
   Dialog,
@@ -19,7 +19,7 @@ interface TransactionFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   type: 'deposit' | 'withdrawal';
-  onSubmit: (data: { accountId: string; amount: number; observations?: string }) => Promise<any>;
+  onSubmit: (data: { accountId: string; amount: number; observations?: string }) => Promise<unknown>;
   isLoading: boolean;
   initialAccountNumber?: string;
 }
@@ -42,8 +42,7 @@ export function TransactionFormDialog({
   const [isVoucherOpen, setIsVoucherOpen] = useState(false);
 
 
-  const searchAccount = async (targetAccountNum?: string) => {
-    const term = (targetAccountNum !== undefined ? targetAccountNum : accountSearch).trim();
+  const fetchAccountByNumber = useCallback(async (term: string) => {
     if (!term) {
       setSearchError('Por favor ingresa un número de cuenta');
       return;
@@ -92,6 +91,11 @@ export function TransactionFormDialog({
     } finally {
       setIsSearching(false);
     }
+  }, [type]);
+
+  const searchAccount = (targetAccountNum?: string) => {
+    const term = (targetAccountNum !== undefined ? targetAccountNum : accountSearch).trim();
+    void fetchAccountByNumber(term);
   };
 
   useEffect(() => {
@@ -105,17 +109,17 @@ export function TransactionFormDialog({
       setIsSearching(false);
 
       if (initial) {
-        searchAccount(initial);
+        void fetchAccountByNumber(initial.trim());
       }
     }
-  }, [open, initialAccountNumber]);
+  }, [open, initialAccountNumber, fetchAccountByNumber]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!foundAccount) return;
 
-    const parsedAmount = parseFloat(amount);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) return;
+    const parsedAmount = Number.parseFloat(amount);
+    if (Number.isNaN(parsedAmount) || parsedAmount <= 0) return;
 
     if (type === 'withdrawal' && parsedAmount > Number(foundAccount.balance)) {
       setSearchError(`Saldo insuficiente. El saldo disponible es $${Number(foundAccount.balance).toFixed(2)}`);
@@ -133,7 +137,7 @@ export function TransactionFormDialog({
     const result = await onSubmit(payload);
     if (result) {
       onOpenChange(false);
-      if (typeof result === 'object' && result.documentNumber) {
+      if (typeof result === 'object' && result !== null && 'documentNumber' in result && (result as TransactionVoucher).documentNumber) {
         setEmittedVoucher(result as TransactionVoucher);
         setIsVoucherOpen(true);
       }
@@ -141,8 +145,8 @@ export function TransactionFormDialog({
   };
 
   const isDeposit = type === 'deposit';
-  const parsedAmount = parseFloat(amount);
-  const isInsufficient = !isDeposit && foundAccount && !isNaN(parsedAmount) && parsedAmount > Number(foundAccount.balance);
+  const parsedAmount = Number.parseFloat(amount);
+  const isInsufficient = !isDeposit && foundAccount && !Number.isNaN(parsedAmount) && parsedAmount > Number(foundAccount.balance);
 
   return (
     <>
@@ -176,7 +180,7 @@ export function TransactionFormDialog({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    searchAccount();
+                    void searchAccount();
                   }
                 }}
                 disabled={isSearching}
@@ -268,7 +272,7 @@ export function TransactionFormDialog({
             </Button>
             <Button
               type="submit"
-              disabled={!foundAccount || !amount || parseFloat(amount) <= 0 || isInsufficient || isLoading}
+              disabled={!foundAccount || !amount || Number.parseFloat(amount) <= 0 || isInsufficient || isLoading}
               className={isDeposit ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
               variant={isDeposit ? 'default' : 'destructive'}
             >

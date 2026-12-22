@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import api from '@/lib/axios';
+import { getApiErrorMessage } from '@/lib/utils';
 import type { FinancialProduct } from '@/types';
 
 export function useFinancialProducts() {
@@ -20,11 +21,8 @@ export function useFinancialProducts() {
       } else {
         setProducts([]);
       }
-    } catch (err: any) {
-      setError(
-        err.response?.data?.message ||
-          'Error al cargar productos financieros',
-      );
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Error al cargar productos financieros'));
     } finally {
       setIsLoading(false);
     }

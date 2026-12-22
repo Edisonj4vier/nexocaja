@@ -22,6 +22,7 @@ describe('5. Caja Registradora', () => {
       if ($body.text().includes('No hay una caja abierta')) {
         cy.contains('button', 'Abrir Caja').click({ force: true });
         cy.get('input#openingBalance').clear({ force: true }).type('500.00', {
+          delay: 30,
           force: true,
         });
         cy.get('input#openObservations').type('Apertura Cypress E2E', {

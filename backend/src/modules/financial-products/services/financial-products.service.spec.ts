@@ -124,9 +124,9 @@ describe('FinancialProductsService', () => {
     it('should throw ConflictException if product code already exists', async () => {
       prisma.financialProduct.findUnique.mockResolvedValue(mockProduct);
 
-      await expect(service.create({ ...createDto, code: 'AH-BASICA' })).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(
+        service.create({ ...createDto, code: 'AH-BASICA' }),
+      ).rejects.toThrow(ConflictException);
     });
   });
 });

@@ -72,7 +72,7 @@ describe('3. Padrón de Socios y Ficha 360°', () => {
   it('3.4 — Navegar al Expediente Integral 360° del socio', () => {
     cy.get('input[placeholder*="Buscar"]').clear().type(testId);
     cy.contains('tr', testId, { timeout: 8000 }).within(() => {
-      cy.get('button').click({ force: true });
+      cy.contains('button', 'Abrir menú').click({ force: true });
     });
     cy.contains('[role="menuitem"]', 'Ver Ficha 360°').click({ force: true });
 
@@ -93,7 +93,7 @@ describe('3. Padrón de Socios y Ficha 360°', () => {
     cy.get('[role="dialog"] input[name="identificationNumber"]').should('have.value', '1752466951');
 
     // Debe mostrar la insignia verde de cédula válida y provincia
-    cy.contains('Cédula válida').should('be.visible');
+    cy.contains(/c[eé]dula válida/i).should('be.visible');
     cy.contains('Pichincha').should('be.visible');
 
     // 2. Probar con cédula con dígito verificador inválido

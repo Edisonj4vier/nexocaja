@@ -58,9 +58,10 @@ export function AccountsTable({
       accessorKey: 'accountNumber',
       header: 'Nro. Cuenta',
       cell: ({ row }) => (
-        <div
+        <button
+          type="button"
           onClick={() => navigate(`/app/accounts/${row.original.id}`)}
-          className="cursor-pointer group inline-block"
+          className="cursor-pointer group inline-block text-left"
         >
           <div className="flex items-center gap-1">
             <span className="font-mono font-bold text-xs text-slate-800 dark:text-zinc-100 group-hover:text-emerald-600 transition-colors">
@@ -74,7 +75,7 @@ export function AccountsTable({
           >
             {row.original.product?.name || 'Sin producto'}
           </Badge>
-        </div>
+        </button>
       ),
     },
     {
@@ -85,9 +86,10 @@ export function AccountsTable({
         if (!client) return '-';
         const initials = `${client.lastName?.[0] || 'S'}${client.firstName?.[0] || 'C'}`.toUpperCase();
         return (
-          <div
+          <button
+            type="button"
             onClick={() => client.id && navigate(`/app/clients/${client.id}`)}
-            className="flex items-center gap-2.5 cursor-pointer group"
+            className="flex items-center gap-2.5 cursor-pointer group text-left"
           >
             <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center border border-slate-200 group-hover:border-emerald-300 flex-shrink-0">
               {initials}
@@ -101,7 +103,7 @@ export function AccountsTable({
                 {client.memberCode ? `• ${client.memberCode}` : ''}
               </span>
             </div>
-          </div>
+          </button>
         );
       },
     },

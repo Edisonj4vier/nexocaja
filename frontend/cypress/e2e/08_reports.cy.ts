@@ -10,10 +10,16 @@ describe('8. Centro de Reportes', () => {
     cy.contains('button', 'Clientes').should('be.visible');
     cy.contains('button', 'Cuentas').should('be.visible');
     cy.contains('button', 'Cajas').should('be.visible');
+    cy.contains('button', 'Cartera Préstamos').should('be.visible');
+    cy.contains('button', 'Morosidad').should('be.visible');
   });
 
   it('8.2 — Cambiar de tipo de reporte y previsualizar', () => {
     cy.contains('button', 'Clientes').click({ force: true });
+    cy.contains('button', 'Consultar').click({ force: true });
+    cy.contains('Vista Previa del Reporte').should('be.visible');
+
+    cy.contains('button', 'Cartera Préstamos').click({ force: true });
     cy.contains('button', 'Consultar').click({ force: true });
     cy.contains('Vista Previa del Reporte').should('be.visible');
   });

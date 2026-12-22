@@ -35,8 +35,8 @@ export default function CashRegisterPage() {
   }, [fetchCurrent]);
 
   const handleOpen = async () => {
-    const balance = parseFloat(openingBalance);
-    if (isNaN(balance) || balance < 0) return;
+    const balance = Number.parseFloat(openingBalance);
+    if (Number.isNaN(balance) || balance < 0) return;
     const success = await openRegister(balance, openObservations || undefined);
     if (success) {
       setIsOpenDialogOpen(false);

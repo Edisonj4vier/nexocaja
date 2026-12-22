@@ -52,9 +52,13 @@ describe('Ecuadorian ID Validator (Backend)', () => {
   describe('validateIdentification', () => {
     it('enruta según tipo de documento', () => {
       expect(validateIdentification('Cédula', '1752466951').isValid).toBe(true);
-      expect(validateIdentification('Cédula', '1752466959').isValid).toBe(false);
+      expect(validateIdentification('Cédula', '1752466959').isValid).toBe(
+        false,
+      );
       expect(validateIdentification('RUC', '1752466951001').isValid).toBe(true);
-      expect(validateIdentification('Pasaporte', 'A1234567').isValid).toBe(true);
+      expect(validateIdentification('Pasaporte', 'A1234567').isValid).toBe(
+        true,
+      );
     });
   });
 });

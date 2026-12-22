@@ -52,7 +52,8 @@ export class MovementsController {
   async exportExcel(@Query() query: QueryMovementDto, @Res() res: Response) {
     const buffer = await this.movementsService.export(query, 'excel');
     res.set({
-      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': 'attachment; filename=movimientos.xlsx',
       'Content-Length': buffer.length,
     });

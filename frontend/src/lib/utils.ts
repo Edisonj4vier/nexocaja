@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import axios from "axios"
 import type { User } from "@/types"
 
 export function cn(...inputs: ClassValue[]) {
@@ -48,6 +49,18 @@ export function getMovementTypeMeta(type: string): {
     default:
       return { label: 'Retiro', isCredit: false, sign: '-' };
   }
+}
+
+export function getApiErrorMessage(err: unknown, fallback: string): string {
+  if (axios.isAxiosError(err)) {
+    const message = (err.response?.data as { message?: string | string[] } | undefined)?.message;
+    if (Array.isArray(message)) return message.join(', ');
+    if (typeof message === 'string' && message.trim()) return message;
+  }
+  if (err instanceof Error && err.message.trim()) {
+    return err.message;
+  }
+  return fallback;
 }
 
 export { printPdf } from './print-pdf';

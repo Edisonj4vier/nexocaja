@@ -60,7 +60,7 @@ export function DateFilterInput({
   const [viewYear, setViewYear] = useState<number>(() => {
     if (value) {
       const parts = value.split('-');
-      if (parts[0]) return parseInt(parts[0], 10);
+      if (parts[0]) return Number.parseInt(parts[0], 10);
     }
     return new Date().getFullYear();
   });
@@ -68,7 +68,7 @@ export function DateFilterInput({
   const [viewMonth, setViewMonth] = useState<number>(() => {
     if (value) {
       const parts = value.split('-');
-      if (parts[1]) return parseInt(parts[1], 10) - 1;
+      if (parts[1]) return Number.parseInt(parts[1], 10) - 1;
     }
     return new Date().getMonth();
   });
@@ -79,8 +79,8 @@ export function DateFilterInput({
     if (value) {
       const parts = value.split('-');
       if (parts.length === 3) {
-        setViewYear(parseInt(parts[0], 10));
-        setViewMonth(parseInt(parts[1], 10) - 1);
+        setViewYear(Number.parseInt(parts[0], 10));
+        setViewMonth(Number.parseInt(parts[1], 10) - 1);
       }
     }
   }, [value]);
@@ -123,8 +123,8 @@ export function DateFilterInput({
       if (iso) {
         onChange(iso);
         const parts = iso.split('-');
-        setViewYear(parseInt(parts[0], 10));
-        setViewMonth(parseInt(parts[1], 10) - 1);
+        setViewYear(Number.parseInt(parts[0], 10));
+        setViewMonth(Number.parseInt(parts[1], 10) - 1);
       }
     }
   };

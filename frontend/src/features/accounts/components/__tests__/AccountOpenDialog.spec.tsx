@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AccountOpenDialog } from '../AccountOpenDialog';
 import api from '@/lib/axios';
+import type { Client } from '@/types';
 
 vi.mock('@/lib/axios', () => ({
   default: {
@@ -48,7 +49,7 @@ describe('AccountOpenDialog component', () => {
     identificationType: 'CEDULA',
     identificationNumber: '1752466951',
     status: 'ACTIVE',
-  } as any;
+  } as unknown as Client;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -98,7 +99,7 @@ describe('AccountOpenDialog component', () => {
   });
 
   it('navigates to step 3, enforces $0.00 opening notice, manages beneficiaries accurately, and omits openingAmount from POST payload', async () => {
-    (api.post as any).mockResolvedValueOnce({
+    vi.mocked(api.post).mockResolvedValueOnce({
       data: { id: 'acc-new', accountNumber: '210100000099' },
     });
     const onOpenChange = vi.fn();
@@ -157,7 +158,7 @@ describe('AccountOpenDialog component', () => {
       );
     });
 
-    const sentPayload = (api.post as any).mock.calls[0][1];
+    const sentPayload = vi.mocked(api.post).mock.calls[0][1] as { beneficiaries?: unknown[] };
     expect(sentPayload).not.toHaveProperty('openingAmount');
     expect(sentPayload.beneficiaries).toHaveLength(2);
     expect(onSuccess).toHaveBeenCalled();

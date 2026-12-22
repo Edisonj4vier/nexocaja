@@ -1,4 +1,8 @@
-import { startOfEcuadorDay, endOfEcuadorDay, formatEcuadorDateYMD } from './date.util';
+import {
+  startOfEcuadorDay,
+  endOfEcuadorDay,
+  formatEcuadorDateYMD,
+} from './date.util';
 
 describe('date.util (Ecuador Timezone)', () => {
   it('should compute exact start of Ecuador day (05:00:00.000 UTC)', () => {
@@ -14,7 +18,7 @@ describe('date.util (Ecuador Timezone)', () => {
   it('should include 8:00 PM (20:00) Ecuador transactions in today query range', () => {
     const start = startOfEcuadorDay('2026-10-21');
     const end = endOfEcuadorDay('2026-10-21');
-    
+
     // 20:00 Ecuador time on Oct 21 = 01:00 UTC on Oct 22
     const eveningTx = new Date('2026-10-22T01:00:00.000Z');
     expect(eveningTx.getTime()).toBeGreaterThanOrEqual(start.getTime());

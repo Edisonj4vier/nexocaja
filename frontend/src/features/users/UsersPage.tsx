@@ -72,7 +72,7 @@ export default function UsersPage() {
     }
   };
 
-  const handleFormSubmit = async (data: any) => {
+  const handleFormSubmit = async (data: Record<string, unknown>) => {
     if (selectedUser) {
       await updateUser(selectedUser.id, data);
     } else {

@@ -10,7 +10,10 @@ import { UpdateUserDto } from '../dto/update-user.dto';
 import { QueryUserDto } from '../dto/query-user.dto';
 import * as bcrypt from 'bcrypt';
 import { Prisma, UserStatus } from '@prisma/client';
-import { startOfEcuadorDay, endOfEcuadorDay } from '../../../common/utils/date.util';
+import {
+  startOfEcuadorDay,
+  endOfEcuadorDay,
+} from '../../../common/utils/date.util';
 
 @Injectable()
 export class UsersService {
@@ -47,7 +50,15 @@ export class UsersService {
   }
 
   async findAll(query: QueryUserDto) {
-    const { page = 1, limit = 10, status, roleId, search, startDate, endDate } = query;
+    const {
+      page = 1,
+      limit = 10,
+      status,
+      roleId,
+      search,
+      startDate,
+      endDate,
+    } = query;
     const skip = (page - 1) * limit;
 
     const where: Prisma.UserWhereInput = {
@@ -195,7 +206,9 @@ export class UsersService {
       email: u.email,
       role: u.role.name,
       status: formatUserStatus(u.status),
-      createdAt: u.createdAt.toLocaleString('es-EC', { timeZone: 'America/Guayaquil' }),
+      createdAt: u.createdAt.toLocaleString('es-EC', {
+        timeZone: 'America/Guayaquil',
+      }),
     }));
 
     const columns: ExportColumn[] = [
@@ -203,13 +216,26 @@ export class UsersService {
       { header: 'Email', key: 'email', width: 28, align: 'left' },
       { header: 'Rol', key: 'role', width: 14, align: 'center' },
       { header: 'Estado', key: 'status', width: 14, align: 'center' },
-      { header: 'Fecha Creación', key: 'createdAt', width: 18, align: 'center' },
+      {
+        header: 'Fecha Creación',
+        key: 'createdAt',
+        width: 18,
+        align: 'center',
+      },
     ];
 
     if (format === 'excel') {
-      return this.exportService.generateExcel(columns, data, 'Usuarios del Sistema');
+      return this.exportService.generateExcel(
+        columns,
+        data,
+        'Usuarios del Sistema',
+      );
     } else {
-      return this.exportService.generatePdf('Reporte de Usuarios', columns, data);
+      return this.exportService.generatePdf(
+        'Reporte de Usuarios',
+        columns,
+        data,
+      );
     }
   }
 }

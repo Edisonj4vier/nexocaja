@@ -45,7 +45,7 @@ export interface AmortizationPdfPayload {
 export class ExportService {
   async generateExcel(
     columns: ExportColumn[],
-    data: any[],
+    data: Record<string, unknown>[],
     sheetTitle = 'Exportación',
   ): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
@@ -57,14 +57,24 @@ export class ExportService {
     worksheet.mergeCells(1, 1, 1, columns.length);
     const titleCell = worksheet.getCell(1, 1);
     titleCell.value = 'NexoCaja - Sistema de Caja Comunitaria';
-    titleCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FF059669' } };
+    titleCell.font = {
+      name: 'Calibri',
+      size: 13,
+      bold: true,
+      color: { argb: 'FF059669' },
+    };
     worksheet.getRow(1).height = 22;
 
     // Subtitle & Date Row
     worksheet.mergeCells(2, 1, 2, columns.length);
     const subCell = worksheet.getCell(2, 1);
     subCell.value = `${sheetTitle}  |  Generado: ${new Date().toLocaleString('es-EC', { timeZone: 'America/Guayaquil' })}`;
-    subCell.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: 'FF64748B' } };
+    subCell.font = {
+      name: 'Calibri',
+      size: 9.5,
+      italic: true,
+      color: { argb: 'FF64748B' },
+    };
     worksheet.getRow(2).height = 17;
 
     // Blank spacer row
@@ -75,7 +85,12 @@ export class ExportService {
     const headerRow = worksheet.addRow(columns.map((c) => c.header));
     headerRow.height = 22;
     headerRow.eachCell((cell, colIndex) => {
-      cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.font = {
+        name: 'Calibri',
+        size: 10,
+        bold: true,
+        color: { argb: 'FFFFFFFF' },
+      };
       cell.fill = {
         type: 'pattern',
         pattern: 'solid',
@@ -125,7 +140,13 @@ export class ExportService {
       const colLetter = worksheet.getColumn(idx + 1);
       let maxLen = col.header.length;
       data.forEach((row) => {
-        const val = String(row[col.key] ?? '');
+        const raw = row[col.key];
+        const val =
+          typeof raw === 'string' ||
+          typeof raw === 'number' ||
+          typeof raw === 'boolean'
+            ? String(raw)
+            : '';
         if (val.length > maxLen) maxLen = val.length;
       });
       colLetter.width = Math.min(42, Math.max(12, maxLen + 3));
@@ -138,7 +159,7 @@ export class ExportService {
   async generatePdf(
     title: string,
     columns: ExportColumn[],
-    data: any[],
+    data: Record<string, unknown>[],
   ): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({
@@ -154,7 +175,7 @@ export class ExportService {
       });
       const buffers: Buffer[] = [];
 
-      doc.on('data', buffers.push.bind(buffers));
+      doc.on('data', (chunk: Buffer) => buffers.push(chunk));
       doc.on('end', () => {
         resolve(Buffer.concat(buffers));
       });
@@ -167,9 +188,10 @@ export class ExportService {
       // Proportional column widths
       let cx = margin;
       const computedCols = columns.map((col, idx) => {
-        const w = idx === columns.length - 1
-          ? (margin + printableWidth) - cx
-          : Math.floor(((col.width || 20) / totalWeight) * printableWidth);
+        const w =
+          idx === columns.length - 1
+            ? margin + printableWidth - cx
+            : Math.floor(((col.width || 20) / totalWeight) * printableWidth);
         const colObj = { ...col, computedWidth: w, x: cx };
         cx += w;
         return colObj;
@@ -202,7 +224,13 @@ export class ExportService {
         // Dynamic row height
         let maxTextHeight = 11;
         computedCols.forEach((col) => {
-          const text = String(row[col.key] ?? '');
+          const raw = row[col.key];
+          const text =
+            typeof raw === 'string' ||
+            typeof raw === 'number' ||
+            typeof raw === 'boolean'
+              ? String(raw)
+              : '';
           const h = doc.heightOfString(text, { width: col.computedWidth - 8 });
           if (h > maxTextHeight) maxTextHeight = h;
         });
@@ -222,11 +250,21 @@ export class ExportService {
         }
 
         // Row bottom border
-        doc.moveTo(margin, currentY + rowHeight).lineTo(margin + printableWidth, currentY + rowHeight).lineWidth(0.5).stroke('#E2E8F0');
+        doc
+          .moveTo(margin, currentY + rowHeight)
+          .lineTo(margin + printableWidth, currentY + rowHeight)
+          .lineWidth(0.5)
+          .stroke('#E2E8F0');
 
         doc.fillColor('#0F172A').font('Helvetica').fontSize(8);
         computedCols.forEach((col) => {
-          const text = String(row[col.key] ?? '');
+          const raw = row[col.key];
+          const text =
+            typeof raw === 'string' ||
+            typeof raw === 'number' ||
+            typeof raw === 'boolean'
+              ? String(raw)
+              : '';
           doc.text(text, col.x + 4, currentY + 3, {
             width: col.computedWidth - 8,
             align: col.align || 'left',
@@ -292,7 +330,7 @@ export class ExportService {
       });
       const buffers: Buffer[] = [];
 
-      doc.on('data', buffers.push.bind(buffers));
+      doc.on('data', (chunk: Buffer) => buffers.push(chunk));
       doc.on('end', () => resolve(Buffer.concat(buffers)));
       doc.on('error', reject);
 
@@ -305,64 +343,138 @@ export class ExportService {
       doc.fillColor('#0F172A').fontSize(15).font('Helvetica-Bold');
       doc.text('COOP. NEXOCAJA LTDA.', margin, 24);
       doc.fontSize(8.5).font('Helvetica').fillColor('#059669');
-      doc.text('CAJA DE AHORRO Y CRÉDITO COMUNITARIA: Generando confianza y desarrollo', margin, 42);
+      doc.text(
+        'CAJA DE AHORRO Y CRÉDITO COMUNITARIA: Generando confianza y desarrollo',
+        margin,
+        42,
+      );
 
       // Boxed Title "ESTADO DE CUENTA"
       const titleBoxWidth = 160;
       const titleBoxHeight = 26;
       const titleBoxX = (pageWidth - titleBoxWidth) / 2;
-      doc.roundedRect(titleBoxX, 60, titleBoxWidth, titleBoxHeight, 4).lineWidth(1.5).stroke('#059669');
+      doc
+        .roundedRect(titleBoxX, 60, titleBoxWidth, titleBoxHeight, 4)
+        .lineWidth(1.5)
+        .stroke('#059669');
       doc.fillColor('#0F172A').fontSize(12).font('Helvetica-Bold');
-      doc.text('ESTADO DE CUENTA', titleBoxX, 68, { width: titleBoxWidth, align: 'center' });
+      doc.text('ESTADO DE CUENTA', titleBoxX, 68, {
+        width: titleBoxWidth,
+        align: 'center',
+      });
 
       const topBoxesY = 96;
       const colWidth = (contentWidth - 12) / 2; // ~261.6
       const boxHeight = 100;
 
       // Left Box: Socio & Cuenta
-      doc.roundedRect(margin, topBoxesY, colWidth, boxHeight, 5).lineWidth(0.8).stroke('#CBD5E1');
+      doc
+        .roundedRect(margin, topBoxesY, colWidth, boxHeight, 5)
+        .lineWidth(0.8)
+        .stroke('#CBD5E1');
       doc.fillColor('#0F172A').fontSize(8).font('Helvetica-Bold');
       doc.text('INFORMACIÓN DE LA CUENTA', margin + 10, topBoxesY + 8);
-      doc.moveTo(margin + 10, topBoxesY + 20).lineTo(margin + colWidth - 10, topBoxesY + 20).lineWidth(0.5).stroke('#E2E8F0');
+      doc
+        .moveTo(margin + 10, topBoxesY + 20)
+        .lineTo(margin + colWidth - 10, topBoxesY + 20)
+        .lineWidth(0.5)
+        .stroke('#E2E8F0');
 
       doc.fontSize(7.5).font('Helvetica').fillColor('#475569');
       const leftDetails = [
         { label: 'Socio:', val: statement.client.fullName },
-        { label: 'Identificación:', val: statement.client.identificationNumber },
+        {
+          label: 'Identificación:',
+          val: statement.client.identificationNumber,
+        },
         { label: 'N° Cuenta:', val: statement.account.accountNumber },
         { label: 'Producto:', val: statement.account.productName || 'AHORROS' },
         { label: 'Teléfono:', val: statement.client.phone || 'S/N' },
-        { label: 'Dirección:', val: statement.client.address || 'No registrada' },
+        {
+          label: 'Dirección:',
+          val: statement.client.address || 'No registrada',
+        },
       ];
 
       let ly = topBoxesY + 24;
       leftDetails.forEach((item) => {
-        doc.font('Helvetica-Bold').fillColor('#334155').text(item.label, margin + 10, ly, { width: 75 });
-        doc.font('Helvetica').fillColor('#0F172A').text(item.val, margin + 85, ly, { width: colWidth - 95, ellipsis: true });
+        doc
+          .font('Helvetica-Bold')
+          .fillColor('#334155')
+          .text(item.label, margin + 10, ly, { width: 75 });
+        doc
+          .font('Helvetica')
+          .fillColor('#0F172A')
+          .text(item.val, margin + 85, ly, {
+            width: colWidth - 95,
+            ellipsis: true,
+          });
         ly += 12;
       });
 
       // Right Box: Conciliación
       const rightBoxX = margin + colWidth + 12;
-      doc.roundedRect(rightBoxX, topBoxesY, colWidth, boxHeight, 5).lineWidth(0.8).stroke('#CBD5E1');
+      doc
+        .roundedRect(rightBoxX, topBoxesY, colWidth, boxHeight, 5)
+        .lineWidth(0.8)
+        .stroke('#CBD5E1');
       doc.fillColor('#0F172A').fontSize(8).font('Helvetica-Bold');
       doc.text('CONCILIACIÓN Y CORTE', rightBoxX + 10, topBoxesY + 8);
-      doc.font('Helvetica').fontSize(7).fillColor('#64748B').text(`Periodo: ${statement.period.startDate} al ${statement.period.endDate}`, rightBoxX + 120, topBoxesY + 9, { align: 'right', width: colWidth - 130 });
-      doc.moveTo(rightBoxX + 10, topBoxesY + 20).lineTo(rightBoxX + colWidth - 10, topBoxesY + 20).lineWidth(0.5).stroke('#E2E8F0');
+      doc
+        .font('Helvetica')
+        .fontSize(7)
+        .fillColor('#64748B')
+        .text(
+          `Periodo: ${statement.period.startDate} al ${statement.period.endDate}`,
+          rightBoxX + 120,
+          topBoxesY + 9,
+          { align: 'right', width: colWidth - 130 },
+        );
+      doc
+        .moveTo(rightBoxX + 10, topBoxesY + 20)
+        .lineTo(rightBoxX + colWidth - 10, topBoxesY + 20)
+        .lineWidth(0.5)
+        .stroke('#E2E8F0');
 
       const concDetails = [
-        { label: 'SALDO ANTERIOR:', val: `$ ${Number(statement.conciliation.saldoAnterior).toFixed(2)}`, color: '#334155' },
-        { label: '(+) CRÉDITOS:', val: `$ ${Number(statement.conciliation.totalCreditos).toFixed(2)}`, color: '#059669' },
-        { label: '(-) DÉBITOS:', val: `$ ${Number(statement.conciliation.totalDebitos).toFixed(2)}`, color: '#DC2626' },
-        { label: '(=) SALDO ACTUAL:', val: `$ ${Number(statement.conciliation.saldoActual).toFixed(2)}`, color: '#0F172A', bold: true },
+        {
+          label: 'SALDO ANTERIOR:',
+          val: `$ ${Number(statement.conciliation.saldoAnterior).toFixed(2)}`,
+          color: '#334155',
+        },
+        {
+          label: '(+) CRÉDITOS:',
+          val: `$ ${Number(statement.conciliation.totalCreditos).toFixed(2)}`,
+          color: '#059669',
+        },
+        {
+          label: '(-) DÉBITOS:',
+          val: `$ ${Number(statement.conciliation.totalDebitos).toFixed(2)}`,
+          color: '#DC2626',
+        },
+        {
+          label: '(=) SALDO ACTUAL:',
+          val: `$ ${Number(statement.conciliation.saldoActual).toFixed(2)}`,
+          color: '#0F172A',
+          bold: true,
+        },
       ];
 
       let ry = topBoxesY + 25;
       concDetails.forEach((item) => {
-        doc.font(item.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(item.bold ? 8.5 : 7.5).fillColor('#475569');
+        doc
+          .font(item.bold ? 'Helvetica-Bold' : 'Helvetica')
+          .fontSize(item.bold ? 8.5 : 7.5)
+          .fillColor('#475569');
         doc.text(item.label, rightBoxX + 10, ry, { width: 120 });
-        doc.font(item.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(item.bold ? 8.5 : 7.5).fillColor(item.color);
-        doc.text(item.val, rightBoxX + 130, ry, { width: colWidth - 140, align: 'right' });
+        doc
+          .font(item.bold ? 'Helvetica-Bold' : 'Helvetica')
+          .fontSize(item.bold ? 8.5 : 7.5)
+          .fillColor(item.color);
+        doc.text(item.val, rightBoxX + 130, ry, {
+          width: colWidth - 140,
+          align: 'right',
+        });
         ry += 15;
       });
 
@@ -375,24 +487,42 @@ export class ExportService {
       doc.save();
       const sx = margin + 15;
       const sy = bannerY + 5;
-      doc.moveTo(sx - 5.5, sy)
-         .lineTo(sx + 5.5, sy)
-         .lineTo(sx + 5.5, sy + 4)
-         .quadraticCurveTo(sx + 5.5, sy + 9.5, sx, sy + 12)
-         .quadraticCurveTo(sx - 5.5, sy + 9.5, sx - 5.5, sy + 4)
-         .closePath()
-         .fillColor('#059669')
-         .fill();
+      doc
+        .moveTo(sx - 5.5, sy)
+        .lineTo(sx + 5.5, sy)
+        .lineTo(sx + 5.5, sy + 4)
+        .quadraticCurveTo(sx + 5.5, sy + 9.5, sx, sy + 12)
+        .quadraticCurveTo(sx - 5.5, sy + 9.5, sx - 5.5, sy + 4)
+        .closePath()
+        .fillColor('#059669')
+        .fill();
 
       // Checkmark inside shield
-      doc.lineWidth(1.2).strokeColor('#FFFFFF').lineCap('round').lineJoin('round');
-      doc.moveTo(sx - 2.8, sy + 5.5).lineTo(sx - 0.6, sy + 8).lineTo(sx + 3, sy + 3.8).stroke();
+      doc
+        .lineWidth(1.2)
+        .strokeColor('#FFFFFF')
+        .lineCap('round')
+        .lineJoin('round');
+      doc
+        .moveTo(sx - 2.8, sy + 5.5)
+        .lineTo(sx - 0.6, sy + 8)
+        .lineTo(sx + 3, sy + 3.8)
+        .stroke();
       doc.restore();
 
       doc.fillColor('#059669').fontSize(7.5).font('Helvetica-Bold');
-      doc.text('PRODUCTO PROTEGIDO POR EL FONDO DE RESGUARDO COMUNITARIO NEXOCAJA', margin + 28, bannerY + 7);
+      doc.text(
+        'PRODUCTO PROTEGIDO POR EL FONDO DE RESGUARDO COMUNITARIO NEXOCAJA',
+        margin + 28,
+        bannerY + 7,
+      );
       doc.fillColor('#64748B').fontSize(7).font('Helvetica');
-      doc.text('Verificación oficial de transacciones en línea', margin + contentWidth - 185, bannerY + 7, { align: 'right', width: 175 });
+      doc.text(
+        'Verificación oficial de transacciones en línea',
+        margin + contentWidth - 185,
+        bannerY + 7,
+        { align: 'right', width: 175 },
+      );
 
       let tableY = bannerY + 28;
       const columns = [
@@ -411,7 +541,10 @@ export class ExportService {
         doc.fillColor('#FFFFFF').fontSize(7.5).font('Helvetica-Bold');
         let cx = margin;
         columns.forEach((col) => {
-          doc.text(col.header, cx + 4, y + 5, { width: col.width - 8, align: col.align as any });
+          doc.text(col.header, cx + 4, y + 5, {
+            width: col.width - 8,
+            align: col.align as 'left' | 'right' | 'center' | 'justify',
+          });
           cx += col.width;
         });
       };
@@ -446,36 +579,67 @@ export class ExportService {
         cx += columns[1].width;
 
         // Transacción
-        doc.font('Helvetica-Bold').text(m.transaction, cx + 4, tableY + 4, { width: columns[2].width - 8, ellipsis: true });
+        doc.font('Helvetica-Bold').text(m.transaction, cx + 4, tableY + 4, {
+          width: columns[2].width - 8,
+          ellipsis: true,
+        });
         cx += columns[2].width;
 
         // Detalle
-        doc.font('Helvetica').fillColor('#64748B').text(m.detail || 'Ventanilla', cx + 4, tableY + 4, { width: columns[3].width - 8, ellipsis: true });
+        doc
+          .font('Helvetica')
+          .fillColor('#64748B')
+          .text(m.detail || 'Ventanilla', cx + 4, tableY + 4, {
+            width: columns[3].width - 8,
+            ellipsis: true,
+          });
         cx += columns[3].width;
 
         // Documento
-        doc.fillColor('#0F172A').font('Helvetica').text(m.document, cx + 4, tableY + 4, { width: columns[4].width - 8 });
+        doc
+          .fillColor('#0F172A')
+          .font('Helvetica')
+          .text(m.document, cx + 4, tableY + 4, {
+            width: columns[4].width - 8,
+          });
         cx += columns[4].width;
 
         // Débitos
         doc.fillColor(m.debit > 0 ? '#DC2626' : '#94A3B8');
-        doc.text(m.debit > 0 ? Number(m.debit).toFixed(2) : '0.00', cx + 4, tableY + 4, { width: columns[5].width - 8, align: 'right' });
+        doc.text(
+          m.debit > 0 ? Number(m.debit).toFixed(2) : '0.00',
+          cx + 4,
+          tableY + 4,
+          { width: columns[5].width - 8, align: 'right' },
+        );
         cx += columns[5].width;
 
         // Créditos
         doc.fillColor(m.credit > 0 ? '#059669' : '#94A3B8');
-        doc.text(m.credit > 0 ? Number(m.credit).toFixed(2) : '0.00', cx + 4, tableY + 4, { width: columns[6].width - 8, align: 'right' });
+        doc.text(
+          m.credit > 0 ? Number(m.credit).toFixed(2) : '0.00',
+          cx + 4,
+          tableY + 4,
+          { width: columns[6].width - 8, align: 'right' },
+        );
         cx += columns[6].width;
 
         // Saldo
         doc.font('Helvetica-Bold').fillColor('#0F172A');
-        doc.text(Number(m.balance).toFixed(2), cx + 4, tableY + 4, { width: columns[7].width - 8, align: 'right' });
+        doc.text(Number(m.balance).toFixed(2), cx + 4, tableY + 4, {
+          width: columns[7].width - 8,
+          align: 'right',
+        });
 
         tableY += 16;
       });
 
       // Bottom border of table
-      doc.moveTo(margin, tableY).lineTo(margin + contentWidth, tableY).lineWidth(0.5).stroke('#CBD5E1');
+      doc
+        .moveTo(margin, tableY)
+        .lineTo(margin + contentWidth, tableY)
+        .lineWidth(0.5)
+        .stroke('#CBD5E1');
 
       // Page numbers in footer
       this.renderPdfFooter(doc);
@@ -512,12 +676,13 @@ export class ExportService {
       });
       const buffers: Buffer[] = [];
 
-      doc.on('data', buffers.push.bind(buffers));
+      doc.on('data', (chunk: Buffer) => buffers.push(chunk));
       doc.on('end', () => resolve(Buffer.concat(buffers)));
       doc.on('error', reject);
 
       const width = 280;
-      const isCredit = voucher.type === 'DEPOSIT' || voucher.type === 'LOAN_DISBURSEMENT';
+      const isCredit =
+        voucher.type === 'DEPOSIT' || voucher.type === 'LOAN_DISBURSEMENT';
       const titleText =
         voucher.type === 'LOAN_DISBURSEMENT'
           ? '¡Desembolso acreditado!'
@@ -534,14 +699,25 @@ export class ExportService {
       doc.fillColor('#0F172A').fontSize(14).font('Helvetica-Bold');
       doc.text('NEXOCAJA', 0, 18, { align: 'center', width });
       doc.fillColor('#64748B').fontSize(7.5).font('Helvetica');
-      doc.text('Caja de Ahorro y Crédito Comunitaria', 0, 34, { align: 'center', width });
+      doc.text('Caja de Ahorro y Crédito Comunitaria', 0, 34, {
+        align: 'center',
+        width,
+      });
 
       // Circular Success Badge
       const circleY = 62;
       doc.circle(width / 2, circleY, 15).fill(isCredit ? '#059669' : '#E11D48');
       doc.save();
-      doc.lineWidth(2).strokeColor('#FFFFFF').lineCap('round').lineJoin('round');
-      doc.moveTo(width / 2 - 5, circleY).lineTo(width / 2 - 1, circleY + 4).lineTo(width / 2 + 5, circleY - 4).stroke();
+      doc
+        .lineWidth(2)
+        .strokeColor('#FFFFFF')
+        .lineCap('round')
+        .lineJoin('round');
+      doc
+        .moveTo(width / 2 - 5, circleY)
+        .lineTo(width / 2 - 1, circleY + 4)
+        .lineTo(width / 2 + 5, circleY - 4)
+        .stroke();
       doc.restore();
 
       // Title
@@ -549,40 +725,75 @@ export class ExportService {
       doc.text(titleText, 0, 84, { align: 'center', width });
 
       // Big Amount
-      doc.fillColor(isCredit ? '#059669' : '#E11D48').fontSize(22).font('Helvetica-Bold');
-      doc.text(`$${Number(voucher.amount).toFixed(2)}`, 0, 102, { align: 'center', width });
+      doc
+        .fillColor(isCredit ? '#059669' : '#E11D48')
+        .fontSize(22)
+        .font('Helvetica-Bold');
+      doc.text(`$${Number(voucher.amount).toFixed(2)}`, 0, 102, {
+        align: 'center',
+        width,
+      });
 
       // Socio & Date
       doc.fillColor('#334155').fontSize(9).font('Helvetica-Bold');
-      doc.text(`A: ${voucher.clientName}`, 20, 134, { align: 'center', width: width - 40 });
-      doc.fillColor('#64748B').fontSize(7.5).font('Helvetica');
-      const formattedDate = new Date(voucher.createdAt).toLocaleString('es-EC', {
-        timeZone: 'America/Guayaquil',
-        dateStyle: 'long',
-        timeStyle: 'short',
+      doc.text(`A: ${voucher.clientName}`, 20, 134, {
+        align: 'center',
+        width: width - 40,
       });
-      doc.text(`El ${formattedDate}`, 20, 148, { align: 'center', width: width - 40 });
+      doc.fillColor('#64748B').fontSize(7.5).font('Helvetica');
+      const formattedDate = new Date(voucher.createdAt).toLocaleString(
+        'es-EC',
+        {
+          timeZone: 'America/Guayaquil',
+          dateStyle: 'long',
+          timeStyle: 'short',
+        },
+      );
+      doc.text(`El ${formattedDate}`, 20, 148, {
+        align: 'center',
+        width: width - 40,
+      });
 
       // Dotted Separator
-      doc.moveTo(25, 168).lineTo(width - 25, 168).dash(3, { space: 3 }).stroke('#CBD5E1');
+      doc
+        .moveTo(25, 168)
+        .lineTo(width - 25, 168)
+        .dash(3, { space: 3 })
+        .stroke('#CBD5E1');
       doc.undash();
 
       // Transaction Details List (Pichincha / Produbanco style)
       const details = [
         { label: 'Cuenta:', val: voucher.accountNumber },
         { label: 'Tipo de producto:', val: voucher.productName || 'Ahorros' },
-        { label: 'Institución:', val: `NexoCaja - ${voucher.agency || 'Matriz'}` },
+        {
+          label: 'Institución:',
+          val: `NexoCaja - ${voucher.agency || 'Matriz'}`,
+        },
         { label: 'N. de comprobante:', val: voucher.documentNumber },
         { label: 'Operador / Cajero:', val: voucher.cashierName },
-        { label: 'Saldo anterior:', val: `$${Number(voucher.previousBalance).toFixed(2)}` },
-        { label: 'Saldo disponible:', val: `$${Number(voucher.newBalance).toFixed(2)}`, bold: true },
+        {
+          label: 'Saldo anterior:',
+          val: `$${Number(voucher.previousBalance).toFixed(2)}`,
+        },
+        {
+          label: 'Saldo disponible:',
+          val: `$${Number(voucher.newBalance).toFixed(2)}`,
+          bold: true,
+        },
       ];
 
       let dy = 180;
       details.forEach((item) => {
-        doc.font(item.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(7.5).fillColor('#64748B');
+        doc
+          .font(item.bold ? 'Helvetica-Bold' : 'Helvetica')
+          .fontSize(7.5)
+          .fillColor('#64748B');
         doc.text(item.label, 25, dy, { width: 100 });
-        doc.font(item.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(item.bold ? 8 : 7.5).fillColor('#0F172A');
+        doc
+          .font(item.bold ? 'Helvetica-Bold' : 'Helvetica')
+          .fontSize(item.bold ? 8 : 7.5)
+          .fillColor('#0F172A');
         doc.text(item.val, 125, dy, { width: width - 150, align: 'right' });
         dy += 16;
       });
@@ -590,26 +801,45 @@ export class ExportService {
       // Observations if any
       if (voucher.observations) {
         doc.font('Helvetica-Oblique').fontSize(7).fillColor('#64748B');
-        doc.text(`Nota: ${voucher.observations}`, 25, dy, { width: width - 50, align: 'center' });
+        doc.text(`Nota: ${voucher.observations}`, 25, dy, {
+          width: width - 50,
+          align: 'center',
+        });
         dy += 14;
       }
 
       // Verification QR note
-      doc.moveTo(25, dy + 6).lineTo(width - 25, dy + 6).dash(3, { space: 3 }).stroke('#CBD5E1');
+      doc
+        .moveTo(25, dy + 6)
+        .lineTo(width - 25, dy + 6)
+        .dash(3, { space: 3 })
+        .stroke('#CBD5E1');
       doc.undash();
 
       doc.fillColor('#64748B').fontSize(7).font('Helvetica');
-      doc.text('Verificar la transacción con este comprobante.', 0, dy + 16, { align: 'center', width });
+      doc.text('Verificar la transacción con este comprobante.', 0, dy + 16, {
+        align: 'center',
+        width,
+      });
 
       // Security hash simulation
       doc.fillColor('#94A3B8').fontSize(6).font('Courier');
-      doc.text(`SEC-HASH: ${Buffer.from(voucher.documentNumber).toString('base64')}`, 0, dy + 30, { align: 'center', width });
+      doc.text(
+        `SEC-HASH: ${Buffer.from(voucher.documentNumber).toString('base64')}`,
+        0,
+        dy + 30,
+        { align: 'center', width },
+      );
 
       doc.end();
     });
   }
 
-  private renderPdfHeader(doc: PDFKit.PDFDocument, title: string, totalCount?: number) {
+  private renderPdfHeader(
+    doc: PDFKit.PDFDocument,
+    title: string,
+    totalCount?: number,
+  ) {
     const margin = 35;
     // Top brand bar
     doc.rect(0, 0, doc.page.width, 5).fill('#059669');
@@ -631,12 +861,22 @@ export class ExportService {
       dateStyle: 'short',
       timeStyle: 'medium',
     });
-    doc.text(`Fecha de emisión: ${dateStr}`, rightX, 26, { width: rightWidth, align: 'right' });
+    doc.text(`Fecha de emisión: ${dateStr}`, rightX, 26, {
+      width: rightWidth,
+      align: 'right',
+    });
     if (typeof totalCount === 'number') {
-      doc.text(`Total registros: ${totalCount}`, rightX, 39, { width: rightWidth, align: 'right' });
+      doc.text(`Total registros: ${totalCount}`, rightX, 39, {
+        width: rightWidth,
+        align: 'right',
+      });
     }
 
-    doc.moveTo(margin, 76).lineTo(doc.page.width - margin, 76).lineWidth(0.5).stroke('#CBD5E1');
+    doc
+      .moveTo(margin, 76)
+      .lineTo(doc.page.width - margin, 76)
+      .lineWidth(0.5)
+      .stroke('#CBD5E1');
   }
 
   private renderPdfFooter(doc: PDFKit.PDFDocument) {
@@ -671,12 +911,11 @@ export class ExportService {
         .fontSize(7.5)
         .font('Helvetica-Bold')
         .fillColor('#64748B')
-        .text(
-          `Página ${i + 1} de ${totalPages}`,
-          doc.page.width / 2,
-          footerY,
-          { width: (doc.page.width - 70) / 2, align: 'right', lineBreak: false },
-        );
+        .text(`Página ${i + 1} de ${totalPages}`, doc.page.width / 2, footerY, {
+          width: (doc.page.width - 70) / 2,
+          align: 'right',
+          lineBreak: false,
+        });
 
       doc.page.margins.bottom = prevBottomMargin;
     }
@@ -711,7 +950,7 @@ export class ExportService {
       });
       const buffers: Buffer[] = [];
 
-      doc.on('data', buffers.push.bind(buffers));
+      doc.on('data', (chunk: Buffer) => buffers.push(chunk));
       doc.on('end', () => resolve(Buffer.concat(buffers)));
       doc.on('error', reject);
 
@@ -721,7 +960,10 @@ export class ExportService {
       doc.fillColor('#0F172A').fontSize(14).font('Helvetica-Bold');
       doc.text('NEXOCAJA', 0, 18, { align: 'center', width });
       doc.fillColor('#64748B').fontSize(7.5).font('Helvetica');
-      doc.text('Comprobante de Pago de Crédito', 0, 34, { align: 'center', width });
+      doc.text('Comprobante de Pago de Crédito', 0, 34, {
+        align: 'center',
+        width,
+      });
 
       doc.fillColor('#0F172A').fontSize(11).font('Helvetica-Bold');
       doc.text('¡Pago de cuota exitoso!', 0, 62, { align: 'center', width });
@@ -733,21 +975,35 @@ export class ExportService {
       });
 
       doc.fillColor('#334155').fontSize(9).font('Helvetica-Bold');
-      doc.text(voucher.clientName, 20, 114, { align: 'center', width: width - 40 });
-      doc.fillColor('#64748B').fontSize(7.5).font('Helvetica');
-      const formattedDate = new Date(voucher.paymentDate).toLocaleString('es-EC', {
-        timeZone: 'America/Guayaquil',
-        dateStyle: 'medium',
-        timeStyle: 'short',
+      doc.text(voucher.clientName, 20, 114, {
+        align: 'center',
+        width: width - 40,
       });
+      doc.fillColor('#64748B').fontSize(7.5).font('Helvetica');
+      const formattedDate = new Date(voucher.paymentDate).toLocaleString(
+        'es-EC',
+        {
+          timeZone: 'America/Guayaquil',
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        },
+      );
       doc.text(formattedDate, 20, 130, { align: 'center', width: width - 40 });
 
       let y = 158;
-      doc.moveTo(20, y).lineTo(width - 20, y).lineWidth(0.5).stroke('#CBD5E1');
+      doc
+        .moveTo(20, y)
+        .lineTo(width - 20, y)
+        .lineWidth(0.5)
+        .stroke('#CBD5E1');
       y += 12;
 
       const drawRow = (label: string, value: string, bold = false) => {
-        doc.fillColor('#64748B').fontSize(8).font('Helvetica').text(label, 20, y);
+        doc
+          .fillColor('#64748B')
+          .fontSize(8)
+          .font('Helvetica')
+          .text(label, 20, y);
         doc
           .fillColor('#0F172A')
           .fontSize(8.5)
@@ -762,17 +1018,27 @@ export class ExportService {
       if (voucher.clientDni) drawRow('Cédula/RUC:', voucher.clientDni);
       drawRow(
         'Forma Pago:',
-        voucher.paymentMethod === 'CASH' ? 'Efectivo Ventanilla' : 'Débito a Cuenta',
+        voucher.paymentMethod === 'CASH'
+          ? 'Efectivo Ventanilla'
+          : 'Débito a Cuenta',
       );
 
       y += 4;
-      doc.moveTo(20, y).lineTo(width - 20, y).lineWidth(0.5).stroke('#E2E8F0');
+      doc
+        .moveTo(20, y)
+        .lineTo(width - 20, y)
+        .lineWidth(0.5)
+        .stroke('#E2E8F0');
       y += 10;
 
       drawRow('Abono Capital:', `$${Number(voucher.principalPaid).toFixed(2)}`);
       drawRow('Interés:', `$${Number(voucher.interestPaid).toFixed(2)}`);
       drawRow('Mora:', `$${Number(voucher.lateFeePaid).toFixed(2)}`);
-      drawRow('Total Pagado:', `$${Number(voucher.totalAmount).toFixed(2)}`, true);
+      drawRow(
+        'Total Pagado:',
+        `$${Number(voucher.totalAmount).toFixed(2)}`,
+        true,
+      );
       drawRow(
         'Saldo Capital:',
         `$${Number(voucher.outstandingPrincipal).toFixed(2)}`,
@@ -780,13 +1046,21 @@ export class ExportService {
       );
 
       y += 4;
-      doc.moveTo(20, y).lineTo(width - 20, y).lineWidth(0.5).stroke('#E2E8F0');
+      doc
+        .moveTo(20, y)
+        .lineTo(width - 20, y)
+        .lineWidth(0.5)
+        .stroke('#E2E8F0');
       y += 10;
       drawRow('Cajero:', voucher.cashierName);
       if (voucher.observations) {
-        doc.fillColor('#64748B').fontSize(7.5).font('Helvetica').text(`Obs: ${voucher.observations}`, 20, y, {
-          width: width - 40,
-        });
+        doc
+          .fillColor('#64748B')
+          .fontSize(7.5)
+          .font('Helvetica')
+          .text(`Obs: ${voucher.observations}`, 20, y, {
+            width: width - 40,
+          });
       }
 
       doc
@@ -818,7 +1092,7 @@ export class ExportService {
       });
       const buffers: Buffer[] = [];
 
-      doc.on('data', buffers.push.bind(buffers));
+      doc.on('data', (chunk: Buffer) => buffers.push(chunk));
       doc.on('end', () => resolve(Buffer.concat(buffers)));
       doc.on('error', reject);
 
@@ -883,15 +1157,9 @@ export class ExportService {
           .font('Helvetica-Bold')
           .fontSize(8)
           .text(lLabel, leftLabelX, y, { width: 88 });
-        doc
-          .font('Helvetica')
-          .text(lVal, leftValueX, y, { width: 195 });
-        doc
-          .font('Helvetica-Bold')
-          .text(rLabel, rightLabelX, y, { width: 92 });
-        doc
-          .font('Helvetica')
-          .text(rVal, rightValueX, y, { width: 145 });
+        doc.font('Helvetica').text(lVal, leftValueX, y, { width: 195 });
+        doc.font('Helvetica-Bold').text(rLabel, rightLabelX, y, { width: 92 });
+        doc.font('Helvetica').text(rVal, rightValueX, y, { width: 145 });
       };
 
       const fmtMoney = (v: number) =>
@@ -908,13 +1176,7 @@ export class ExportService {
         payload.methodLabel,
       );
       metaY += 13;
-      drawMetaPair(
-        metaY,
-        'Producto',
-        payload.productName,
-        'Moneda',
-        'DÓLARES',
-      );
+      drawMetaPair(metaY, 'Producto', payload.productName, 'Moneda', 'DÓLARES');
       metaY += 13;
       drawMetaPair(
         metaY,
@@ -962,17 +1224,52 @@ export class ExportService {
 
       // Columns totaling 535.28pt
       const cols = [
-        { header: 'No', key: 'installmentNumber', w: 22, align: 'center' as const },
+        {
+          header: 'No',
+          key: 'installmentNumber',
+          w: 22,
+          align: 'center' as const,
+        },
         { header: 'Estado', key: 'status', w: 54, align: 'center' as const },
         { header: 'Fecha', key: 'dueDate', w: 54, align: 'center' as const },
         { header: 'Días', key: 'days', w: 26, align: 'center' as const },
-        { header: 'Capital', key: 'principalAmount', w: 54, align: 'right' as const },
-        { header: 'Interés', key: 'interestAmount', w: 50, align: 'right' as const },
-        { header: 'AHPRO', key: 'programmedSavingsAmount', w: 42, align: 'right' as const },
-        { header: 'Mora', key: 'lateFeeAmount', w: 42, align: 'right' as const },
+        {
+          header: 'Capital',
+          key: 'principalAmount',
+          w: 54,
+          align: 'right' as const,
+        },
+        {
+          header: 'Interés',
+          key: 'interestAmount',
+          w: 50,
+          align: 'right' as const,
+        },
+        {
+          header: 'AHPRO',
+          key: 'programmedSavingsAmount',
+          w: 42,
+          align: 'right' as const,
+        },
+        {
+          header: 'Mora',
+          key: 'lateFeeAmount',
+          w: 42,
+          align: 'right' as const,
+        },
         { header: 'Valor', key: 'totalAmount', w: 56, align: 'right' as const },
-        { header: 'Saldo Capital', key: 'remainingBalance', w: 66, align: 'right' as const },
-        { header: 'Fecha Pago', key: 'paymentDate', w: 69.28, align: 'center' as const },
+        {
+          header: 'Saldo Capital',
+          key: 'remainingBalance',
+          w: 66,
+          align: 'right' as const,
+        },
+        {
+          header: 'Fecha Pago',
+          key: 'paymentDate',
+          w: 69.28,
+          align: 'center' as const,
+        },
       ];
 
       let cx = margin;
@@ -1084,10 +1381,15 @@ export class ExportService {
         width: computedCols[5].w - 4,
         align: 'right',
       });
-      doc.text(fmtMoney(sumProgrammedSavings), computedCols[6].x + 2, tableY + 2, {
-        width: computedCols[6].w - 4,
-        align: 'right',
-      });
+      doc.text(
+        fmtMoney(sumProgrammedSavings),
+        computedCols[6].x + 2,
+        tableY + 2,
+        {
+          width: computedCols[6].w - 4,
+          align: 'right',
+        },
+      );
       doc.text(fmtMoney(sumLateFee), computedCols[7].x + 2, tableY + 2, {
         width: computedCols[7].w - 4,
         align: 'right',
@@ -1142,7 +1444,9 @@ export class ExportService {
           .text(payload.clientName, margin + 55, tableY, { width: 250 });
         if (payload.clientIdentification) {
           tableY += 12;
-          doc.font('Helvetica-Bold').text('C.I/RUC', margin, tableY, { width: 50 });
+          doc
+            .font('Helvetica-Bold')
+            .text('C.I/RUC', margin, tableY, { width: 50 });
           doc
             .font('Helvetica')
             .text(payload.clientIdentification, margin + 55, tableY, {

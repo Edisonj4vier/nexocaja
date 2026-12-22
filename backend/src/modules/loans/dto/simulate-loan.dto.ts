@@ -13,12 +13,17 @@ import {
 } from 'class-validator';
 
 export class SimulateLoanDto {
-  @ApiPropertyOptional({ description: 'ID del socio/cliente (opcional para incluirlo en la simulación/PDF)' })
+  @ApiPropertyOptional({
+    description:
+      'ID del socio/cliente (opcional para incluirlo en la simulación/PDF)',
+  })
   @IsUUID()
   @IsOptional()
   clientId?: string;
 
-  @ApiPropertyOptional({ description: 'ID del producto de crédito (opcional para precargar/validar)' })
+  @ApiPropertyOptional({
+    description: 'ID del producto de crédito (opcional para precargar/validar)',
+  })
   @IsUUID()
   @IsOptional()
   productId?: string;
@@ -35,13 +40,19 @@ export class SimulateLoanDto {
   @Max(360)
   termCount: number;
 
-  @ApiProperty({ description: 'Tasa de interés nominal anual (%)', example: 15.5 })
+  @ApiProperty({
+    description: 'Tasa de interés nominal anual (%)',
+    example: 15.5,
+  })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(100)
   interestRate: number;
 
-  @ApiPropertyOptional({ enum: AmortizationMethod, default: AmortizationMethod.FRENCH })
+  @ApiPropertyOptional({
+    enum: AmortizationMethod,
+    default: AmortizationMethod.FRENCH,
+  })
   @IsEnum(AmortizationMethod)
   @IsOptional()
   amortizationMethod?: AmortizationMethod;
@@ -56,7 +67,10 @@ export class SimulateLoanDto {
   @IsOptional()
   firstPaymentDate?: string;
 
-  @ApiPropertyOptional({ description: 'Incluir comparativa Francés vs Alemán', default: false })
+  @ApiPropertyOptional({
+    description: 'Incluir comparativa Francés vs Alemán',
+    default: false,
+  })
   @IsBoolean()
   @IsOptional()
   includeComparison?: boolean;

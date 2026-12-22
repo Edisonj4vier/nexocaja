@@ -41,7 +41,8 @@ export class UsersController {
   async exportExcel(@Query() query: QueryUserDto, @Res() res: Response) {
     const buffer = await this.usersService.export(query, 'excel');
     res.set({
-      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': 'attachment; filename=usuarios.xlsx',
       'Content-Length': buffer.length,
     });

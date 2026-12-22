@@ -23,7 +23,10 @@ import { DisburseLoanDto } from '../dto/disburse-loan.dto';
 import { QueryLoanDto } from '../dto/query-loan.dto';
 import { RejectLoanDto } from '../dto/reject-loan.dto';
 import { SimulateLoanDto } from '../dto/simulate-loan.dto';
-import { AmortizationResult, AmortizationService } from './amortization.service';
+import {
+  AmortizationResult,
+  AmortizationService,
+} from './amortization.service';
 
 @Injectable()
 export class LoansService {
@@ -58,9 +61,7 @@ export class LoansService {
         throw new NotFoundException('Producto de crédito no encontrado.');
       }
       productName = product.name;
-      programmedSavingsAmount = Number(
-        (product as any).programmedSavingsAmount ?? 1,
-      );
+      programmedSavingsAmount = Number(product.programmedSavingsAmount ?? 1);
 
       const minAmt = Number(product.minAmount);
       const maxAmt = Number(product.maxAmount);
@@ -131,7 +132,7 @@ export class LoansService {
     }
   }
 
-  private installmentStatusLabel(status: InstallmentStatus | string): string {
+  private installmentStatusLabel(status: InstallmentStatus): string {
     switch (status) {
       case InstallmentStatus.PAID:
         return 'PAGADA';
@@ -159,14 +160,49 @@ export class LoansService {
 
     if (format === 'xlsx') {
       const columns: ExportColumn[] = [
-        { header: 'N° Cuota', key: 'installmentNumber', align: 'center', width: 10 },
-        { header: 'Fecha Vencimiento', key: 'dueDate', align: 'center', width: 18 },
+        {
+          header: 'N° Cuota',
+          key: 'installmentNumber',
+          align: 'center',
+          width: 10,
+        },
+        {
+          header: 'Fecha Vencimiento',
+          key: 'dueDate',
+          align: 'center',
+          width: 18,
+        },
         { header: 'Días', key: 'days', align: 'center', width: 8 },
-        { header: 'Capital ($)', key: 'principalAmount', align: 'right', width: 15 },
-        { header: 'Interés ($)', key: 'interestAmount', align: 'right', width: 15 },
-        { header: 'AHPRO ($)', key: 'programmedSavingsAmount', align: 'right', width: 14 },
-        { header: 'Cuota Total ($)', key: 'totalAmount', align: 'right', width: 16 },
-        { header: 'Saldo Capital ($)', key: 'remainingBalance', align: 'right', width: 18 },
+        {
+          header: 'Capital ($)',
+          key: 'principalAmount',
+          align: 'right',
+          width: 15,
+        },
+        {
+          header: 'Interés ($)',
+          key: 'interestAmount',
+          align: 'right',
+          width: 15,
+        },
+        {
+          header: 'AHPRO ($)',
+          key: 'programmedSavingsAmount',
+          align: 'right',
+          width: 14,
+        },
+        {
+          header: 'Cuota Total ($)',
+          key: 'totalAmount',
+          align: 'right',
+          width: 16,
+        },
+        {
+          header: 'Saldo Capital ($)',
+          key: 'remainingBalance',
+          align: 'right',
+          width: 18,
+        },
       ];
 
       const rows = result.schedule.map((item) => ({
@@ -233,7 +269,9 @@ export class LoansService {
     return res.send(buffer);
   }
 
-  private async generateLoanNumber(tx: Prisma.TransactionClient): Promise<string> {
+  private async generateLoanNumber(
+    tx: Prisma.TransactionClient,
+  ): Promise<string> {
     const year = new Date().getFullYear();
     const prefix = `PR-${year}-`;
     const lastLoan = await tx.loan.findFirst({
@@ -245,7 +283,7 @@ export class LoansService {
     let nextSeq = 1;
     if (lastLoan?.loanNumber) {
       const parts = lastLoan.loanNumber.split('-');
-      const parsed = parseInt(parts[2] ?? '0', 10);
+      const parsed = Number.parseInt(parts[2] ?? '0', 10);
       if (Number.isFinite(parsed)) nextSeq = parsed + 1;
     }
 
@@ -286,7 +324,10 @@ export class LoansService {
 
     const frequency = dto.frequency ?? LoanFrequency.MONTHLY;
     if (frequency === LoanFrequency.MONTHLY) {
-      if (dto.termCount < product.minTermMonths || dto.termCount > product.maxTermMonths) {
+      if (
+        dto.termCount < product.minTermMonths ||
+        dto.termCount > product.maxTermMonths
+      ) {
         throw new BadRequestException(
           `El plazo mensual para ${product.name} debe estar entre ${product.minTermMonths} y ${product.maxTermMonths} meses.`,
         );
@@ -327,7 +368,7 @@ export class LoansService {
       : undefined;
 
     const programmedSavingsAmount = Number(
-      (product as any).programmedSavingsAmount ?? 1,
+      product.programmedSavingsAmount ?? 1,
     );
 
     const preview = this.amortizationService.calculateSchedule({
@@ -418,7 +459,12 @@ export class LoansService {
               OR: [
                 { firstName: { contains: query.search, mode: 'insensitive' } },
                 { lastName: { contains: query.search, mode: 'insensitive' } },
-                { identificationNumber: { contains: query.search, mode: 'insensitive' } },
+                {
+                  identificationNumber: {
+                    contains: query.search,
+                    mode: 'insensitive',
+                  },
+                },
                 { memberCode: { contains: query.search, mode: 'insensitive' } },
               ],
             },
@@ -427,39 +473,42 @@ export class LoansService {
       }),
     };
 
-    const [items, total, activeAgg, pendingCount, overdueCount] = await Promise.all([
-      this.prisma.loan.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          client: {
-            select: {
-              id: true,
-              memberCode: true,
-              firstName: true,
-              lastName: true,
-              identificationNumber: true,
+    const [items, total, activeAgg, pendingCount, overdueCount] =
+      await Promise.all([
+        this.prisma.loan.findMany({
+          where,
+          skip,
+          take: limit,
+          orderBy: { createdAt: 'desc' },
+          include: {
+            client: {
+              select: {
+                id: true,
+                memberCode: true,
+                firstName: true,
+                lastName: true,
+                identificationNumber: true,
+              },
+            },
+            product: {
+              select: { id: true, code: true, name: true },
+            },
+            disbursementAccount: {
+              select: { id: true, accountNumber: true },
             },
           },
-          product: {
-            select: { id: true, code: true, name: true },
-          },
-          disbursementAccount: {
-            select: { id: true, accountNumber: true },
-          },
-        },
-      }),
-      this.prisma.loan.count({ where }),
-      this.prisma.loan.aggregate({
-        where: { status: { in: [LoanStatus.ACTIVE, LoanStatus.OVERDUE] } },
-        _sum: { outstandingPrincipal: true },
-        _count: { id: true },
-      }),
-      this.prisma.loan.count({ where: { status: LoanStatus.PENDING_APPROVAL } }),
-      this.prisma.loan.count({ where: { status: LoanStatus.OVERDUE } }),
-    ]);
+        }),
+        this.prisma.loan.count({ where }),
+        this.prisma.loan.aggregate({
+          where: { status: { in: [LoanStatus.ACTIVE, LoanStatus.OVERDUE] } },
+          _sum: { outstandingPrincipal: true },
+          _count: { id: true },
+        }),
+        this.prisma.loan.count({
+          where: { status: LoanStatus.PENDING_APPROVAL },
+        }),
+        this.prisma.loan.count({ where: { status: LoanStatus.OVERDUE } }),
+      ]);
 
     return {
       data: items,
@@ -470,7 +519,9 @@ export class LoansService {
         totalPages: Math.max(1, Math.ceil(total / limit)),
       },
       summary: {
-        activePortfolioBalance: Number(activeAgg._sum.outstandingPrincipal ?? 0),
+        activePortfolioBalance: Number(
+          activeAgg._sum.outstandingPrincipal ?? 0,
+        ),
         activeCount: activeAgg._count.id ?? 0,
         pendingApprovalCount: pendingCount,
         overdueCount,
@@ -622,7 +673,9 @@ export class LoansService {
       });
 
       if (!account) {
-        throw new NotFoundException('Cuenta de ahorros de desembolso no encontrada.');
+        throw new NotFoundException(
+          'Cuenta de ahorros de desembolso no encontrada.',
+        );
       }
       if (account.clientId !== loan.clientId) {
         throw new BadRequestException(
@@ -643,7 +696,7 @@ export class LoansService {
       const disbursedAt = new Date();
       const firstPaymentDate = dto.firstPaymentDate
         ? new Date(dto.firstPaymentDate)
-        : loan.firstPaymentDate ?? undefined;
+        : (loan.firstPaymentDate ?? undefined);
 
       const scheduleResult = this.amortizationService.calculateSchedule({
         principalAmount: Number(loan.principalAmount),
@@ -653,9 +706,7 @@ export class LoansService {
         frequency: loan.frequency,
         firstPaymentDate,
         disbursementDate: disbursedAt,
-        programmedSavingsAmount: Number(
-          (loan as any).programmedSavingsAmount ?? 1,
-        ),
+        programmedSavingsAmount: Number(loan.programmedSavingsAmount ?? 1),
       });
 
       await tx.loanInstallment.createMany({
@@ -671,7 +722,7 @@ export class LoansService {
           totalAmount: new Prisma.Decimal(item.totalAmount),
           remainingBalance: new Prisma.Decimal(item.remainingBalance),
           status: InstallmentStatus.PENDING,
-        })) as any,
+        })),
       });
 
       await tx.account.update({
@@ -705,7 +756,9 @@ export class LoansService {
           firstPaymentDate: scheduleResult.schedule[0]
             ? new Date(scheduleResult.schedule[0].dueDate)
             : firstPaymentDate,
-          totalInterest: new Prisma.Decimal(scheduleResult.summary.totalInterest),
+          totalInterest: new Prisma.Decimal(
+            scheduleResult.summary.totalInterest,
+          ),
           totalPayable: new Prisma.Decimal(scheduleResult.summary.totalPayable),
         },
       });
@@ -725,11 +778,13 @@ export class LoansService {
         ? loan.installments.map((inst, idx) => {
             const prevDate =
               idx === 0
-                ? loan.disbursedAt ?? loan.createdAt
+                ? (loan.disbursedAt ?? loan.createdAt)
                 : loan.installments[idx - 1].dueDate;
             const days = Math.max(
               0,
-              Math.round((toUtcDay(inst.dueDate) - toUtcDay(prevDate)) / msPerDay),
+              Math.round(
+                (toUtcDay(inst.dueDate) - toUtcDay(prevDate)) / msPerDay,
+              ),
             );
             const dueDateStr = inst.dueDate.toISOString().split('T')[0];
             return {
@@ -740,7 +795,7 @@ export class LoansService {
               principalAmount: Number(inst.principalAmount),
               interestAmount: Number(inst.interestAmount),
               programmedSavingsAmount: Number(
-                (inst as any).programmedSavingsAmount ?? 0,
+                inst.programmedSavingsAmount ?? 0,
               ),
               lateFeeAmount: Number(inst.lateFeeAmount),
               totalAmount: Number(inst.totalAmount),
@@ -760,7 +815,7 @@ export class LoansService {
               firstPaymentDate: loan.firstPaymentDate ?? undefined,
               disbursementDate: loan.disbursedAt ?? loan.createdAt,
               programmedSavingsAmount: Number(
-                (loan as any).programmedSavingsAmount ?? 1,
+                loan.programmedSavingsAmount ?? 1,
               ),
             })
             .schedule.map((item) => ({
@@ -779,14 +834,49 @@ export class LoansService {
 
     if (format === 'xlsx') {
       const columns: ExportColumn[] = [
-        { header: 'N° Cuota', key: 'installmentNumber', align: 'center', width: 10 },
-        { header: 'Fecha Vencimiento', key: 'dueDate', align: 'center', width: 18 },
+        {
+          header: 'N° Cuota',
+          key: 'installmentNumber',
+          align: 'center',
+          width: 10,
+        },
+        {
+          header: 'Fecha Vencimiento',
+          key: 'dueDate',
+          align: 'center',
+          width: 18,
+        },
         { header: 'Días', key: 'days', align: 'center', width: 8 },
-        { header: 'Capital ($)', key: 'principalAmount', align: 'right', width: 15 },
-        { header: 'Interés ($)', key: 'interestAmount', align: 'right', width: 15 },
-        { header: 'AHPRO ($)', key: 'programmedSavingsAmount', align: 'right', width: 14 },
-        { header: 'Cuota Total ($)', key: 'totalAmount', align: 'right', width: 16 },
-        { header: 'Saldo Capital ($)', key: 'remainingBalance', align: 'right', width: 18 },
+        {
+          header: 'Capital ($)',
+          key: 'principalAmount',
+          align: 'right',
+          width: 15,
+        },
+        {
+          header: 'Interés ($)',
+          key: 'interestAmount',
+          align: 'right',
+          width: 15,
+        },
+        {
+          header: 'AHPRO ($)',
+          key: 'programmedSavingsAmount',
+          align: 'right',
+          width: 14,
+        },
+        {
+          header: 'Cuota Total ($)',
+          key: 'totalAmount',
+          align: 'right',
+          width: 16,
+        },
+        {
+          header: 'Saldo Capital ($)',
+          key: 'remainingBalance',
+          align: 'right',
+          width: 18,
+        },
         { header: 'Estado', key: 'status', align: 'center', width: 14 },
       ];
 

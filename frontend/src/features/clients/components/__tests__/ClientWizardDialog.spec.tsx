@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ClientWizardDialog } from '../ClientWizardDialog';
+import type { Client } from '@/types';
 
 describe('ClientWizardDialog component', () => {
   const mockClient = {
@@ -19,7 +20,7 @@ describe('ClientWizardDialog component', () => {
     memberType: 'ACTIVO',
     agency: 'Matriz',
     totalContributions: 20,
-  } as any;
+  } as unknown as Client;
 
   it('renders in edit mode and allows navigating through all 4 steps without premature saving', async () => {
     const onSubmit = vi.fn();

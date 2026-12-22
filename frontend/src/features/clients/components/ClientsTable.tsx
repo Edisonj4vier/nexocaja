@@ -84,9 +84,10 @@ export function ClientsTable({
       cell: ({ row }) => {
         const initials = `${row.original.lastName?.[0] || 'S'}${row.original.firstName?.[0] || 'C'}`.toUpperCase();
         return (
-          <div
+          <button
+            type="button"
             onClick={() => navigate(`/app/clients/${row.original.id}`)}
-            className="flex items-center gap-3 cursor-pointer group"
+            className="flex items-center gap-3 cursor-pointer group text-left"
           >
             <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center border border-emerald-200 group-hover:scale-105 transition-transform flex-shrink-0">
               {initials}
@@ -106,7 +107,7 @@ export function ClientsTable({
                   : `${row.original.memberType || 'ACTIVO'}${row.original.city ? ` • ${row.original.city}` : ''}`}
               </span>
             </div>
-          </div>
+          </button>
         );
       },
     },

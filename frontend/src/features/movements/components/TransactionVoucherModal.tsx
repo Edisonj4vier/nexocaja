@@ -60,7 +60,7 @@ export const TransactionVoucherModal: React.FC<TransactionVoucherModalProps> = (
   });
 
   const handleCopyCode = () => {
-    navigator.clipboard.writeText(voucher.documentNumber);
+    void navigator.clipboard.writeText(voucher.documentNumber);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

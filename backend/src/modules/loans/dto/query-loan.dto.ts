@@ -1,7 +1,15 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { LoanStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class QueryLoanDto {
   @ApiPropertyOptional({ default: 1 })
@@ -19,7 +27,9 @@ export class QueryLoanDto {
   @IsOptional()
   limit?: number = 10;
 
-  @ApiPropertyOptional({ description: 'Búsqueda por número de préstamo, socio o cédula' })
+  @ApiPropertyOptional({
+    description: 'Búsqueda por número de préstamo, socio o cédula',
+  })
   @IsString()
   @IsOptional()
   search?: string;

@@ -85,7 +85,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message: 'Los datos enviados a la consulta son inválidos.',
       };
     } else {
-      this.logger.error('Unhandled exception', exception instanceof Error ? exception.stack : String(exception));
+      this.logger.error(
+        'Unhandled exception',
+        exception instanceof Error ? exception.stack : String(exception),
+      );
       resolved = {
         status: HttpStatus.INTERNAL_SERVER_ERROR,
         message: 'Error interno del servidor.',

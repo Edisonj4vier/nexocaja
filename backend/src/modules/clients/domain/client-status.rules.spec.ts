@@ -8,7 +8,12 @@ describe('Client Domain Rules', () => {
       validateClientStatusTransition(
         ClientStatus.ACTIVE,
         ClientStatus.INACTIVE,
-        [{ status: AccountStatus.BLOCKED, balance: new Prisma.Decimal('25.00') }],
+        [
+          {
+            status: AccountStatus.BLOCKED,
+            balance: new Prisma.Decimal('25.00'),
+          },
+        ],
         'Retiro de la caja',
       ),
     ).toThrow(BadRequestException);

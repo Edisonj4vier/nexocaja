@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -28,15 +28,13 @@ import {
 } from '@/components/ui/select';
 import type { User, Role } from '../hooks/useUsers';
 
-const formSchemaBase = z.object({
-  lastName: z.string().min(2, 'El apellido debe tener al menos 2 caracteres'),
-  firstName: z.string().min(2, 'El nombre debe tener al menos 2 caracteres'),
-  email: z.string().email('Debe ser un correo electrónico válido'),
-  password: z.string().optional(),
-  roleId: z.string().min(1, 'Debe seleccionar un rol'),
-});
-
-type FormValues = z.infer<typeof formSchemaBase>;
+type FormValues = {
+  lastName: string;
+  firstName: string;
+  email: string;
+  password?: string;
+  roleId: string;
+};
 
 interface UserFormDialogProps {
   open: boolean;
@@ -68,7 +66,7 @@ export function UserFormDialog({
   });
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema) as any,
+    resolver: zodResolver(schema) as Resolver<FormValues>,
     defaultValues: {
       firstName: '',
       lastName: '',

@@ -90,7 +90,12 @@ export function NotificationBell() {
 
       {open && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <button
+            type="button"
+            aria-label="Cerrar notificaciones"
+            className="fixed inset-0 z-40 bg-transparent cursor-default"
+            onClick={() => setOpen(false)}
+          />
           <div className="absolute right-0 mt-2 w-[320px] sm:w-[370px] z-50 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2">

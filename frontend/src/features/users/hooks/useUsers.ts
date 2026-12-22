@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import api from '@/lib/axios';
+import { getApiErrorMessage } from '@/lib/utils';
 
 export interface Role {
   id: string;
@@ -32,7 +33,7 @@ export const useUsers = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchUsers = useCallback(async (params?: Record<string, any>) => {
+  const fetchUsers = useCallback(async (params?: Record<string, unknown>) => {
     try {
       setIsLoading(true);
       setError(null);
@@ -62,8 +63,8 @@ export const useUsers = () => {
         setUsers([]);
         setPagination({ total: 0, page: 1, lastPage: 1 });
       }
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al cargar usuarios');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Error al cargar usuarios'));
     } finally {
       setIsLoading(false);
     }
@@ -73,32 +74,32 @@ export const useUsers = () => {
     try {
       const response = await api.get('/roles');
       setRoles(response.data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error al cargar roles', err);
     }
   }, []);
 
-  const createUser = async (data: any) => {
+  const createUser = async (data: Record<string, unknown>) => {
     try {
       setIsLoading(true);
       await api.post('/users', data);
       await fetchUsers();
       return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al crear usuario');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Error al crear usuario'));
       setIsLoading(false);
       return false;
     }
   };
 
-  const updateUser = async (id: string, data: any) => {
+  const updateUser = async (id: string, data: Record<string, unknown>) => {
     try {
       setIsLoading(true);
       await api.patch(`/users/${id}`, data);
       await fetchUsers();
       return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al actualizar usuario');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Error al actualizar usuario'));
       setIsLoading(false);
       return false;
     }
@@ -110,14 +111,14 @@ export const useUsers = () => {
       await api.patch(`/users/${id}/status`);
       await fetchUsers();
       return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al cambiar estado');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Error al cambiar estado'));
       setIsLoading(false);
       return false;
     }
   };
 
-  const exportUsers = async (format: 'excel' | 'pdf', params?: Record<string, any>) => {
+  const exportUsers = async (format: 'excel' | 'pdf', params?: Record<string, unknown>) => {
     try {
       setIsLoading(true);
       const response = await api.get(`/users/export/${format}`, {
@@ -125,7 +126,7 @@ export const useUsers = () => {
         responseType: 'blob', // Important for file download
       });
       return response.data;
-    } catch (err: any) {
+    } catch {
       setError('Error al exportar usuarios');
       return null;
     } finally {

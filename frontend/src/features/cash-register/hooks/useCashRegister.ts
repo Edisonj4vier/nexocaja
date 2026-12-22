@@ -1,5 +1,7 @@
 import { useState, useCallback } from 'react';
+import axios from 'axios';
 import api from '@/lib/axios';
+import { getApiErrorMessage } from '@/lib/utils';
 import type { CashRegister } from '@/types';
 
 export const useCashRegister = () => {
@@ -13,12 +15,12 @@ export const useCashRegister = () => {
       setError(null);
       const response = await api.get('/cash-registers/current');
       setCurrentRegister(response.data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       // 404 means no open register, which is expected
-      if (err.response?.status === 404) {
+      if (axios.isAxiosError(err) && err.response?.status === 404) {
         setCurrentRegister(null);
       } else {
-        setError(err.response?.data?.message || 'Error al consultar caja');
+        setError(getApiErrorMessage(err, 'Error al consultar caja'));
       }
     } finally {
       setIsLoading(false);
@@ -29,13 +31,13 @@ export const useCashRegister = () => {
     try {
       setIsLoading(true);
       setError(null);
-      const payload: any = { openingBalance };
+      const payload: { openingBalance: number; observations?: string } = { openingBalance };
       if (observations) payload.observations = observations;
       const response = await api.post('/cash-registers/open', payload);
       setCurrentRegister(response.data);
       return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al abrir caja');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Error al abrir caja'));
       return false;
     } finally {
       setIsLoading(false);
@@ -46,13 +48,13 @@ export const useCashRegister = () => {
     try {
       setIsLoading(true);
       setError(null);
-      const payload: any = {};
+      const payload: { observations?: string } = {};
       if (observations) payload.observations = observations;
       await api.post('/cash-registers/close', payload);
       setCurrentRegister(null);
       return true;
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al cerrar caja');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Error al cerrar caja'));
       return false;
     } finally {
       setIsLoading(false);

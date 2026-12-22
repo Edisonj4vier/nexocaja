@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import api from '@/lib/axios';
+import { getApiErrorMessage } from '@/lib/utils';
 import type { DashboardSummary } from '@/types';
 
 export function useDashboard() {
@@ -13,11 +14,8 @@ export function useDashboard() {
     try {
       const response = await api.get('/dashboard/summary');
       setSummary(response.data);
-    } catch (err: any) {
-      setError(
-        err.response?.data?.message ||
-          'Error al cargar el resumen del dashboard',
-      );
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Error al cargar el resumen del dashboard'));
     } finally {
       setIsLoading(false);
     }

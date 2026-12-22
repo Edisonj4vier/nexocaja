@@ -17,7 +17,9 @@ describe('LoanPaymentsService', () => {
 
   it('should allocate payment in waterfall order: LateFee -> Interest -> Principal and mark PAID_OFF when complete', async () => {
     const updateInstallment = jest.fn().mockResolvedValue({});
-    const createPayment = jest.fn().mockResolvedValue({ id: 'pay-1', receiptNumber: 'PAG-2026-00001' });
+    const createPayment = jest
+      .fn()
+      .mockResolvedValue({ id: 'pay-1', receiptNumber: 'PAG-2026-00001' });
     const updateLoan = jest.fn().mockResolvedValue({});
 
     const txMock: any = {
@@ -64,7 +66,11 @@ describe('LoanPaymentsService', () => {
       $transaction: (fn: any) => fn(txMock),
     };
 
-    service = new LoanPaymentsService(prismaMock, amortizationService, mockExportService);
+    service = new LoanPaymentsService(
+      prismaMock,
+      amortizationService,
+      mockExportService,
+    );
 
     await service.recordPayment('loan-1', 'user-1', {
       amount: 115,
@@ -111,7 +117,11 @@ describe('LoanPaymentsService', () => {
       $transaction: (fn: any) => fn(txMock),
     };
 
-    service = new LoanPaymentsService(prismaMock, amortizationService, mockExportService);
+    service = new LoanPaymentsService(
+      prismaMock,
+      amortizationService,
+      mockExportService,
+    );
 
     await expect(
       service.recordPayment('loan-1', 'user-1', {

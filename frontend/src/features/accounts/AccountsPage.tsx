@@ -3,7 +3,8 @@ import { useAccounts } from './hooks/useAccounts';
 import type { Account, AccountStatus } from '@/types';
 import { AccountsTable } from './components/AccountsTable';
 import { AccountOpenDialog } from './components/AccountOpenDialog';
-import { StatusChangeDialog, type StatusOption } from '@/components/shared/StatusChangeDialog';
+import { StatusChangeDialog } from '@/components/shared/StatusChangeDialog';
+import { buildAccountStatusOptions } from './accountStatusOptions';
 import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
 import { TableToolbar } from '@/components/shared/TableToolbar';
@@ -12,22 +13,6 @@ import { downloadFile, getUserRoleName } from '@/lib/utils';
 import { printPdf } from '@/lib/print-pdf';
 import { toast } from '@/stores/toast.store';
 import { useAuthStore } from '@/stores/auth.store';
-
-export function buildAccountStatusOptions(account: Account | null): StatusOption[] {
-  const hasBalance = Number(account?.balance ?? 0) !== 0;
-  return [
-    { value: 'ACTIVE', label: 'Activa' },
-    { value: 'BLOCKED', label: 'Bloqueada (impide depósitos y retiros)' },
-    { value: 'FROZEN', label: 'Congelada (retención judicial/administrativa)' },
-    { value: 'INACTIVE', label: 'Inactiva' },
-    {
-      value: 'CLOSED',
-      label: 'Cerrada (definitiva, irreversible)',
-      disabled: hasBalance,
-      disabledReason: 'requiere saldo $0.00',
-    },
-  ];
-}
 
 export default function AccountsPage() {
   const user = useAuthStore((state) => state.user);
