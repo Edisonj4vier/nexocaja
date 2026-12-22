@@ -54,7 +54,7 @@ export class ErrorBoundary extends React.Component<
               <p className="text-xs text-slate-500 dark:text-zinc-400">
                 Puedes intentar reintentar o recargar la página para recuperar la sesión.
               </p>
-              {this.state.errorMessage && (
+              {import.meta.env.DEV && this.state.errorMessage && (
                 <p className="mt-2 rounded-lg bg-slate-50 dark:bg-zinc-800/70 px-3 py-2 text-[11px] font-mono text-rose-600 dark:text-rose-400 break-words">
                   {this.state.errorMessage}
                 </p>
