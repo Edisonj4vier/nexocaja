@@ -49,14 +49,14 @@ export class ExportService {
     sheetTitle = 'Exportación',
   ): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'NexoCaja';
+    workbook.creator = 'Siete Colinas';
     workbook.created = new Date();
     const worksheet = workbook.addWorksheet(sheetTitle.substring(0, 31));
 
     // Institution Branding Title Row
     worksheet.mergeCells(1, 1, 1, columns.length);
     const titleCell = worksheet.getCell(1, 1);
-    titleCell.value = 'NexoCaja - Sistema de Caja Comunitaria';
+    titleCell.value = 'Siete Colinas - Caja Comunal';
     titleCell.font = {
       name: 'Calibri',
       size: 13,
@@ -169,8 +169,8 @@ export class ExportService {
         bufferPages: true,
         info: {
           Title: title,
-          Author: 'NexoCaja - Sistema de Caja Comunitaria',
-          Creator: 'NexoCaja Core Financiero',
+          Author: 'Siete Colinas - Caja Comunal',
+          Creator: 'Siete Colinas Core Financiero',
         },
       });
       const buffers: Buffer[] = [];
@@ -324,8 +324,8 @@ export class ExportService {
         bufferPages: true,
         info: {
           Title: `Estado de Cuenta - ${statement.account.accountNumber} - ${statement.client.fullName}`,
-          Author: 'NexoCaja - Sistema de Caja Comunitaria',
-          Creator: 'NexoCaja Core Financiero',
+          Author: 'Siete Colinas - Caja Comunal',
+          Creator: 'Siete Colinas Core Financiero',
         },
       });
       const buffers: Buffer[] = [];
@@ -341,7 +341,7 @@ export class ExportService {
       doc.rect(0, 0, pageWidth, 8).fill('#059669');
 
       doc.fillColor('#0F172A').fontSize(15).font('Helvetica-Bold');
-      doc.text('COOP. NEXOCAJA LTDA.', margin, 24);
+      doc.text('CAJA COMUNAL SIETE COLINAS', margin, 24);
       doc.fontSize(8.5).font('Helvetica').fillColor('#059669');
       doc.text(
         'CAJA DE AHORRO Y CRÉDITO COMUNITARIA: Generando confianza y desarrollo',
@@ -512,7 +512,7 @@ export class ExportService {
 
       doc.fillColor('#059669').fontSize(7.5).font('Helvetica-Bold');
       doc.text(
-        'PRODUCTO PROTEGIDO POR EL FONDO DE RESGUARDO COMUNITARIO NEXOCAJA',
+        'PRODUCTO PROTEGIDO POR EL FONDO DE RESGUARDO COMUNITARIO SIETE COLINAS',
         margin + 28,
         bannerY + 7,
       );
@@ -669,9 +669,9 @@ export class ExportService {
         size: [280, 520],
         bufferPages: true,
         info: {
-          Title: `Comprobante ${voucher.documentNumber} - NexoCaja`,
-          Author: 'NexoCaja - Sistema de Caja Comunitaria',
-          Creator: 'NexoCaja Core Financiero',
+          Title: `Comprobante ${voucher.documentNumber} - Siete Colinas`,
+          Author: 'Siete Colinas - Caja Comunal',
+          Creator: 'Siete Colinas Core Financiero',
         },
       });
       const buffers: Buffer[] = [];
@@ -697,7 +697,7 @@ export class ExportService {
 
       // Brand Logo / Title
       doc.fillColor('#0F172A').fontSize(14).font('Helvetica-Bold');
-      doc.text('NEXOCAJA', 0, 18, { align: 'center', width });
+      doc.text('SIETE COLINAS', 0, 18, { align: 'center', width });
       doc.fillColor('#64748B').fontSize(7.5).font('Helvetica');
       doc.text('Caja de Ahorro y Crédito Comunitaria', 0, 34, {
         align: 'center',
@@ -768,7 +768,7 @@ export class ExportService {
         { label: 'Tipo de producto:', val: voucher.productName || 'Ahorros' },
         {
           label: 'Institución:',
-          val: `NexoCaja - ${voucher.agency || 'Matriz'}`,
+          val: `Siete Colinas - ${voucher.agency || 'Matriz'}`,
         },
         { label: 'N. de comprobante:', val: voucher.documentNumber },
         { label: 'Operador / Cajero:', val: voucher.cashierName },
@@ -846,7 +846,7 @@ export class ExportService {
 
     // Title
     doc.fillColor('#0F172A').fontSize(14).font('Helvetica-Bold');
-    doc.text('NexoCaja - Sistema de Caja Comunitaria', margin, 24);
+    doc.text('Siete Colinas - Caja Comunal', margin, 24);
 
     // Subtitle
     doc.fontSize(9.5).font('Helvetica-Bold').fillColor('#059669');
@@ -901,7 +901,7 @@ export class ExportService {
         .font('Helvetica')
         .fillColor('#64748B')
         .text(
-          `NexoCaja - Sistema de Caja Comunitaria  |  Documento Confidencial`,
+          `Siete Colinas - Caja Comunal  |  Documento Confidencial`,
           35,
           footerY,
           { width: (doc.page.width - 70) / 2, align: 'left', lineBreak: false },
@@ -943,9 +943,9 @@ export class ExportService {
         size: [280, 520],
         bufferPages: true,
         info: {
-          Title: `Comprobante ${voucher.receiptNumber} - NexoCaja`,
-          Author: 'NexoCaja - Sistema de Caja Comunitaria',
-          Creator: 'NexoCaja Core Financiero',
+          Title: `Comprobante ${voucher.receiptNumber} - Siete Colinas`,
+          Author: 'Siete Colinas - Caja Comunal',
+          Creator: 'Siete Colinas Core Financiero',
         },
       });
       const buffers: Buffer[] = [];
@@ -958,7 +958,7 @@ export class ExportService {
       doc.rect(0, 0, width, 6).fill('#059669');
 
       doc.fillColor('#0F172A').fontSize(14).font('Helvetica-Bold');
-      doc.text('NEXOCAJA', 0, 18, { align: 'center', width });
+      doc.text('SIETE COLINAS', 0, 18, { align: 'center', width });
       doc.fillColor('#64748B').fontSize(7.5).font('Helvetica');
       doc.text('Comprobante de Pago de Crédito', 0, 34, {
         align: 'center',
@@ -1066,7 +1066,7 @@ export class ExportService {
       doc
         .fillColor('#94A3B8')
         .fontSize(7)
-        .text('Documento oficial generado por NexoCaja', 20, 485, {
+        .text('Documento oficial generado por Siete Colinas', 20, 485, {
           align: 'center',
           width: width - 40,
         });
@@ -1086,8 +1086,8 @@ export class ExportService {
         bufferPages: true,
         info: {
           Title: payload.title || 'Tabla de Amortización',
-          Author: 'NexoCaja - Sistema de Caja Comunitaria',
-          Creator: 'NexoCaja Core Financiero',
+          Author: 'Siete Colinas - Caja Comunal',
+          Creator: 'Siete Colinas Core Financiero',
         },
       });
       const buffers: Buffer[] = [];
@@ -1107,7 +1107,7 @@ export class ExportService {
         .fillColor('#059669')
         .font('Helvetica-Bold')
         .fontSize(13)
-        .text('NEXOCAJA - CAJA COMUNITARIA', margin, 26, { width: 320 });
+        .text('SIETE COLINAS - CAJA COMUNAL', margin, 26, { width: 320 });
       doc
         .fillColor('#64748B')
         .font('Helvetica')
@@ -1464,7 +1464,7 @@ export class ExportService {
           .font('Helvetica')
           .fontSize(7)
           .text(
-            `${printDate}  |  NexoCaja - Sistema de Caja Comunitaria`,
+            `${printDate}  |  Siete Colinas - Caja Comunal`,
             margin,
             doc.page.height - 25,
             { width: contentWidth / 2, align: 'left', lineBreak: false },
@@ -1509,8 +1509,8 @@ export class ExportService {
         bufferPages: true,
         info: {
           Title: `Libreta de Ahorros - ${passbook.accountNumber}`,
-          Author: 'NexoCaja - Sistema de Caja Comunitaria',
-          Creator: 'NexoCaja Core Financiero',
+          Author: 'Siete Colinas - Caja Comunal',
+          Creator: 'Siete Colinas Core Financiero',
         },
       });
       const buffers: Buffer[] = [];
@@ -1554,20 +1554,55 @@ export class ExportService {
             lineBreak: false,
           });
 
+        // Centered Passbook Title between N° LIBRETA box and BrandLogo
+        const titleX = margin + badgeW + 4;
+        const titleW = contentWidth - badgeW - 148;
         doc
-          .fillColor(primaryColor)
+          .fillColor(darkHeader)
           .font('Helvetica-Bold')
-          .fontSize(13)
-          .text('NexoCaja', margin, y + 2, {
+          .fontSize(8.2)
+          .text('LIBRETA DE AHORROS', titleX, y + 11, {
+            width: titleW,
+            align: 'center',
+            lineBreak: false,
+          });
+
+        // Draw Siete Colinas vector mark (3 interlocking arches) left of brand text
+        const logoX = margin + contentWidth - 142;
+        const logoY = y + 3;
+        doc.save();
+        doc.lineWidth(5).lineCap('butt').lineJoin('round');
+        doc
+          .moveTo(logoX + 4, logoY + 14)
+          .lineTo(logoX + 10, logoY + 8)
+          .quadraticCurveTo(logoX + 16, logoY + 2, logoX + 22, logoY + 8)
+          .stroke('#F4435C');
+        doc
+          .moveTo(logoX + 18, logoY + 8)
+          .quadraticCurveTo(logoX + 24, logoY + 2, logoX + 30, logoY + 8)
+          .lineTo(logoX + 36, logoY + 14)
+          .stroke('#FFCC00');
+        doc
+          .moveTo(logoX + 12, logoY + 18)
+          .lineTo(logoX + 20, logoY + 10)
+          .lineTo(logoX + 28, logoY + 18)
+          .stroke('#0AC958');
+        doc.restore();
+
+        doc
+          .fillColor(darkHeader)
+          .font('Helvetica-Bold')
+          .fontSize(11.5)
+          .text('SIETE COLINAS', margin, y + 4, {
             width: contentWidth,
             align: 'right',
             lineBreak: false,
           });
         doc
-          .fillColor(darkHeader)
-          .font('Helvetica-Bold')
-          .fontSize(10.5)
-          .text('LIBRETA DE AHORROS', margin, y + 17, {
+          .fillColor(mutedText)
+          .font('Helvetica')
+          .fontSize(7)
+          .text('C A J A   C O M U N A L', margin, y + 17, {
             width: contentWidth,
             align: 'right',
             lineBreak: false,
@@ -1581,7 +1616,7 @@ export class ExportService {
           .fillColor('#FFFFFF')
           .font('Helvetica-Oblique')
           .fontSize(8)
-          .text('Solidaria con la gente', margin, y + 3.5, {
+          .text('De nuestra gente para la gente', margin, y + 3.5, {
             width: contentWidth,
             align: 'center',
             lineBreak: false,
@@ -1640,7 +1675,7 @@ export class ExportService {
           ref: contentWidth - (22 + 68 + 74 + 78 + 50),
         };
         const headerH = 16;
-        const rowH = 13.8;
+        const rowH = 13.3;
 
         doc.rect(margin, y, contentWidth, headerH).fill(darkHeader);
         doc

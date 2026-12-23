@@ -84,11 +84,11 @@ export default function UsersPage() {
     const blob = await exportUsers(format, { search: debouncedSearch, startDate, endDate });
     if (blob) {
       if (format === 'excel') {
-        const filename = 'usuarios_nexocaja.xlsx';
+        const filename = 'usuarios_siete_colinas.xlsx';
         const contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
         downloadFile(blob, filename, contentType);
       } else {
-        await printPdf(blob, 'usuarios_nexocaja.pdf');
+        await printPdf(blob, 'usuarios_siete_colinas.pdf');
       }
     }
   };

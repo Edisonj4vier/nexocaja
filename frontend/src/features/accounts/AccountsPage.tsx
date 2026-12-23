@@ -113,11 +113,11 @@ export default function AccountsPage() {
     if (format === 'excel') {
       downloadFile(
         blob,
-        'cuentas_nexocaja.xlsx',
+        'cuentas_siete_colinas.xlsx',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       );
     } else {
-      await printPdf(blob, 'cuentas_nexocaja.pdf');
+      await printPdf(blob, 'cuentas_siete_colinas.pdf');
     }
   };
 

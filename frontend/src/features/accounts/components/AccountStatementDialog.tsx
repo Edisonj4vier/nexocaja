@@ -329,7 +329,7 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
                     </div>
                     <div>
                       <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight">
-                        COOP. NEXOCAJA LTDA.
+                        CAJA COMUNAL SIETE COLINAS
                       </h1>
                       <p className="text-xs font-semibold text-emerald-700">
                         Caja de Ahorro y Crédito Comunitaria
@@ -454,7 +454,7 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
                 <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 text-emerald-800 font-semibold">
                     <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                    <span>PRODUCTO PROTEGIDO POR EL FONDO DE RESGUARDO COMUNITARIO NEXOCAJA</span>
+                    <span>PRODUCTO PROTEGIDO POR EL FONDO DE RESGUARDO COMUNITARIO SIETE COLINAS</span>
                   </div>
                   <span className="text-[11px] text-slate-500 font-medium">
                     Verificación oficial de transacciones en línea
@@ -541,7 +541,7 @@ export const AccountStatementDialog: React.FC<AccountStatementDialogProps> = ({
 
                 <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[10px] text-slate-400 gap-2">
                   <span>
-                    NexoCaja Core Financiero © {new Date().getFullYear()} | Documento oficial no negociable
+                    Siete Colinas · Caja Comunal © {new Date().getFullYear()} | Documento oficial no negociable
                   </span>
                   <span className="flex items-center gap-1 text-slate-500 font-medium">
                     <Building className="w-3 h-3 text-emerald-600" />

@@ -6,6 +6,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { QrCode } from '@/components/shared/QrCode';
+import { SieteColinasMark } from '@/components/shared/BrandLogo';
 import {
   Printer,
   Download,
@@ -133,11 +134,9 @@ export const TransactionVoucherModal: React.FC<TransactionVoucherModalProps> = (
           {/* Institutional Top Bar */}
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3 mb-4 pr-9">
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-emerald-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
-                NC
-              </div>
+              <SieteColinasMark className="h-5 w-auto" />
               <span className="font-extrabold text-sm tracking-tight text-slate-900 dark:text-white uppercase">
-                NexoCaja
+                Siete Colinas
               </span>
             </div>
             <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
@@ -203,7 +202,7 @@ export const TransactionVoucherModal: React.FC<TransactionVoucherModalProps> = (
             <div className="flex items-center justify-between">
               <span className="text-slate-400 font-medium">Institución:</span>
               <span className="font-medium text-slate-700 dark:text-zinc-300">
-                NexoCaja ({voucher.agency || 'Matriz'})
+                Siete Colinas ({voucher.agency || 'Matriz'})
               </span>
             </div>
 

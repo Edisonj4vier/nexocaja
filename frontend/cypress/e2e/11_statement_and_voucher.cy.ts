@@ -13,7 +13,7 @@ describe('11. Estado de Cuenta y Boucher Oficiales', () => {
       if ($body.find('table tbody tr').length > 0 && $body.find('button:contains("Boucher")').length > 0) {
         cy.get('button:contains("Boucher")').first().click({ force: true });
         cy.get('[role="dialog"]').should('be.visible');
-        cy.contains('NexoCaja').should('be.visible');
+        cy.contains('Siete Colinas').should('be.visible');
         cy.contains(/comprobante/i).should('be.visible');
         cy.contains(/Verificar la transacción con este QR/i).should('be.visible');
         cy.contains('button', 'Imprimir').should('be.visible');
@@ -39,7 +39,7 @@ describe('11. Estado de Cuenta y Boucher Oficiales', () => {
     // Verify AccountStatementDialog opened
     cy.get('[role="dialog"]').should('be.visible');
     cy.contains('Estado de Cuenta Oficial').should('be.visible');
-    cy.contains('COOP. NEXOCAJA LTDA.').should('be.visible');
+    cy.contains('CAJA COMUNAL SIETE COLINAS').should('be.visible');
     cy.contains('ESTADO DE CUENTA').should('be.visible');
     cy.contains(/SALDO ANTERIOR:/i).should('be.visible');
     cy.contains(/SALDO ACTUAL:/i).should('be.visible');

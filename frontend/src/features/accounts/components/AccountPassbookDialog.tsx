@@ -4,10 +4,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  Landmark,
   Loader2,
   Printer,
 } from 'lucide-react';
+import { BrandLogo } from '@/components/shared/BrandLogo';
 import {
   Dialog,
   DialogContent,
@@ -239,9 +239,9 @@ export function AccountPassbookDialog({
             </div>
           ) : passbook && activePageData ? (
             <div className="mx-auto max-w-[540px] bg-white text-slate-900 rounded-md shadow-md border border-slate-300 p-4 space-y-2">
-              {/* Institutional Header: N° LIBRETA (top-left) + NexoCaja & Title (top-right) */}
+              {/* Institutional Header: N° LIBRETA (left) | LIBRETA DE AHORROS (center) | BrandLogo (right) */}
               <div className="flex items-center justify-between gap-2 pb-1">
-                <div className="border border-emerald-600 bg-slate-50 rounded px-2.5 py-1 leading-tight">
+                <div className="border border-emerald-600 bg-slate-50 rounded px-2.5 py-1 leading-tight shrink-0">
                   <div className="text-[8px] font-bold uppercase tracking-wider text-slate-500">
                     N° Libreta
                   </div>
@@ -249,24 +249,15 @@ export function AccountPassbookDialog({
                     {passbook.passbookNumber || 'SIN EMITIR'}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-right">
-                  <div className="leading-tight">
-                    <div className="font-extrabold text-base text-emerald-600 tracking-tight">
-                      NexoCaja
-                    </div>
-                    <div className="font-extrabold text-xs tracking-wide text-slate-900">
-                      LIBRETA DE AHORROS
-                    </div>
-                  </div>
-                  <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                    <Landmark className="w-4 h-4" />
-                  </div>
+                <div className="text-center font-extrabold text-xs sm:text-sm tracking-wider text-slate-900">
+                  LIBRETA DE AHORROS
                 </div>
+                <BrandLogo variant="horizontal" size="sm" className="shrink-0" />
               </div>
 
               {/* Tagline Banner */}
               <div className="bg-emerald-600 text-white text-center text-[11px] italic font-medium py-1 rounded-t-sm">
-                Solidaria con la gente
+                De nuestra gente para la gente
               </div>
 
               {/* Socio / Account Metadata Strip: Left (SOCIO + C.I.), Right (CUENTA) */}
