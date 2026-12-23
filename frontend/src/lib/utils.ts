@@ -57,7 +57,7 @@ export function getApiErrorMessage(err: unknown, fallback: string): string {
     if (Array.isArray(message)) return message.join(', ');
     if (typeof message === 'string' && message.trim()) return message;
   }
-  if (err instanceof Error && err.message.trim()) {
+  if (import.meta.env.DEV && err instanceof Error && err.message.trim()) {
     return err.message;
   }
   return fallback;

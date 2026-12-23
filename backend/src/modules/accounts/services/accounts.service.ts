@@ -53,6 +53,8 @@ export class AccountsService {
   ) {}
 
   private async generateUniqueAccountNumber(): Promise<string> {
+    const datePrefix = formatEcuadorDateYMD().replaceAll('-', '');
+
     if (typeof this.prisma.$queryRaw === 'function') {
       try {
         const rows = await this.prisma.$queryRaw<
@@ -61,7 +63,7 @@ export class AccountsService {
           SELECT nextval('account_number_seq') AS seq
         `;
         if (rows?.[0]?.seq !== undefined) {
-          return `2101${String(Number(rows[0].seq)).padStart(8, '0')}`;
+          return `${datePrefix}${String(Number(rows[0].seq)).padStart(2, '0')}`;
         }
       } catch {
         // Fallback when sequence is not yet initialized in local dev DB
@@ -69,15 +71,15 @@ export class AccountsService {
     }
 
     const count = await this.prisma.account.count();
-    let seq = count + 1;
-    let accountNumber = `2101${String(seq).padStart(8, '0')}`;
+    let seq = Math.max(20, count + 20);
+    let accountNumber = `${datePrefix}${String(seq).padStart(2, '0')}`;
     let existing = await this.prisma.account.findUnique({
       where: { accountNumber },
     });
 
     while (existing) {
       seq++;
-      accountNumber = `2101${String(seq).padStart(8, '0')}`;
+      accountNumber = `${datePrefix}${String(seq).padStart(2, '0')}`;
       existing = await this.prisma.account.findUnique({
         where: { accountNumber },
       });

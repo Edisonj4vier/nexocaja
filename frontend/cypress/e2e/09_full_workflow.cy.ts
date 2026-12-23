@@ -65,7 +65,7 @@ describe('9. Flujo Integral de Negocio (Full Journey E2E)', () => {
     cy.contains('[role="dialog"] button', 'Siguiente').click({ force: true });
 
     // Paso 2: Seleccionar producto
-    cy.get('[role="dialog"]').contains('h4', 'Cuenta de Ahorros Básica').click({ force: true });
+    cy.get('[role="dialog"]').contains('h4', 'Ahorro Capital de Trabajo').click({ force: true });
     cy.contains('[role="dialog"] button', 'Siguiente').click({ force: true });
 
     // Paso 3: Confirmar apertura

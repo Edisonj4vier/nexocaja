@@ -28,7 +28,7 @@ describe('10. Flujo Integral: Socio 360° -> Ventanilla (Depósito Automático)'
     // Tomamos el número de cuenta de 12 dígitos de la columna Nro. Cuenta (columna 1)
     cy.get('table tbody tr').first().find('td').eq(1).find('span.font-mono').invoke('text').then((accountText) => {
       const accountNumber = accountText.trim();
-      expect(accountNumber).to.match(/^2101\d{8}$/);
+      expect(accountNumber).to.match(/^\d{8}\d{2,}$/);
 
       // 2. Interceptar el depósito y visitar ventanilla con el número de cuenta
       cy.intercept('POST', '**/api/movements/deposit').as('depositReq');

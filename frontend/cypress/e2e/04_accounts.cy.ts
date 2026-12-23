@@ -22,7 +22,7 @@ describe('4. Gestión de Cuentas y Libretas de Ahorro', () => {
 
     // Paso 2: Seleccionar producto de ahorro del catálogo
     cy.contains('Selecciona el Producto Financiero').should('be.visible');
-    cy.get('[role="dialog"]').contains('h4', 'Cuenta de Ahorros Básica').click({ force: true });
+    cy.get('[role="dialog"]').contains('h4', 'Ahorro Capital de Trabajo').click({ force: true });
     cy.contains('[role="dialog"] button', 'Siguiente').click({ force: true });
 
     // Paso 3: Confirmar apertura

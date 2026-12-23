@@ -8,6 +8,7 @@ import {
   ProductType,
 } from '@prisma/client';
 import { AccountsService } from './accounts.service';
+import { formatEcuadorDateYMD } from '../../../common/utils/date.util';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ExportService } from '../../export/export.service';
 
@@ -65,7 +66,7 @@ describe('AccountsService', () => {
 
   beforeEach(async () => {
     prisma = {
-      $queryRaw: jest.fn().mockResolvedValue([{ seq: BigInt(1) }]),
+      $queryRaw: jest.fn().mockResolvedValue([{ seq: BigInt(20) }]),
       $transaction: jest.fn(),
       account: {
         findUnique: jest.fn(),
@@ -117,11 +118,12 @@ describe('AccountsService', () => {
     };
 
     it('opens account strictly at $0.00 using PostgreSQL sequence and records actor audit', async () => {
+      const expectedAccountNumber = `${formatEcuadorDateYMD().replaceAll('-', '')}20`;
       prisma.client.findUnique.mockResolvedValue(mockClient);
       prisma.financialProduct.findUnique.mockResolvedValue(mockProduct);
       prisma.account.create.mockResolvedValue({
         id: 'acc-uuid',
-        accountNumber: '210100000001',
+        accountNumber: expectedAccountNumber,
         balance: new Prisma.Decimal(0),
         openingAmount: new Prisma.Decimal(0),
         interestRate: new Prisma.Decimal('2.50'),
@@ -134,7 +136,7 @@ describe('AccountsService', () => {
       expect(prisma.account.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            accountNumber: '210100000001',
+            accountNumber: expectedAccountNumber,
             balance: new Prisma.Decimal(0),
             openingAmount: new Prisma.Decimal(0),
             createdById: 'user-admin-1',
@@ -142,7 +144,7 @@ describe('AccountsService', () => {
           }),
         }),
       );
-      expect(result.accountNumber).toBe('210100000001');
+      expect(result.accountNumber).toBe(expectedAccountNumber);
     });
 
     it('rejects opening account for a BLOCKED or INACTIVE client', async () => {
