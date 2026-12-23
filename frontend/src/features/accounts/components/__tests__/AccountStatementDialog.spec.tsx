@@ -66,7 +66,7 @@ describe('AccountStatementDialog', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('COOP. NEXOCAJA LTDA.')).toBeInTheDocument();
+      expect(screen.getByText('CAJA COMUNAL SIETE COLINAS')).toBeInTheDocument();
     });
 
     expect(screen.getByText('Estado de Cuenta Oficial')).toBeInTheDocument();

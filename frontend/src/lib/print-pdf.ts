@@ -7,7 +7,7 @@ export function printPdf(buffer: BlobPart, filename?: string): Promise<void> {
   const safeFilename =
     filename && filename.toLowerCase().endsWith('.pdf')
       ? filename
-      : `${filename || 'documento_nexocaja'}.pdf`;
+      : `${filename || 'documento_siete_colinas'}.pdf`;
 
   const blob =
     buffer instanceof Blob ? buffer : new Blob([buffer], { type: 'application/pdf' });

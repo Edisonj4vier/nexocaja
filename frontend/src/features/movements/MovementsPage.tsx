@@ -105,11 +105,11 @@ export default function MovementsPage() {
     const blob = await exportMovements(format, params);
     if (blob) {
       if (format === 'excel') {
-        const filename = 'movimientos_nexocaja.xlsx';
+        const filename = 'movimientos_siete_colinas.xlsx';
         const contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
         downloadFile(blob, filename, contentType);
       } else {
-        await printPdf(blob, 'movimientos_nexocaja.pdf');
+        await printPdf(blob, 'movimientos_siete_colinas.pdf');
       }
     }
   };

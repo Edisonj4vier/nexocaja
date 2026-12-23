@@ -40,7 +40,7 @@ async function bootstrap() {
   app.useGlobalFilters(new HttpExceptionFilter());
 
   const config = new DocumentBuilder()
-    .setTitle('NexoCaja API')
+    .setTitle('Siete Colinas API')
     .setDescription('Sistema de Gestion para Cajas Comunitarias')
     .setVersion('1.0.0')
     .addBearerAuth()

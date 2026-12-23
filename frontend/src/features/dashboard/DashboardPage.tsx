@@ -96,7 +96,7 @@ export default function DashboardPage() {
             Dashboard
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            Resumen operativo y transacciones de NexoCaja en tiempo real.
+            Resumen operativo y transacciones de Siete Colinas en tiempo real.
           </p>
         </div>
         <Button

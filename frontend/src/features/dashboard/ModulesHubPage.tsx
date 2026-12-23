@@ -6,6 +6,7 @@ import { useDashboard } from './hooks/useDashboard';
 import { Button } from '@/components/ui/button';
 import { ModulesMenuDropdown } from '@/components/common/ModulesMenuDropdown';
 import { NotificationBell } from '@/components/common/NotificationBell';
+import { BrandLogo } from '@/components/shared/BrandLogo';
 import {
   LogOut,
   Users,
@@ -92,17 +93,10 @@ export default function ModulesHubPage() {
       <header className="h-16 border-b border-slate-200/80 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md px-6 lg:px-12 flex items-center justify-between sticky top-0 z-40 shadow-xs">
         {/* Logo & Branch */}
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-sm shadow-emerald-500/25">
-            <span className="text-white font-bold text-base tracking-wider">N</span>
-          </div>
-          <div>
-            <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-              NexoCaja
-            </span>
-            <span className="hidden sm:inline-block ml-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 px-2 py-0.5 rounded-full">
-              Sucursal Matriz
-            </span>
-          </div>
+          <BrandLogo variant="horizontal" size="md" />
+          <span className="hidden sm:inline-block text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 px-2 py-0.5 rounded-full">
+            Sucursal Matriz
+          </span>
         </div>
 
         {/* Center Clock */}
@@ -319,7 +313,7 @@ export default function ModulesHubPage() {
             <span className="hidden md:inline">Base de datos PostgreSQL Activa</span>
           </div>
           <div className="text-[11px] text-slate-400">
-            NexoCaja Core v2.1 • Plataforma Financiera Cooperativa
+            Siete Colinas · Caja Comunal • Plataforma Financiera Cooperativa
           </div>
         </div>
       </main>

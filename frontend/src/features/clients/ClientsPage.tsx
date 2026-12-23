@@ -129,11 +129,11 @@ export default function ClientsPage() {
     if (format === 'excel') {
       downloadFile(
         blob,
-        'socios_nexocaja.xlsx',
+        'socios_siete_colinas.xlsx',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       );
     } else {
-      await printPdf(blob, 'socios_nexocaja.pdf');
+      await printPdf(blob, 'socios_siete_colinas.pdf');
     }
   };
 

@@ -3,7 +3,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, Eye, EyeOff, Landmark, Loader2 } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { BrandLogo } from '@/components/shared/BrandLogo';
 import api from '@/lib/axios';
 import { getApiErrorMessage } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth.store';
@@ -12,7 +13,6 @@ import { Input } from '@/components/ui/input';
 import {
   Card,
   CardHeader,
-  CardTitle,
   CardDescription,
   CardContent,
   CardFooter,
@@ -55,21 +55,11 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-zinc-950 p-4">
       <Card className="w-full max-w-[400px] shadow-sm border-slate-200 dark:border-zinc-800">
-        <CardHeader className="space-y-3 text-center pb-4">
-          <div className="mx-auto w-12 h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
-            <Landmark className="w-6 h-6" />
-          </div>
-          <div className="space-y-1">
-            <CardTitle className="text-2xl font-bold tracking-tight">
-              NexoCaja
-            </CardTitle>
-            <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-              Sistema de Caja Comunitaria
-            </p>
-            <CardDescription className="pt-1">
-              Ingresa tus credenciales para acceder
-            </CardDescription>
-          </div>
+        <CardHeader className="space-y-2 text-center pb-4">
+          <BrandLogo variant="stacked" size="lg" />
+          <CardDescription className="pt-1">
+            Ingresa tus credenciales para acceder
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
