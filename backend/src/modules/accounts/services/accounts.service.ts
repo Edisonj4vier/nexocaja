@@ -6,6 +6,7 @@ import {
 import {
   AccountStatus,
   ClientStatus,
+  MovementType,
   Prisma,
   ProductStatus,
 } from '@prisma/client';
@@ -14,6 +15,7 @@ import { CreateAccountDto } from '../dto/create-account.dto';
 import { QueryAccountDto } from '../dto/query-account.dto';
 import { UpdateAccountStatusDto } from '../dto/update-account-status.dto';
 import { UpdateBeneficiariesDto } from '../dto/update-beneficiaries.dto';
+import { PassbookQueryDto } from '../dto/passbook-query.dto';
 import { ExportService, ExportColumn } from '../../export/export.service';
 import {
   startOfEcuadorDay,
@@ -594,5 +596,205 @@ export class AccountsService {
       endDate,
     );
     return this.exportService.generateCooperativeStatementPdf(statement);
+  }
+
+  private async generatePassbookNumber(): Promise<string> {
+    if (typeof this.prisma.$queryRaw === 'function') {
+      try {
+        const rows = await this.prisma.$queryRaw<
+          Array<{ seq: bigint | number }>
+        >`
+          SELECT nextval('passbook_number_seq') AS seq
+        `;
+        if (rows?.[0]?.seq !== undefined) {
+          return String(Number(rows[0].seq)).padStart(8, '0');
+        }
+      } catch {
+        // Fallback when sequence is not yet initialized in local dev DB
+      }
+    }
+
+    const count = await this.prisma.account.count({
+      where: { passbookNumber: { not: null } },
+    });
+    let seq = count + 1;
+    let candidate = String(seq).padStart(8, '0');
+    let existing = await this.prisma.account.findUnique({
+      where: { passbookNumber: candidate },
+    });
+    while (existing) {
+      seq++;
+      candidate = String(seq).padStart(8, '0');
+      existing = await this.prisma.account.findUnique({
+        where: { passbookNumber: candidate },
+      });
+    }
+    return candidate;
+  }
+
+  private getPassbookTransMeta(type: MovementType): {
+    code: string;
+    isCredit: boolean;
+  } {
+    switch (type) {
+      case MovementType.DEPOSIT:
+        return { code: 'DEP', isCredit: true };
+      case MovementType.LOAN_DISBURSEMENT:
+        return { code: 'DES', isCredit: true };
+      case MovementType.LOAN_PAYMENT:
+        return { code: 'CUO', isCredit: false };
+      case MovementType.WITHDRAWAL:
+      default:
+        return { code: 'RET', isCredit: false };
+    }
+  }
+
+  async issuePassbook(accountId: string) {
+    const account = await this.prisma.account.findUnique({
+      where: { id: accountId },
+    });
+    if (!account) {
+      throw new NotFoundException('Cuenta no encontrada.');
+    }
+    if (account.passbookNumber) {
+      return {
+        id: account.id,
+        accountNumber: account.accountNumber,
+        passbookNumber: account.passbookNumber,
+        passbookIssuedAt: account.passbookIssuedAt,
+        alreadyIssued: true,
+      };
+    }
+
+    const passbookNumber = await this.generatePassbookNumber();
+    const updated = await this.prisma.account.update({
+      where: { id: accountId },
+      data: {
+        passbookNumber,
+        passbookIssuedAt: new Date(),
+      },
+      select: {
+        id: true,
+        accountNumber: true,
+        passbookNumber: true,
+        passbookIssuedAt: true,
+      },
+    });
+
+    return { ...updated, alreadyIssued: false };
+  }
+
+  async getPassbook(accountId: string, query?: PassbookQueryDto) {
+    const account = await this.prisma.account.findUnique({
+      where: { id: accountId },
+      include: {
+        client: true,
+        product: true,
+      },
+    });
+    if (!account) {
+      throw new NotFoundException('Cuenta no encontrada.');
+    }
+
+    const movements = await this.prisma.movement.findMany({
+      where: { accountId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+
+    const PAGE_SIZE = 30;
+    let runningBalance = ZERO;
+
+    const allRows = movements.map((m, idx) => {
+      const amountDec = new Prisma.Decimal(m.amount);
+      const { code, isCredit } = this.getPassbookTransMeta(m.type);
+      runningBalance = isCredit
+        ? runningBalance.plus(amountDec)
+        : runningBalance.minus(amountDec);
+
+      const date = formatEcuadorDateYMD(new Date(m.createdAt));
+      const sign = isCredit ? '+' : '-';
+      const formattedValue = `${sign}${amountDec.toFixed(2)}`;
+      const formattedBalance = runningBalance.toFixed(2);
+      const reference = m.id.replaceAll('-', '').slice(-6).toUpperCase();
+
+      return {
+        lineNumber: (idx % PAGE_SIZE) + 1,
+        globalIndex: idx + 1,
+        date,
+        value: formattedValue,
+        balance: formattedBalance,
+        transCode: code,
+        reference,
+        isCredit,
+      };
+    });
+
+    const totalPages = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
+    const allPages = Array.from({ length: totalPages }, (_, pageIdx) => {
+      const slice = allRows.slice(
+        pageIdx * PAGE_SIZE,
+        (pageIdx + 1) * PAGE_SIZE,
+      );
+      const paddedRows = Array.from({ length: PAGE_SIZE }, (_, rowIdx) => {
+        const existing = slice[rowIdx];
+        if (existing) return existing;
+        return {
+          lineNumber: rowIdx + 1,
+          globalIndex: pageIdx * PAGE_SIZE + rowIdx + 1,
+          date: '',
+          value: '',
+          balance: '',
+          transCode: '',
+          reference: '',
+          isCredit: true,
+        };
+      });
+      return {
+        pageNumber: pageIdx + 1,
+        rows: paddedRows,
+      };
+    });
+
+    const filteredPages = query?.page
+      ? allPages.filter((p) => p.pageNumber === query.page)
+      : allPages;
+
+    return {
+      account: {
+        id: account.id,
+        accountNumber: account.accountNumber,
+        productName: account.product?.name || 'Sin producto asignado',
+        agency: account.agency || 'Matriz',
+        status: account.status,
+      },
+      client: {
+        id: account.client.id,
+        fullName:
+          `${account.client.lastName} ${account.client.firstName}`.toUpperCase(),
+        identificationNumber: account.client.identificationNumber,
+        memberCode: account.client.memberCode || 'S/N',
+      },
+      passbookNumber: account.passbookNumber,
+      issuedAt: account.passbookIssuedAt,
+      pageSize: PAGE_SIZE,
+      totalMovements: allRows.length,
+      totalPages,
+      pages: filteredPages.length > 0 ? filteredPages : [allPages[0]],
+    };
+  }
+
+  async exportPassbookPdf(accountId: string, query?: PassbookQueryDto) {
+    const issued = await this.issuePassbook(accountId);
+    const passbook = await this.getPassbook(accountId, query);
+
+    return this.exportService.generatePassbookPdf({
+      accountNumber: passbook.account.accountNumber,
+      identificationNumber: passbook.client.identificationNumber,
+      passbookNumber: issued.passbookNumber || '00000000',
+      clientFullName: passbook.client.fullName,
+      productName: passbook.account.productName,
+      agency: passbook.account.agency,
+      pages: passbook.pages,
+    });
   }
 }

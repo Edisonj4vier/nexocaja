@@ -19,6 +19,7 @@ import { QueryAccountDto } from '../dto/query-account.dto';
 import { UpdateAccountStatusDto } from '../dto/update-account-status.dto';
 import { UpdateBeneficiariesDto } from '../dto/update-beneficiaries.dto';
 import { StatementQueryDto } from '../dto/statement-query.dto';
+import { PassbookQueryDto } from '../dto/passbook-query.dto';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -111,6 +112,37 @@ export class AccountsController {
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename=estado-cuenta-${id}.pdf`,
+      'Content-Length': buffer.length,
+    });
+    res.send(buffer);
+  }
+
+  @Roles('ADMIN', 'CASHIER', 'CUSTOMER_SERVICE')
+  @Post(':id/passbook/issue')
+  issuePassbook(@Param('id', ParseUUIDPipe) id: string) {
+    return this.accountsService.issuePassbook(id);
+  }
+
+  @Roles('ADMIN', 'CASHIER', 'CUSTOMER_SERVICE')
+  @Get(':id/passbook')
+  getPassbook(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: PassbookQueryDto,
+  ) {
+    return this.accountsService.getPassbook(id, query);
+  }
+
+  @Roles('ADMIN', 'CASHIER', 'CUSTOMER_SERVICE')
+  @Get(':id/passbook/pdf')
+  async exportPassbookPdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: PassbookQueryDto,
+    @Res() res: Response,
+  ) {
+    const buffer = await this.accountsService.exportPassbookPdf(id, query);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename=libreta-ahorros-${id}.pdf`,
       'Content-Length': buffer.length,
     });
     res.send(buffer);
