@@ -1013,7 +1013,7 @@ describe('NexoCaja E2E Tests', () => {
 
       const basic = res.body.data.find((p: any) => p.code === 'AH-BASICA');
       expect(basic).toBeDefined();
-      expect(basic.name).toContain('Básica');
+      expect(basic.name).toBe('Ahorro Capital de Trabajo');
       basicProductId = basic.id;
     });
 
