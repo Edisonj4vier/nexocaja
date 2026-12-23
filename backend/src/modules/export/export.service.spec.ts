@@ -143,6 +143,37 @@ describe('ExportService', () => {
       expect(buffer).toBeInstanceOf(Buffer);
       expect(buffer.length).toBeGreaterThan(1000);
       expect(buffer.subarray(0, 5).toString()).toBe('%PDF-');
+      expect(buffer.toString('latin1')).toContain('/Count 1');
+    });
+  });
+
+  describe('generatePassbookPdf', () => {
+    it('returns a valid A5 PDF buffer with 30 ruled rows', async () => {
+      const rows = Array.from({ length: 30 }, (_, idx) => ({
+        lineNumber: idx + 1,
+        date: idx === 0 ? '2026-12-22' : '',
+        value: idx === 0 ? '+150.00' : '',
+        balance: idx === 0 ? '150.00' : '',
+        transCode: idx === 0 ? 'DEP' : '',
+        reference: idx === 0 ? 'A1B2C3' : '',
+        isCredit: true,
+      }));
+
+      const buffer = await service.generatePassbookPdf({
+        accountNumber: '2026122220',
+        identificationNumber: '0202398087',
+        passbookNumber: '00000230',
+        clientFullName: 'ROCHINA CHILENO LUIS ENRIQUE',
+        productName: 'Ahorro Capital de Trabajo',
+        agency: 'Matriz',
+        pages: [{ pageNumber: 1, rows }],
+      });
+
+      expect(buffer).toBeInstanceOf(Buffer);
+      expect(buffer.length).toBeGreaterThan(1000);
+      expect(buffer.subarray(0, 5).toString()).toBe('%PDF-');
+      // Guarantee no accidental blank overflow pages
+      expect(buffer.toString('latin1')).toContain('/Count 1');
     });
   });
 });

@@ -21,8 +21,10 @@ import {
   Building,
   Users,
   Receipt,
+  BookOpen,
 } from 'lucide-react';
 import { AccountStatementDialog } from './components/AccountStatementDialog';
+import { AccountPassbookDialog } from './components/AccountPassbookDialog';
 import { TransactionVoucherModal } from '@/features/movements/components/TransactionVoucherModal';
 import { useAuthStore } from '@/stores/auth.store';
 import { useUiStore } from '@/stores/ui.store';
@@ -49,6 +51,7 @@ export default function AccountDetailPage() {
   );
   const [isStatusOpen, setIsStatusOpen] = useState(false);
   const [isStatementOpen, setIsStatementOpen] = useState(false);
+  const [isPassbookOpen, setIsPassbookOpen] = useState(false);
   const [selectedVoucher, setSelectedVoucher] = useState<TransactionVoucher | null>(null);
   const [isVoucherOpen, setIsVoucherOpen] = useState(false);
 
@@ -270,6 +273,14 @@ export default function AccountDetailPage() {
             >
               <Receipt className="w-4 h-4 text-emerald-400" />
               Estado de Cuenta
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setIsPassbookOpen(true)}
+              className="border-sky-500/50 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 text-xs h-9 px-4 gap-1.5 font-semibold"
+            >
+              <BookOpen className="w-4 h-4 text-sky-400" />
+              Libreta de Ahorros
             </Button>
           </div>
 
@@ -541,6 +552,12 @@ export default function AccountDetailPage() {
       <AccountStatementDialog
         open={isStatementOpen}
         onOpenChange={setIsStatementOpen}
+        accountId={account.id}
+      />
+
+      <AccountPassbookDialog
+        open={isPassbookOpen}
+        onOpenChange={setIsPassbookOpen}
         accountId={account.id}
       />
 

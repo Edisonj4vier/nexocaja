@@ -133,6 +133,8 @@ export interface Account {
   statusChangedBy?: string | null;
   openedAt: string;
   closedAt?: string | null;
+  passbookNumber?: string | null;
+  passbookIssuedAt?: string | null;
   beneficiaries?: Beneficiary[];
   movements?: Movement[];
   _count?: {
@@ -140,6 +142,44 @@ export interface Account {
   };
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PassbookRow {
+  lineNumber: number;
+  globalIndex: number;
+  date: string;
+  value: string;
+  balance: string;
+  transCode: string;
+  reference: string;
+  isCredit: boolean;
+}
+
+export interface PassbookPage {
+  pageNumber: number;
+  rows: PassbookRow[];
+}
+
+export interface AccountPassbook {
+  account: {
+    id: string;
+    accountNumber: string;
+    productName: string;
+    agency: string;
+    status: AccountStatus;
+  };
+  client: {
+    id: string;
+    fullName: string;
+    identificationNumber: string;
+    memberCode: string;
+  };
+  passbookNumber: string | null;
+  issuedAt: string | null;
+  pageSize: number;
+  totalMovements: number;
+  totalPages: number;
+  pages: PassbookPage[];
 }
 
 // --- Socio 360 Summary ---

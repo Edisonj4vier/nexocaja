@@ -365,4 +365,93 @@ describe('AccountsService', () => {
       ).rejects.toThrow(BadRequestException);
     });
   });
+
+  describe('passbook (libreta de ahorros)', () => {
+    const mockAccountWithClient = {
+      id: 'acc-1',
+      accountNumber: '2026122220',
+      agency: 'Matriz',
+      status: AccountStatus.ACTIVE,
+      passbookNumber: null,
+      passbookIssuedAt: null,
+      product: { name: 'Ahorro Capital de Trabajo' },
+      client: {
+        id: 'client-1',
+        firstName: 'Luis',
+        lastName: 'Rochina',
+        identificationNumber: '0202398087',
+        memberCode: 'SOC-000001',
+      },
+    };
+
+    it('issues a sequential passbook number when not yet issued', async () => {
+      prisma.account.findUnique.mockResolvedValue(mockAccountWithClient);
+      prisma.$queryRaw.mockResolvedValueOnce([{ seq: BigInt(230) }]);
+      prisma.account.update.mockResolvedValue({
+        id: 'acc-1',
+        accountNumber: '2026122220',
+        passbookNumber: '00000230',
+        passbookIssuedAt: new Date('2026-12-22T12:00:00Z'),
+      });
+
+      const result = await service.issuePassbook('acc-1');
+      expect(result.passbookNumber).toBe('00000230');
+      expect(result.alreadyIssued).toBe(false);
+    });
+
+    it('returns existing passbook number idempotently', async () => {
+      prisma.account.findUnique.mockResolvedValue({
+        ...mockAccountWithClient,
+        passbookNumber: '00000230',
+        passbookIssuedAt: new Date('2026-12-22T12:00:00Z'),
+      });
+
+      const result = await service.issuePassbook('acc-1');
+      expect(result.passbookNumber).toBe('00000230');
+      expect(result.alreadyIssued).toBe(true);
+      expect(prisma.account.update).not.toHaveBeenCalled();
+    });
+
+    it('builds fixed 30-row pages with exact running balance and short transaction codes', async () => {
+      prisma.account.findUnique.mockResolvedValue({
+        ...mockAccountWithClient,
+        passbookNumber: '00000230',
+      });
+      prisma.movement.findMany.mockResolvedValue([
+        {
+          id: 'mov-11111111-2222-3333-4444-555555555555',
+          type: 'DEPOSIT',
+          amount: new Prisma.Decimal('100.00'),
+          createdAt: new Date('2026-12-22T15:00:00Z'),
+        },
+        {
+          id: 'mov-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+          type: 'WITHDRAWAL',
+          amount: new Prisma.Decimal('25.50'),
+          createdAt: new Date('2026-12-22T16:00:00Z'),
+        },
+      ]);
+
+      const passbook = await service.getPassbook('acc-1');
+      expect(passbook.pageSize).toBe(30);
+      expect(passbook.totalPages).toBe(1);
+      expect(passbook.totalMovements).toBe(2);
+      expect(passbook.pages[0].rows).toHaveLength(30);
+      expect(passbook.pages[0].rows[0]).toMatchObject({
+        lineNumber: 1,
+        value: '+100.00',
+        balance: '100.00',
+        transCode: 'DEP',
+        isCredit: true,
+      });
+      expect(passbook.pages[0].rows[1]).toMatchObject({
+        lineNumber: 2,
+        value: '-25.50',
+        balance: '74.50',
+        transCode: 'RET',
+        isCredit: false,
+      });
+      expect(passbook.pages[0].rows[2].date).toBe('');
+    });
+  });
 });

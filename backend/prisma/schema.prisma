@@ -215,6 +215,8 @@ model Account {
   updatedBy       User?             @relation("AccountUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   openedAt        DateTime          @default(now()) @map("opened_at")
   closedAt        DateTime?         @map("closed_at")
+  passbookNumber  String?           @unique @map("passbook_number")
+  passbookIssuedAt DateTime?        @map("passbook_issued_at")
 
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")

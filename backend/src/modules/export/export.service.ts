@@ -318,7 +318,7 @@ export class ExportService {
   }): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({
-        margin: 30,
+        margins: { top: 30, bottom: 0, left: 30, right: 30 },
         size: 'A4',
         layout: 'portrait',
         bufferPages: true,
@@ -1080,7 +1080,7 @@ export class ExportService {
   ): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({
-        margin: 30,
+        margins: { top: 30, bottom: 0, left: 30, right: 30 },
         size: 'A4',
         layout: 'portrait',
         bufferPages: true,
@@ -1476,6 +1476,304 @@ export class ExportService {
           { width: contentWidth / 2, align: 'right', lineBreak: false },
         );
       }
+
+      doc.end();
+    });
+  }
+
+  async generatePassbookPdf(passbook: {
+    accountNumber: string;
+    identificationNumber: string;
+    passbookNumber: string;
+    clientFullName: string;
+    productName: string;
+    agency: string;
+    pages: Array<{
+      pageNumber: number;
+      rows: Array<{
+        lineNumber: number;
+        date: string;
+        value: string;
+        balance: string;
+        transCode: string;
+        reference: string;
+        isCredit: boolean;
+      }>;
+    }>;
+  }): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const doc = new PDFDocument({
+        margins: { top: 0, bottom: 0, left: 0, right: 0 },
+        size: 'A5',
+        layout: 'portrait',
+        bufferPages: true,
+        info: {
+          Title: `Libreta de Ahorros - ${passbook.accountNumber}`,
+          Author: 'NexoCaja - Sistema de Caja Comunitaria',
+          Creator: 'NexoCaja Core Financiero',
+        },
+      });
+      const buffers: Buffer[] = [];
+      doc.on('data', (chunk: Buffer) => buffers.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(buffers)));
+      doc.on('error', reject);
+
+      const margin = 22;
+      const contentWidth = doc.page.width - margin * 2;
+      const primaryColor = '#059669';
+      const darkHeader = '#0F172A';
+      const darkText = '#0F172A';
+      const mutedText = '#475569';
+      const stripeColor = '#F1F5F9';
+      const borderColor = '#059669';
+
+      passbook.pages.forEach((page, pageIdx) => {
+        if (pageIdx > 0) doc.addPage();
+
+        let y = margin;
+
+        // 1. Header: Prominent N° LIBRETA box (top-left) + NexoCaja & title (top-right)
+        const badgeW = 112;
+        const badgeH = 26;
+        doc.rect(margin, y + 2, badgeW, badgeH).fill('#F8FAFC');
+        doc
+          .rect(margin, y + 2, badgeW, badgeH)
+          .lineWidth(0.9)
+          .stroke(borderColor);
+        doc
+          .fillColor(mutedText)
+          .font('Helvetica-Bold')
+          .fontSize(6)
+          .text('N° LIBRETA', margin + 6, y + 5, { lineBreak: false });
+        doc
+          .fillColor(darkText)
+          .font('Courier-Bold')
+          .fontSize(11)
+          .text(passbook.passbookNumber, margin + 6, y + 13, {
+            width: badgeW - 12,
+            lineBreak: false,
+          });
+
+        doc
+          .fillColor(primaryColor)
+          .font('Helvetica-Bold')
+          .fontSize(13)
+          .text('NexoCaja', margin, y + 2, {
+            width: contentWidth,
+            align: 'right',
+            lineBreak: false,
+          });
+        doc
+          .fillColor(darkHeader)
+          .font('Helvetica-Bold')
+          .fontSize(10.5)
+          .text('LIBRETA DE AHORROS', margin, y + 17, {
+            width: contentWidth,
+            align: 'right',
+            lineBreak: false,
+          });
+
+        y += 34;
+
+        // 2. Tagline banner
+        doc.rect(margin, y, contentWidth, 15).fill(primaryColor);
+        doc
+          .fillColor('#FFFFFF')
+          .font('Helvetica-Oblique')
+          .fontSize(8)
+          .text('Solidaria con la gente', margin, y + 3.5, {
+            width: contentWidth,
+            align: 'center',
+            lineBreak: false,
+          });
+        y += 15;
+
+        // 3. Metadata band: Left (SOCIO + C.I.), Right (CUENTA)
+        const metaHeight = 30;
+        doc.rect(margin, y, contentWidth, metaHeight).fill('#F8FAFC');
+        doc
+          .rect(margin, y, contentWidth, metaHeight)
+          .lineWidth(0.75)
+          .stroke(borderColor);
+
+        doc.fontSize(7.5).fillColor(darkText);
+        doc.font('Helvetica-Bold').text('SOCIO: ', margin + 6, y + 5, {
+          continued: true,
+        });
+        doc.font('Helvetica').text(passbook.clientFullName, {
+          width: contentWidth - 150,
+          ellipsis: true,
+          lineBreak: false,
+        });
+
+        doc.font('Helvetica-Bold').text('C.I.: ', margin + 6, y + 17, {
+          continued: true,
+        });
+        doc.font('Courier').text(passbook.identificationNumber, {
+          lineBreak: false,
+        });
+
+        doc
+          .font('Helvetica-Bold')
+          .text('CUENTA: ', margin + contentWidth - 135, y + 11, {
+            width: 42,
+            align: 'right',
+            lineBreak: false,
+          });
+        doc
+          .font('Courier-Bold')
+          .text(passbook.accountNumber, margin + contentWidth - 92, y + 11, {
+            width: 86,
+            align: 'right',
+            lineBreak: false,
+          });
+
+        y += metaHeight + 6;
+
+        // 4. Table Header (30-row ruled grid)
+        const colWidths = {
+          num: 22,
+          date: 68,
+          value: 74,
+          balance: 78,
+          trans: 50,
+          ref: contentWidth - (22 + 68 + 74 + 78 + 50),
+        };
+        const headerH = 16;
+        const rowH = 13.8;
+
+        doc.rect(margin, y, contentWidth, headerH).fill(darkHeader);
+        doc
+          .rect(margin, y, contentWidth, headerH + rowH * 30)
+          .lineWidth(0.8)
+          .stroke(borderColor);
+
+        const colX = {
+          num: margin,
+          date: margin + colWidths.num,
+          value: margin + colWidths.num + colWidths.date,
+          balance: margin + colWidths.num + colWidths.date + colWidths.value,
+          trans:
+            margin +
+            colWidths.num +
+            colWidths.date +
+            colWidths.value +
+            colWidths.balance,
+          ref:
+            margin +
+            colWidths.num +
+            colWidths.date +
+            colWidths.value +
+            colWidths.balance +
+            colWidths.trans,
+        };
+
+        doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(7.2);
+        doc.text('#', colX.num + 3, y + 4.5, {
+          width: colWidths.num - 4,
+          align: 'center',
+          lineBreak: false,
+        });
+        doc.text('FECHA', colX.date + 4, y + 4.5, {
+          width: colWidths.date - 8,
+          align: 'left',
+          lineBreak: false,
+        });
+        doc.text('VALOR', colX.value + 4, y + 4.5, {
+          width: colWidths.value - 8,
+          align: 'right',
+          lineBreak: false,
+        });
+        doc.text('SALDO', colX.balance + 4, y + 4.5, {
+          width: colWidths.balance - 8,
+          align: 'right',
+          lineBreak: false,
+        });
+        doc.text('TRANS.', colX.trans + 2, y + 4.5, {
+          width: colWidths.trans - 4,
+          align: 'center',
+          lineBreak: false,
+        });
+        doc.text('REF.', colX.ref + 3, y + 4.5, {
+          width: colWidths.ref - 6,
+          align: 'center',
+          lineBreak: false,
+        });
+
+        y += headerH;
+
+        // 5. Exactly 30 rows
+        page.rows.forEach((row, idx) => {
+          if (idx % 2 === 1) {
+            doc.rect(margin + 0.5, y, contentWidth - 1, rowH).fill(stripeColor);
+          }
+
+          doc.fillColor(mutedText).font('Helvetica').fontSize(6.5);
+          doc.text(`${row.lineNumber}.`, colX.num + 1, y + 3.8, {
+            width: colWidths.num - 2,
+            align: 'center',
+            lineBreak: false,
+          });
+
+          if (row.date) {
+            doc.fillColor(darkText).font('Courier').fontSize(7.1);
+            doc.text(row.date, colX.date + 4, y + 3.8, {
+              width: colWidths.date - 6,
+              align: 'left',
+              lineBreak: false,
+            });
+            doc
+              .fillColor(row.isCredit ? '#059669' : '#BE123C')
+              .text(row.value, colX.value + 2, y + 3.8, {
+                width: colWidths.value - 6,
+                align: 'right',
+                lineBreak: false,
+              });
+            doc
+              .fillColor(darkText)
+              .text(row.balance, colX.balance + 2, y + 3.8, {
+                width: colWidths.balance - 6,
+                align: 'right',
+                lineBreak: false,
+              });
+            doc.text(row.transCode, colX.trans + 1, y + 3.8, {
+              width: colWidths.trans - 2,
+              align: 'center',
+              lineBreak: false,
+            });
+            doc.fontSize(6.3).text(row.reference, colX.ref + 2, y + 4, {
+              width: colWidths.ref - 4,
+              align: 'center',
+              lineBreak: false,
+            });
+          }
+
+          y += rowH;
+        });
+
+        // 6. Footer banner (comfortably inside A5 height: ~565pt < 595.28pt)
+        const footerY = y + 8;
+        doc.rect(margin, footerY, contentWidth, 24).fill(primaryColor);
+        doc
+          .fillColor('#FFFFFF')
+          .font('Helvetica-Bold')
+          .fontSize(6.2)
+          .text(
+            `${passbook.productName.toUpperCase()}  •  AGENCIA ${(passbook.agency || 'MATRIZ').toUpperCase()}  •  PÁGINA ${page.pageNumber} DE ${passbook.pages.length}`,
+            margin + 4,
+            footerY + 5,
+            { width: contentWidth - 8, align: 'center', lineBreak: false },
+          );
+        doc
+          .font('Helvetica')
+          .fontSize(6)
+          .text(
+            'SÍRVASE VERIFICAR QUE LAS TRANSACCIONES ESTÉN CORRECTAS.',
+            margin + 4,
+            footerY + 14,
+            { width: contentWidth - 8, align: 'center', lineBreak: false },
+          );
+      });
 
       doc.end();
     });
