@@ -275,7 +275,7 @@ export class ClientsService {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: 'asc' },
         include: {
           _count: {
             select: { accounts: true },
@@ -323,7 +323,7 @@ export class ClientsService {
             product: true,
             beneficiaries: true,
           },
-          orderBy: { createdAt: 'desc' },
+          orderBy: { createdAt: 'asc' },
         },
       },
     });

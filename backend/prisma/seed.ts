@@ -94,7 +94,7 @@ async function main() {
     },
     {
       code: 'APORTACIONES',
-      name: 'Cuenta de Aportaciones Sociales',
+      name: 'Certificado de Aportación',
       type: ProductType.CONTRIBUTION,
       interestRate: 0.0,
       interestPeriodicity: 'ANUAL',

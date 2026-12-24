@@ -19,6 +19,7 @@ describe('AccountsService', () => {
     $transaction: jest.Mock;
     account: {
       findUnique: jest.Mock;
+      findFirst: jest.Mock;
       findMany: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
@@ -26,12 +27,18 @@ describe('AccountsService', () => {
     };
     client: {
       findUnique: jest.Mock;
+      update: jest.Mock;
     };
     financialProduct: {
       findUnique: jest.Mock;
+      findFirst: jest.Mock;
+    };
+    cashRegister: {
+      findFirst: jest.Mock;
     };
     movement: {
       findMany: jest.Mock;
+      create: jest.Mock;
     };
   };
   let exportService: {
@@ -67,9 +74,10 @@ describe('AccountsService', () => {
   beforeEach(async () => {
     prisma = {
       $queryRaw: jest.fn().mockResolvedValue([{ seq: BigInt(20) }]),
-      $transaction: jest.fn(),
+      $transaction: jest.fn((cb: (tx: unknown) => unknown) => cb(prisma)),
       account: {
         findUnique: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
@@ -77,12 +85,18 @@ describe('AccountsService', () => {
       },
       client: {
         findUnique: jest.fn(),
+        update: jest.fn(),
       },
       financialProduct: {
         findUnique: jest.fn(),
+        findFirst: jest.fn(),
+      },
+      cashRegister: {
+        findFirst: jest.fn(),
       },
       movement: {
         findMany: jest.fn(),
+        create: jest.fn(),
       },
     };
 
@@ -117,10 +131,71 @@ describe('AccountsService', () => {
       ],
     };
 
-    it('opens account strictly at $0.00 using PostgreSQL sequence and records actor audit', async () => {
+    it('opens AH-BASICA ($10) + Certificado de Aportación ($5) atomically with open cash register when client has no contribution account', async () => {
+      const datePrefix = formatEcuadorDateYMD().replaceAll('-', '');
+      const expectedSavingsNumber = `${datePrefix}20`;
+      const expectedContribNumber = `${datePrefix}21`;
+      const contributionProduct = {
+        id: 'prod-contrib',
+        code: 'APORTACIONES',
+        name: 'Certificado de Aportación',
+        type: ProductType.CONTRIBUTION,
+        interestRate: new Prisma.Decimal('0.00'),
+        status: ProductStatus.ACTIVE,
+      };
+
+      prisma.$queryRaw
+        .mockResolvedValueOnce([{ seq: BigInt(20) }])
+        .mockResolvedValueOnce([{ seq: BigInt(21) }]);
+      prisma.client.findUnique.mockResolvedValue(mockClient);
+      prisma.financialProduct.findUnique
+        .mockResolvedValueOnce(mockProduct)
+        .mockResolvedValueOnce(contributionProduct);
+      prisma.account.findFirst.mockResolvedValueOnce(null);
+      prisma.cashRegister.findFirst.mockResolvedValueOnce({ id: 'reg-1' });
+      prisma.account.create
+        .mockResolvedValueOnce({
+          id: 'acc-savings',
+          accountNumber: expectedSavingsNumber,
+          balance: new Prisma.Decimal('10.00'),
+          openingAmount: new Prisma.Decimal('10.00'),
+          interestRate: new Prisma.Decimal('2.50'),
+          agency: 'Matriz',
+          status: AccountStatus.ACTIVE,
+        })
+        .mockResolvedValueOnce({
+          id: 'acc-contrib',
+          accountNumber: expectedContribNumber,
+          balance: new Prisma.Decimal('5.00'),
+          openingAmount: new Prisma.Decimal('5.00'),
+          interestRate: new Prisma.Decimal('0.00'),
+          agency: 'Matriz',
+          status: AccountStatus.ACTIVE,
+        });
+
+      const result = (await service.create(createDto, 'user-admin-1')) as {
+        accountNumber: string;
+        companionAccount?: { accountNumber: string };
+      };
+
+      expect(result.accountNumber).toBe(expectedSavingsNumber);
+      expect(result.companionAccount?.accountNumber).toBe(
+        expectedContribNumber,
+      );
+      expect(prisma.movement.create).toHaveBeenCalledTimes(2);
+      expect(prisma.client.update).toHaveBeenCalledWith({
+        where: { id: 'client-1' },
+        data: {
+          totalContributions: { increment: new Prisma.Decimal('5.00') },
+        },
+      });
+    });
+
+    it('opens second AH-BASICA strictly at $0.00 without duplicating Certificado de Aportación', async () => {
       const expectedAccountNumber = `${formatEcuadorDateYMD().replaceAll('-', '')}20`;
       prisma.client.findUnique.mockResolvedValue(mockClient);
       prisma.financialProduct.findUnique.mockResolvedValue(mockProduct);
+      prisma.account.findFirst.mockResolvedValueOnce({ id: 'existing-contrib' });
       prisma.account.create.mockResolvedValue({
         id: 'acc-uuid',
         accountNumber: expectedAccountNumber,
@@ -145,6 +220,19 @@ describe('AccountsService', () => {
         }),
       );
       expect(result.accountNumber).toBe(expectedAccountNumber);
+      expect(prisma.movement.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects opening first AH-BASICA when user has no open cash register', async () => {
+      prisma.client.findUnique.mockResolvedValue(mockClient);
+      prisma.financialProduct.findUnique.mockResolvedValue(mockProduct);
+      prisma.account.findFirst.mockResolvedValueOnce(null);
+      prisma.cashRegister.findFirst.mockResolvedValueOnce(null);
+
+      await expect(service.create(createDto, 'user-admin-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.account.create).not.toHaveBeenCalled();
     });
 
     it('rejects opening account for a BLOCKED or INACTIVE client', async () => {

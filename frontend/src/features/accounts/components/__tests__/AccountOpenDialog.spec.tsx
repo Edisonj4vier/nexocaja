@@ -122,7 +122,7 @@ describe('AccountOpenDialog component', () => {
     await waitFor(() => {
       expect(screen.getByText(/Beneficiarios de la Cuenta/i)).toBeInTheDocument();
     });
-    expect(screen.getByText(/Saldo de Apertura: \$0\.00/i)).toBeInTheDocument();
+    expect(screen.getByText(/Apertura Dual \(Requiere caja abierta\)/i)).toBeInTheDocument();
 
     const nameInput = screen.getByPlaceholderText(/Ej. Carmen Rodríguez/i);
     const relInput = screen.getByPlaceholderText(/Ej. Cónyuge, Hijo\/a/i);
