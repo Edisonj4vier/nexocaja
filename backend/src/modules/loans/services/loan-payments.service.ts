@@ -32,7 +32,7 @@ export class LoanPaymentsService {
     const prefix = `PAG-${year}-`;
     const lastPayment = await tx.loanPayment.findFirst({
       where: { receiptNumber: { startsWith: prefix } },
-      orderBy: { receiptNumber: 'asc' },
+      orderBy: { receiptNumber: 'desc' },
       select: { receiptNumber: true },
     });
 

@@ -276,7 +276,7 @@ export class LoansService {
     const prefix = `PR-${year}-`;
     const lastLoan = await tx.loan.findFirst({
       where: { loanNumber: { startsWith: prefix } },
-      orderBy: { loanNumber: 'asc' },
+      orderBy: { loanNumber: 'desc' },
       select: { loanNumber: true },
     });
 

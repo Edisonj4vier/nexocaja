@@ -352,7 +352,7 @@ export default function AccountDetailPage() {
           <div className="p-4 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                Extracto de Transacciones
+                Extracto de Movimientos
               </h3>
               <span className="text-xs text-slate-500 dark:text-zinc-400">
                 Últimos movimientos registrados en ventanilla
