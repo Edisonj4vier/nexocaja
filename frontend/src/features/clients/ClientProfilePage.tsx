@@ -451,7 +451,11 @@ export default function ClientProfilePage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => navigate(`/app/accounts/${acc.id}`)}
+                          onClick={() =>
+                            navigate(`/app/accounts/${acc.id}`, {
+                              state: { fromClientId: client.id },
+                            })
+                          }
                           className="text-xs text-emerald-600 hover:text-emerald-700 p-0 font-semibold flex items-center gap-1"
                         >
                           <span>Ficha</span>
