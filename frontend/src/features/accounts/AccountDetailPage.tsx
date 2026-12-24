@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAccountDetail } from './hooks/useAccountDetail';
 import { useAccounts } from './hooks/useAccounts';
 import { buildAccountStatusOptions } from './accountStatusOptions';
@@ -37,6 +37,9 @@ import api from '@/lib/axios';
 export default function AccountDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const fromClientId = (location.state as { fromClientId?: string } | null)
+    ?.fromClientId;
   const user = useAuthStore((state) => state.user);
   const roleName = getUserRoleName(user);
   const isAdmin = roleName === 'ADMIN';
@@ -145,11 +148,17 @@ export default function AccountDetailPage() {
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
-          onClick={() => navigate('/app/accounts')}
-          className="flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
+          onClick={() =>
+            navigate(fromClientId ? `/app/clients/${fromClientId}` : '/app/accounts')
+          }
+          className="flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4 text-slate-400" />
-          <span>Volver al Listado de Cuentas</span>
+          <span>
+            {fromClientId
+              ? 'Volver a la Ficha 360° del Socio'
+              : 'Volver al Listado de Cuentas'}
+          </span>
         </button>
 
         <div className="flex items-center gap-2">
@@ -343,7 +352,7 @@ export default function AccountDetailPage() {
           <div className="p-4 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                Extracto de Transacciones
+                Extracto de Movimientos
               </h3>
               <span className="text-xs text-slate-500 dark:text-zinc-400">
                 Últimos movimientos registrados en ventanilla

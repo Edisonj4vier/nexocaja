@@ -111,6 +111,9 @@ export default function LoanDetailPage() {
         data.client.accounts?.find((a) => a.product?.type !== 'CONTRIBUTION')?.id ||
         '';
       setDisburseAccountId(defaultAcc);
+      if (data.firstPaymentDate) {
+        setFirstPaymentDate(data.firstPaymentDate.split('T')[0]);
+      }
     } catch {
       toast.error('No se pudo cargar el detalle del préstamo.');
     } finally {

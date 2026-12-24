@@ -13,6 +13,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { FinancialProductsModule } from './modules/financial-products/financial-products.module';
 import { LoansModule } from './modules/loans/loans.module';
+import { AccountingModule } from './modules/accounting/accounting.module';
 import configuration from './config/configuration';
 import { validationSchema } from './config/validation';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
@@ -39,6 +40,7 @@ import { APP_GUARD } from '@nestjs/core';
     DashboardModule,
     ReportsModule,
     LoansModule,
+    AccountingModule,
     ThrottlerModule.forRoot([
       {
         ttl: 60000,

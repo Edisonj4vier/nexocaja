@@ -328,9 +328,13 @@ export default function LoanRequestPage() {
                   </Badge>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1">
-                  Aportaciones:{' '}
+                  Ahorro Capital de Trabajo:{' '}
                   <span className="font-mono font-semibold">
-                    {formatCurrency(selectedClient.totalContributions ?? 0)}
+                    {formatCurrency(
+                      clientAccounts
+                        .filter((a) => a.product?.code === 'AH-BASICA')
+                        .reduce((sum, a) => sum + Number(a.balance || 0), 0),
+                    )}
                   </span>{' '}
                   • Ingresos mensuales:{' '}
                   <span className="font-mono font-semibold">

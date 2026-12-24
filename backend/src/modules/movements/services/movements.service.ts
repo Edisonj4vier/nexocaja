@@ -261,7 +261,7 @@ export class MovementsService {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: 'asc' },
         include: {
           user: {
             select: { firstName: true, lastName: true },
@@ -329,7 +329,7 @@ export class MovementsService {
 
     const movements = await this.prisma.movement.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: 'asc' },
       take: 5000,
       include: {
         user: true,

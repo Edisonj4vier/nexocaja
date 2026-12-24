@@ -334,16 +334,8 @@ export class LoansService {
       }
     }
 
-    const minContribRatio = Number(product.minContributionRatio);
-    if (minContribRatio > 0) {
-      const requiredContrib = (dto.principalAmount * minContribRatio) / 100;
-      const actualContrib = Number(client.totalContributions);
-      if (actualContrib < requiredContrib) {
-        throw new BadRequestException(
-          `El socio requiere al menos $${requiredContrib.toFixed(2)} en aportaciones (${minContribRatio}% del crédito). Actual: $${actualContrib.toFixed(2)}.`,
-        );
-      }
-    }
+    // El encaje de aportaciones ya no bloquea la solicitud de crédito;
+    // el saldo de Ahorro Capital de Trabajo se muestra como referencia informativa.
 
     if (dto.disbursementAccountId) {
       const account = await this.prisma.account.findUnique({
@@ -479,7 +471,7 @@ export class LoansService {
           where,
           skip,
           take: limit,
-          orderBy: { createdAt: 'desc' },
+          orderBy: { createdAt: 'asc' },
           include: {
             client: {
               select: {
@@ -550,7 +542,7 @@ export class LoansService {
           orderBy: { installmentNumber: 'asc' },
         },
         payments: {
-          orderBy: { paymentDate: 'desc' },
+          orderBy: { paymentDate: 'asc' },
           include: {
             user: { select: { id: true, firstName: true, lastName: true } },
           },

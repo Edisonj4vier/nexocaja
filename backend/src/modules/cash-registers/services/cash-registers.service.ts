@@ -92,7 +92,7 @@ export class CashRegistersService {
       where: { userId, status: 'OPEN' },
       include: {
         movements: {
-          orderBy: { createdAt: 'desc' },
+          orderBy: { createdAt: 'asc' },
           take: 10,
           include: {
             account: true,

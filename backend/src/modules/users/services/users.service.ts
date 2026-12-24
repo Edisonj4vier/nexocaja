@@ -85,7 +85,7 @@ export class UsersService {
         skip,
         take: limit,
         include: { role: true },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: 'asc' },
       }),
       this.prisma.user.count({ where }),
     ]);
@@ -187,7 +187,7 @@ export class UsersService {
     const users = await this.prisma.user.findMany({
       where,
       include: { role: true },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: 'asc' },
     });
 
     const formatUserStatus = (s: string) => {

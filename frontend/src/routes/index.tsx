@@ -20,6 +20,9 @@ const LoansPage = lazy(() => import('@/features/loans/LoansPage'));
 const LoanRequestPage = lazy(() => import('@/features/loans/LoanRequestPage'));
 const LoanDetailPage = lazy(() => import('@/features/loans/LoanDetailPage'));
 const LoanApprovalsPage = lazy(() => import('@/features/approvals/LoanApprovalsPage'));
+const AccountingPage = lazy(() => import('@/features/accounting/AccountingPage'));
+const ChartOfAccountsPage = lazy(() => import('@/features/accounting/ChartOfAccountsPage'));
+const BalanceSheetPage = lazy(() => import('@/features/accounting/BalanceSheetPage'));
 const PageLoader = () => (
   <div className="flex h-[50vh] w-full items-center justify-center text-sm text-zinc-500">
     Cargando módulo...
@@ -89,6 +92,9 @@ export default function AppRoutes() {
         <Route path="loans/products" element={<LoanProductsPage />} />
         <Route path="loans/:id" element={<LoanDetailPage />} />
         <Route path="approvals" element={<LoanApprovalsPage />} />
+        <Route path="accounting" element={<AccountingPage />} />
+        <Route path="accounting/accounts" element={<ChartOfAccountsPage />} />
+        <Route path="accounting/balance-sheet" element={<BalanceSheetPage />} />
         <Route path="reports" element={<ReportsPage />} />
       </Route>
 
@@ -100,6 +106,7 @@ export default function AppRoutes() {
       <Route path="/cash-register" element={<Navigate to="/app/cash-register" replace />} />
       <Route path="/movements" element={<Navigate to="/app/movements" replace />} />
       <Route path="/loans" element={<Navigate to="/app/loans" replace />} />
+      <Route path="/accounting" element={<Navigate to="/app/accounting" replace />} />
       <Route path="/reports" element={<Navigate to="/app/reports" replace />} />
 
       <Route path="*" element={<Navigate to="/" replace />} />

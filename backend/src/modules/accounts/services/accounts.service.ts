@@ -5,10 +5,12 @@ import {
 } from '@nestjs/common';
 import {
   AccountStatus,
+  CashRegisterStatus,
   ClientStatus,
   MovementType,
   Prisma,
   ProductStatus,
+  ProductType,
 } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateAccountDto } from '../dto/create-account.dto';
@@ -28,6 +30,8 @@ import {
 } from '../domain/account-status.rules';
 
 const ZERO = new Prisma.Decimal(0);
+const CAPITAL_SAVINGS_OPENING_AMOUNT = new Prisma.Decimal('10.00');
+const CONTRIBUTION_OPENING_AMOUNT = new Prisma.Decimal('5.00');
 const MAX_EXPORT_ROWS = 5000;
 
 function formatAccountStatusLabel(status: string): string {
@@ -153,6 +157,153 @@ export class AccountsService {
       validateBeneficiaries(dto.beneficiaries);
     }
 
+    const beneficiariesData =
+      dto.beneficiaries && dto.beneficiaries.length > 0
+        ? {
+            create: dto.beneficiaries.map((b) => ({
+              fullName: b.fullName,
+              identificationNumber: b.identificationNumber,
+              relationship: b.relationship,
+              percentage: new Prisma.Decimal(b.percentage),
+            })),
+          }
+        : undefined;
+
+    const isCapitalSavings = product.code === 'AH-BASICA';
+    if (isCapitalSavings) {
+      const existingContribution = await this.prisma.account.findFirst({
+        where: {
+          clientId: dto.clientId,
+          product: { type: ProductType.CONTRIBUTION },
+        },
+        select: { id: true },
+      });
+
+      if (!existingContribution) {
+        if (!actorUserId) {
+          throw new BadRequestException(
+            'Debes iniciar sesión con una caja abierta para aperturar Ahorro Capital de Trabajo.',
+          );
+        }
+
+        const openRegister = await this.prisma.cashRegister.findFirst({
+          where: {
+            userId: actorUserId,
+            status: CashRegisterStatus.OPEN,
+          },
+          select: { id: true },
+        });
+
+        if (!openRegister) {
+          throw new BadRequestException(
+            'Debes tener una caja abierta para aperturar Ahorro Capital de Trabajo con el depósito de apertura ($10.00 ahorro + $5.00 certificado de aportación = $15.00).',
+          );
+        }
+
+        const contributionProduct =
+          (await this.prisma.financialProduct.findUnique({
+            where: { code: 'APORTACIONES' },
+          })) ??
+          (await this.prisma.financialProduct.findFirst({
+            where: {
+              type: ProductType.CONTRIBUTION,
+              status: ProductStatus.ACTIVE,
+            },
+          }));
+
+        if (!contributionProduct) {
+          throw new NotFoundException(
+            'No se encontró el producto financiero Certificado de Aportación (APORTACIONES).',
+          );
+        }
+
+        const savingsAccountNumber = await this.generateUniqueAccountNumber();
+        const contributionAccountNumber =
+          await this.generateUniqueAccountNumber();
+
+        return this.prisma.$transaction(async (tx) => {
+          const savingsAccount = await tx.account.create({
+            data: {
+              clientId: dto.clientId,
+              productId: product.id,
+              accountNumber: savingsAccountNumber,
+              balance: CAPITAL_SAVINGS_OPENING_AMOUNT,
+              openingAmount: CAPITAL_SAVINGS_OPENING_AMOUNT,
+              interestRate: new Prisma.Decimal(product.interestRate),
+              agency: dto.agency || 'Matriz',
+              status: AccountStatus.ACTIVE,
+              createdById: actorUserId,
+              updatedById: actorUserId,
+              beneficiaries: beneficiariesData,
+            },
+            include: {
+              client: true,
+              product: true,
+              beneficiaries: true,
+            },
+          });
+
+          await tx.movement.create({
+            data: {
+              type: MovementType.DEPOSIT,
+              amount: CAPITAL_SAVINGS_OPENING_AMOUNT,
+              accountId: savingsAccount.id,
+              cashRegisterId: openRegister.id,
+              userId: actorUserId,
+              observations: 'DEPÓSITO DE APERTURA',
+            },
+          });
+
+          const contributionAccount = await tx.account.create({
+            data: {
+              clientId: dto.clientId,
+              productId: contributionProduct.id,
+              accountNumber: contributionAccountNumber,
+              balance: CONTRIBUTION_OPENING_AMOUNT,
+              openingAmount: CONTRIBUTION_OPENING_AMOUNT,
+              interestRate: new Prisma.Decimal(
+                contributionProduct.interestRate,
+              ),
+              agency: dto.agency || 'Matriz',
+              status: AccountStatus.ACTIVE,
+              createdById: actorUserId,
+              updatedById: actorUserId,
+              beneficiaries: beneficiariesData,
+            },
+            include: {
+              product: true,
+              beneficiaries: true,
+            },
+          });
+
+          await tx.movement.create({
+            data: {
+              type: MovementType.DEPOSIT,
+              amount: CONTRIBUTION_OPENING_AMOUNT,
+              accountId: contributionAccount.id,
+              cashRegisterId: openRegister.id,
+              userId: actorUserId,
+              observations: 'DEPÓSITO DE APERTURA',
+            },
+          });
+
+          await tx.client.update({
+            where: { id: dto.clientId },
+            data: {
+              totalContributions: {
+                increment: CONTRIBUTION_OPENING_AMOUNT,
+              },
+            },
+          });
+
+          return {
+            ...savingsAccount,
+            companionAccount: contributionAccount,
+          };
+        });
+      }
+    }
+
     const accountNumber = await this.generateUniqueAccountNumber();
 
     return this.prisma.account.create({
@@ -167,17 +318,7 @@ export class AccountsService {
         status: AccountStatus.ACTIVE,
         createdById: actorUserId,
         updatedById: actorUserId,
-        beneficiaries:
-          dto.beneficiaries && dto.beneficiaries.length > 0
-            ? {
-                create: dto.beneficiaries.map((b) => ({
-                  fullName: b.fullName,
-                  identificationNumber: b.identificationNumber,
-                  relationship: b.relationship,
-                  percentage: new Prisma.Decimal(b.percentage),
-                })),
-              }
-            : undefined,
+        beneficiaries: beneficiariesData,
       },
       include: {
         client: true,
@@ -198,7 +339,7 @@ export class AccountsService {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: 'asc' },
         include: {
           client: {
             select: {
@@ -247,7 +388,7 @@ export class AccountsService {
         product: true,
         beneficiaries: true,
         movements: {
-          orderBy: { createdAt: 'desc' },
+          orderBy: { createdAt: 'asc' },
           take: 50,
           include: {
             user: {
@@ -345,7 +486,7 @@ export class AccountsService {
 
     const accounts = await this.prisma.account.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: 'asc' },
       take: MAX_EXPORT_ROWS,
       include: {
         client: true,

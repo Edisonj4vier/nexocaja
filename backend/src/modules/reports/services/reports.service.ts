@@ -152,7 +152,7 @@ export class ReportsService {
       include: {
         client: true,
       },
-      orderBy: { openedAt: 'desc' },
+      orderBy: { openedAt: 'asc' },
     });
 
     const data = accounts.map((a) => ({
@@ -198,7 +198,7 @@ export class ReportsService {
         user: true,
         cashRegister: true,
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: 'asc' },
     });
 
     let totalDeposits = 0;
@@ -258,7 +258,7 @@ export class ReportsService {
         user: true,
         movements: true,
       },
-      orderBy: { openedAt: 'desc' },
+      orderBy: { openedAt: 'asc' },
     });
 
     const data = registers.map((r) => {
@@ -770,7 +770,7 @@ export class ReportsService {
         client: true,
         product: true,
       },
-      orderBy: { requestedAt: 'desc' },
+      orderBy: { requestedAt: 'asc' },
     });
 
     const data = loans.map((l) => ({

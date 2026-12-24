@@ -311,20 +311,36 @@ export function AccountOpenDialog({
         ? `${selectedClient.lastName} ${selectedClient.firstName}`
         : 'el socio';
       const minOpen = Number(selectedProduct?.minOpeningAmount || 0);
-      toast.success(
-        '¡Cuenta Aperturada en $0.00!',
-        `Cuenta N° ${newAccount.accountNumber || ''} creada para ${clientName}.${
-          minOpen > 0
-            ? ` Realiza el depósito inicial mínimo de ${formatCurrency(minOpen)} en Ventanilla de Caja.`
-            : ''
-        }`,
-        {
-          action: {
-            label: 'Ver Cuenta',
-            onClick: () => navigate(`/app/accounts/${newAccount.id}`),
+      const companionAccount = newAccount.companionAccount as
+        | { accountNumber?: string }
+        | undefined;
+      if (companionAccount?.accountNumber) {
+        toast.success(
+          '¡Cuentas Aperturadas ($15.00)!',
+          `Ahorro Capital de Trabajo N° ${newAccount.accountNumber || ''} ($10.00) y Certificado de Aportación N° ${companionAccount.accountNumber} ($5.00) creados para ${clientName}.`,
+          {
+            action: {
+              label: 'Ver Cuenta',
+              onClick: () => navigate(`/app/accounts/${newAccount.id}`),
+            },
           },
-        },
-      );
+        );
+      } else {
+        toast.success(
+          '¡Cuenta Aperturada en $0.00!',
+          `Cuenta N° ${newAccount.accountNumber || ''} creada para ${clientName}.${
+            minOpen > 0
+              ? ` Realiza el depósito inicial mínimo de ${formatCurrency(minOpen)} en Ventanilla de Caja.`
+              : ''
+          }`,
+          {
+            action: {
+              label: 'Ver Cuenta',
+              onClick: () => navigate(`/app/accounts/${newAccount.id}`),
+            },
+          },
+        );
+      }
     } catch (err: unknown) {
       toast.error(
         'Error al aperturar cuenta',
@@ -574,18 +590,33 @@ export function AccountOpenDialog({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 text-xs">
-                    <span className="font-bold text-emerald-800 dark:text-emerald-300 block">
-                      Saldo de Apertura: $0.00 (Control de Caja)
-                    </span>
-                    <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
-                      La libreta se apertura en $0.00. El primer depósito en efectivo
-                      {Number(selectedProduct?.minOpeningAmount || 0) > 0
-                        ? ` (mínimo ${formatCurrency(selectedProduct?.minOpeningAmount)})`
-                        : ''}{' '}
-                      se registra en Ventanilla de Caja con comprobante oficial.
-                    </p>
-                  </div>
+                  {selectedProduct?.code === 'AH-BASICA' ? (
+                    <div className="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 text-xs">
+                      <span className="font-bold text-emerald-800 dark:text-emerald-300 block">
+                        Apertura Dual (Requiere caja abierta)
+                      </span>
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+                        Si el socio aún no posee Certificado de Aportación, se abrirán
+                        ambas cuentas automáticamente: <strong>$10.00</strong> en{' '}
+                        <em>Ahorro Capital de Trabajo</em> y <strong>$5.00</strong> en{' '}
+                        <em>Certificado de Aportación</em> (total <strong>$15.00</strong>).
+                        Si ya posee certificado, la nueva cuenta se abrirá en <strong>$0.00</strong>.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 text-xs">
+                      <span className="font-bold text-emerald-800 dark:text-emerald-300 block">
+                        Saldo de Apertura: $0.00 (Control de Caja)
+                      </span>
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+                        La libreta se apertura en $0.00. El primer depósito en efectivo
+                        {Number(selectedProduct?.minOpeningAmount || 0) > 0
+                          ? ` (mínimo ${formatCurrency(selectedProduct?.minOpeningAmount)})`
+                          : ''}{' '}
+                        se registra en Ventanilla de Caja con comprobante oficial.
+                      </p>
+                    </div>
+                  )}
 
                   <FormField
                     control={form.control}

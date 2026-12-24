@@ -518,3 +518,37 @@ model LoanGuarantor {
   @@index([loanId])
   @@map("loan_guarantors")
 }
+
+// ==========================================
+// MÓDULO DE CONTABILIDAD (ACCOUNTING)
+// ==========================================
+
+enum AccountingAccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+model AccountingAccount {
+  id          String                @id @default(uuid())
+  code        String                @unique
+  name        String
+  type        AccountingAccountType
+  level       Int
+  parentId    String?               @map("parent_id")
+  parent      AccountingAccount?    @relation("AccountingAccountHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children    AccountingAccount[]   @relation("AccountingAccountHierarchy")
+  isDetail    Boolean               @default(false) @map("is_detail")
+  allowManual Boolean               @default(true) @map("allow_manual")
+  isActive    Boolean               @default(true) @map("is_active")
+
+  createdAt   DateTime              @default(now()) @map("created_at")
+  updatedAt   DateTime              @updatedAt @map("updated_at")
+
+  @@index([type])
+  @@index([parentId])
+  @@index([isActive])
+  @@map("accounting_accounts")
+}

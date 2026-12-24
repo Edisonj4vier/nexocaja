@@ -7,6 +7,7 @@ export type ModuleType =
   | 'CAJAS'
   | 'PRESTAMOS'
   | 'APROBACIONES'
+  | 'CONTABILIDAD'
   | 'ADMINISTRACION'
   | 'REPORTES'
   | null;
