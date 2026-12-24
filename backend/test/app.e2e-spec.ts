@@ -449,6 +449,18 @@ describe('NexoCaja E2E Tests', () => {
   // SECCIÓN 5: GESTIÓN DE CUENTAS
   // ============================================================
   describe('5. Gestión de Cuentas', () => {
+    beforeAll(async () => {
+      // La apertura dual (Ahorro + Certificado de Aportación) requiere caja abierta
+      try {
+        await request(app.getHttpServer())
+          .post('/api/cash-registers/open')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ openingBalance: 1000, observations: 'Caja E2E apertura' });
+      } catch {
+        // Ignorar si ya existe una caja abierta
+      }
+    });
+
     it('5.1 — Abrir cuenta para Carlos', async () => {
       const productsRes = await request(app.getHttpServer())
         .get('/api/financial-products')
@@ -471,7 +483,7 @@ describe('NexoCaja E2E Tests', () => {
       expect(res.body.data).toHaveProperty('accountNumber');
       expect(res.body.data.clientId).toBe(clientId);
       expect(res.body.data.status).toBe('ACTIVE');
-      expect(Number(res.body.data.balance)).toBe(0);
+      expect(Number(res.body.data.balance)).toBe(10);
       accountId = res.body.data.id;
       accountNumber = res.body.data.accountNumber;
     });
@@ -612,7 +624,7 @@ describe('NexoCaja E2E Tests', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
-      expect(Number(res.body.data.balance)).toBe(500);
+      expect(Number(res.body.data.balance)).toBe(510);
     });
 
     it('7.3 — Registrar segundo depósito', async () => {
@@ -635,7 +647,7 @@ describe('NexoCaja E2E Tests', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
-      expect(Number(res.body.data.balance)).toBe(800);
+      expect(Number(res.body.data.balance)).toBe(810);
     });
 
     it('7.5 — Registrar retiro exitoso', async () => {
@@ -659,7 +671,7 @@ describe('NexoCaja E2E Tests', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
-      expect(Number(res.body.data.balance)).toBe(600);
+      expect(Number(res.body.data.balance)).toBe(610);
     });
 
     it('7.7 — Retiro con saldo insuficiente falla', async () => {
@@ -681,7 +693,7 @@ describe('NexoCaja E2E Tests', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
-      expect(Number(res.body.data.balance)).toBe(600);
+      expect(Number(res.body.data.balance)).toBe(610);
     });
 
     it('7.9 — Depósito con monto inválido (0) falla', async () => {
@@ -786,7 +798,7 @@ describe('NexoCaja E2E Tests', () => {
           (a: any) => a.id === accountId,
         );
         if (account) {
-          expect(Number(account.balance)).toBe(600);
+          expect(Number(account.balance)).toBe(610);
         }
       }
     });
@@ -797,8 +809,8 @@ describe('NexoCaja E2E Tests', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
-      // 500 + 300 - 200 = 600
-      expect(Number(res.body.data.balance)).toBe(600);
+      // 10 (apertura) + 500 + 300 - 200 = 610
+      expect(Number(res.body.data.balance)).toBe(610);
     });
   });
 
