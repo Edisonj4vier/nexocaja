@@ -5,7 +5,7 @@ import { useUiStore, type ModuleType } from '@/stores/ui.store';
 import { Button } from '@/components/ui/button';
 import { ModulesMenuDropdown } from '@/components/common/ModulesMenuDropdown';
 import { NotificationBell } from '@/components/common/NotificationBell';
-import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, ArrowLeft, Sun, Moon, Calculator, Layers, Banknote, ClipboardCheck } from 'lucide-react';
+import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, ArrowLeft, Sun, Moon, Calculator, Layers, Banknote, ClipboardCheck, BookOpen, GitBranch, Scale } from 'lucide-react';
 
 export default function MainLayout() {
   const { user, logout } = useAuthStore();
@@ -48,6 +48,7 @@ export default function MainLayout() {
     if (path.startsWith('/app/cash-register') || path.startsWith('/app/movements')) return 'CAJAS';
     if (path.startsWith('/app/loans')) return 'PRESTAMOS';
     if (path.startsWith('/app/approvals')) return 'APROBACIONES';
+    if (path.startsWith('/app/accounting')) return 'CONTABILIDAD';
     if (path.startsWith('/app/users')) return 'ADMINISTRACION';
     if (path.startsWith('/app/reports')) return 'REPORTES';
     if (path.startsWith('/app/dashboard')) return 'DASHBOARD';
@@ -86,6 +87,9 @@ export default function MainLayout() {
     { name: 'Simulador', icon: Calculator, path: '/app/loans/simulator', module: 'PRESTAMOS', allowed: true },
     { name: 'Productos', icon: Layers, path: '/app/loans/products', module: 'PRESTAMOS', allowed: true },
     { name: 'Bandeja Aprobaciones', icon: ClipboardCheck, path: '/app/approvals', module: 'APROBACIONES', allowed: isAdmin },
+    { name: 'Resumen', icon: BookOpen, path: '/app/accounting', module: 'CONTABILIDAD', allowed: isAdmin },
+    { name: 'Plan de Cuentas', icon: GitBranch, path: '/app/accounting/accounts', module: 'CONTABILIDAD', allowed: isAdmin },
+    { name: 'Balance General', icon: Scale, path: '/app/accounting/balance-sheet', module: 'CONTABILIDAD', allowed: isAdmin },
     { name: 'Reportes', icon: FileText, path: '/app/reports', module: 'REPORTES', allowed: true },
   ].filter((item) => item.allowed && item.module === effectiveModule);
 
@@ -96,6 +100,7 @@ export default function MainLayout() {
     'CAJAS': 'Cajas y Operaciones',
     'PRESTAMOS': 'Préstamos y Crédito',
     'APROBACIONES': 'Aprobaciones',
+    'CONTABILIDAD': 'Contabilidad',
     'ADMINISTRACION': 'Administración',
     'REPORTES': 'Reportes',
   };

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BarChart3,
+  BookOpen,
   Calculator,
   ChevronDown,
   ClipboardCheck,
@@ -154,6 +155,16 @@ export function ModulesMenuDropdown({
       visible: true,
     },
     {
+      moduleName: 'CONTABILIDAD' as ModuleType,
+      route: '/app/accounting',
+      title: 'Contabilidad',
+      description: 'Plan de cuentas, libro diario, mayor y balances.',
+      badge: 'Plan de Cuentas',
+      icon: BookOpen,
+      iconBg: 'bg-cyan-50 dark:bg-cyan-950/70 text-cyan-600',
+      visible: isAdmin,
+    },
+    {
       moduleName: 'ADMINISTRACION' as ModuleType,
       route: '/app/users',
       title: 'Administración',
@@ -220,7 +231,7 @@ export function ModulesMenuDropdown({
                       <Icon className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <span className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate block">
+                      <span className="text-xs font-bold uppercase tracking-wide text-slate-900 dark:text-zinc-100 truncate block">
                         {item.title}
                       </span>
                       <p className="text-[11px] text-slate-500 dark:text-zinc-400 line-clamp-2 mt-0.5 leading-snug">
