@@ -3,7 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Calculator,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Plus,
   Search,
   Trash2,
@@ -27,6 +29,11 @@ import { CurrencyInput } from '@/components/ui/currency-input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -36,6 +43,182 @@ import {
 import { ClientSearchModal } from '@/components/clients/ClientSearchModal';
 import { formatCurrency } from '@/lib/utils';
 import { toast } from '@/stores/toast.store';
+
+const OTHER_RELATIONSHIP = 'Otro (especificar)';
+const RELATIONSHIP_GROUPS = [
+  {
+    label: '1. Pareja (Cónyuge o Conviviente)',
+    options: [
+      'Cónyuge (Esposo / Esposa)',
+      'Unión de hecho / Conviviente / Pareja',
+    ],
+  },
+  {
+    label: '2. Familiares directos (Consanguinidad)',
+    options: [
+      'Padre',
+      'Madre',
+      'Hijo / Hija',
+      'Hermano / Hermana',
+      'Abuelo / Abuela',
+      'Nieto / Nieta',
+      'Tío / Tía',
+      'Sobrino / Sobrina',
+      'Primo / Prima',
+    ],
+  },
+  {
+    label: '3. Familiares políticos (Afinidad)',
+    options: [
+      'Suegro / Suegra',
+      'Yerno / Nuera',
+      'Cuñado / Cuñada',
+      'Padrastro / Madrastra',
+      'Hijastro / Hijastra',
+    ],
+  },
+  {
+    label: '4. Referencias no familiares / Otros',
+    options: [
+      'Amigo / Amiga',
+      'Vecino / Vecina',
+      'Compañero / Compañera de trabajo',
+      'Jefe / Supervisor',
+      'Socio / Socia',
+      'Tutor / Tutora legal',
+      OTHER_RELATIONSHIP,
+    ],
+  },
+];
+const KNOWN_RELATIONSHIPS = new Set(
+  RELATIONSHIP_GROUPS.flatMap((grp) => grp.options),
+);
+
+function normalizeSearch(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function RelationshipSelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+
+  const isOther =
+    value === OTHER_RELATIONSHIP ||
+    (value !== '' && !KNOWN_RELATIONSHIPS.has(value));
+  const selectedLabel = isOther ? OTHER_RELATIONSHIP : value;
+
+  const q = normalizeSearch(query);
+  const filteredGroups = RELATIONSHIP_GROUPS.map((group) => ({
+    ...group,
+    options: q
+      ? group.options.filter(
+          (opt) =>
+            normalizeSearch(opt).includes(q) ||
+            normalizeSearch(group.label).includes(q),
+        )
+      : group.options,
+  })).filter((group) => group.options.length > 0);
+
+  return (
+    <>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setQuery('');
+        }}
+      >
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none hover:bg-slate-50 dark:bg-input/30 dark:hover:bg-input/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 cursor-pointer"
+          >
+            <span
+              className={
+                selectedLabel
+                  ? 'truncate text-left'
+                  : 'truncate text-left text-muted-foreground'
+              }
+            >
+              {selectedLabel || 'Seleccionar...'}
+            </span>
+            <ChevronDown className="size-4 shrink-0 opacity-50" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          side="top"
+          avoidCollisions={false}
+          align="start"
+          className="w-72 p-0 rounded-xl overflow-hidden"
+        >
+          <div className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 px-3 py-2">
+            <Search className="size-4 shrink-0 text-slate-400" />
+            <input
+              type="text"
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar parentesco..."
+              className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+          </div>
+          <div className="h-56 overflow-y-auto p-1">
+            {filteredGroups.length === 0 ? (
+              <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+                Sin resultados.
+              </p>
+            ) : (
+              filteredGroups.map((group) => (
+                <div key={group.label} className="mb-1 last:mb-0">
+                  <div className="px-2 py-1.5 text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+                    {group.label}
+                  </div>
+                  {group.options.map((option) => {
+                    const active = selectedLabel === option;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => {
+                          onChange(option);
+                          setOpen(false);
+                          setQuery('');
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                      >
+                        <span className="truncate">{option}</span>
+                        {active && (
+                          <Check className="size-4 shrink-0 text-emerald-600" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
+      {isOther && (
+        <Input
+          value={value === OTHER_RELATIONSHIP ? '' : value}
+          onChange={(e) => onChange(e.target.value || OTHER_RELATIONSHIP)}
+          placeholder="Especifique parentesco"
+        />
+      )}
+    </>
+  );
+}
 
 export default function LoanRequestPage() {
   const navigate = useNavigate();
@@ -71,6 +254,10 @@ export default function LoanRequestPage() {
 
   // Guarantors
   const [guarantors, setGuarantors] = useState<LoanGuarantorInput[]>([]);
+  const [guarantorModalOpen, setGuarantorModalOpen] = useState(false);
+  const [editingGuarantorIdx, setEditingGuarantorIdx] = useState<number | null>(
+    null,
+  );
 
   const handleSelectClient = async (client: Client) => {
     setSelectedClient(client);
@@ -197,17 +384,48 @@ export default function LoanRequestPage() {
     }
   };
 
-  const addGuarantor = () => {
-    setGuarantors((prev) => [
-      ...prev,
-      {
-        fullName: '',
-        identificationNumber: '',
-        phone: '',
-        relationship: '',
-        monthlyIncome: undefined,
-      },
-    ]);
+  const openGuarantorModal = (idx: number | null) => {
+    setEditingGuarantorIdx(idx);
+    setGuarantorModalOpen(true);
+  };
+
+  const handleSelectGuarantor = (client: Client) => {
+    if (selectedClient && client.id === selectedClient.id) {
+      toast.error('El socio solicitante no puede ser su propio garante.');
+      return;
+    }
+    if (
+      guarantors.some(
+        (g, i) => i !== editingGuarantorIdx && g.clientId === client.id,
+      )
+    ) {
+      toast.error('Esta persona ya fue agregada como garante.');
+      return;
+    }
+    const fullName =
+      client.personType === 'LEGAL' && client.tradeName
+        ? client.tradeName
+        : `${client.lastName} ${client.firstName}`.trim();
+    const mapped: LoanGuarantorInput = {
+      clientId: client.id,
+      fullName,
+      identificationNumber: client.identificationNumber,
+      phone: client.phone ?? client.secondaryPhone ?? '',
+      relationship:
+        editingGuarantorIdx !== null
+          ? guarantors[editingGuarantorIdx]?.relationship ?? ''
+          : '',
+      monthlyIncome:
+        client.monthlyIncome != null && client.monthlyIncome !== ''
+          ? Number(client.monthlyIncome)
+          : undefined,
+    };
+    setGuarantors((prev) =>
+      editingGuarantorIdx !== null
+        ? prev.map((g, i) => (i === editingGuarantorIdx ? mapped : g))
+        : [...prev, mapped],
+    );
+    setEditingGuarantorIdx(null);
   };
 
   const updateGuarantor = (
@@ -542,7 +760,12 @@ export default function LoanRequestPage() {
               <Users className="w-5 h-5 text-emerald-600" />
               3. Garantes (Opcional)
             </h2>
-            <Button type="button" variant="outline" size="sm" onClick={addGuarantor}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => openGuarantorModal(null)}
+            >
               <Plus className="w-4 h-4 mr-1.5" />
               Agregar Garante
             </Button>
@@ -561,13 +784,25 @@ export default function LoanRequestPage() {
                 >
                   <div className="space-y-1 sm:col-span-2">
                     <Label className="text-xs">Nombre Completo</Label>
-                    <Input
-                      value={g.fullName}
-                      onChange={(e) =>
-                        updateGuarantor(idx, 'fullName', e.target.value)
-                      }
-                      placeholder="APELLIDOS NOMBRES"
-                    />
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        value={g.fullName}
+                        onChange={(e) =>
+                          updateGuarantor(idx, 'fullName', e.target.value)
+                        }
+                        placeholder="APELLIDOS NOMBRES"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="shrink-0"
+                        onClick={() => openGuarantorModal(idx)}
+                        title="Seleccionar persona"
+                      >
+                        <Search className="w-4 h-4" />
+                      </Button>
+                    </div>
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Cédula</Label>
@@ -581,12 +816,9 @@ export default function LoanRequestPage() {
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Parentesco</Label>
-                    <Input
+                    <RelationshipSelect
                       value={g.relationship}
-                      onChange={(e) =>
-                        updateGuarantor(idx, 'relationship', e.target.value)
-                      }
-                      placeholder="Cónyuge / Hermano"
+                      onChange={(v) => updateGuarantor(idx, 'relationship', v)}
                     />
                   </div>
                   <div className="flex items-center gap-2">
@@ -649,6 +881,21 @@ export default function LoanRequestPage() {
         onOpenChange={setClientModalOpen}
         onSelect={handleSelectClient}
         selectedClientId={selectedClient?.id}
+        statusFilter="ACTIVE"
+      />
+
+      <ClientSearchModal
+        open={guarantorModalOpen}
+        onOpenChange={(open) => {
+          setGuarantorModalOpen(open);
+          if (!open) setEditingGuarantorIdx(null);
+        }}
+        onSelect={handleSelectGuarantor}
+        selectedClientId={
+          editingGuarantorIdx !== null
+            ? guarantors[editingGuarantorIdx]?.clientId
+            : undefined
+        }
         statusFilter="ACTIVE"
       />
     </div>
