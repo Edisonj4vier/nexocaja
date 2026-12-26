@@ -4,6 +4,7 @@ import { useAccountDetail } from './hooks/useAccountDetail';
 import { useAccounts } from './hooks/useAccounts';
 import { buildAccountStatusOptions } from './accountStatusOptions';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { StatusChangeDialog } from '@/components/shared/StatusChangeDialog';
 import {
@@ -227,16 +228,70 @@ export default function AccountDetailPage() {
           </div>
 
           <div className="text-left md:text-right">
-            <span className="text-xs uppercase font-medium text-slate-400 block tracking-wider">
-              Saldo Disponible
-            </span>
-            <div className="text-3xl lg:text-4xl font-extrabold text-white tracking-tight mt-1">
-              {formatCurrency(account.balance)}
-            </div>
-            <span className="text-xs text-emerald-400 font-semibold block mt-1">
-              Tasa: {Number(account.interestRate || account.product?.interestRate || 0).toFixed(2)}%
-              anual
-            </span>
+            {(() => {
+              const isContribution = account.product?.type === 'CONTRIBUTION';
+              const isCapitalSavings = account.product?.code === 'AH-BASICA';
+              const accountingBalance = Number(account.balance || 0);
+              const rawBlocked =
+                account.blockedBalance !== undefined
+                  ? Number(account.blockedBalance)
+                  : isContribution
+                  ? accountingBalance
+                  : isCapitalSavings
+                  ? Math.min(
+                      accountingBalance,
+                      Math.max(
+                        Number(account.product?.minBalance || 0),
+                        Number(account.openingAmount || 0),
+                      ),
+                    )
+                  : 0;
+              const availableBalance =
+                account.availableBalance !== undefined
+                  ? Number(account.availableBalance)
+                  : Math.max(0, accountingBalance - rawBlocked);
+
+              return (
+                <>
+                  <span className="text-xs uppercase font-medium text-slate-400 block tracking-wider">
+                    Saldo Disponible
+                  </span>
+                  <div className="text-3xl lg:text-4xl font-extrabold text-white tracking-tight mt-1">
+                    {formatCurrency(availableBalance)}
+                  </div>
+                  <div className="mt-2 flex flex-wrap md:justify-end items-center gap-2 text-[11px]">
+                    <span className="text-slate-300 font-medium">
+                      Contable:{' '}
+                      <strong className="text-white font-mono">
+                        {formatCurrency(accountingBalance)}
+                      </strong>
+                    </span>
+                    {rawBlocked > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="border-amber-400/50 bg-amber-500/15 text-amber-200 text-[10px] font-semibold"
+                      >
+                        Bloqueado: {formatCurrency(rawBlocked)}
+                      </Badge>
+                    )}
+                  </div>
+                  <span className="text-xs text-emerald-400 font-semibold block mt-1.5">
+                    Tasa:{' '}
+                    {Number(
+                      account.interestRate || account.product?.interestRate || 0,
+                    ).toFixed(2)}
+                    % anual
+                  </span>
+                  {rawBlocked > 0 && (
+                    <span className="text-[10px] text-slate-400 block mt-0.5">
+                      {isContribution
+                        ? 'Capital social bloqueado hasta cierre de cuenta (CUC 3103)'
+                        : 'Depósito de apertura bloqueado hasta cierre de cuenta'}
+                    </span>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </div>
 

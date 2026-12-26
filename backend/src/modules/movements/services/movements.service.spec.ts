@@ -143,7 +143,10 @@ describe('MovementsService (Accounting Integrity)', () => {
       expect(txMock.account.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'acc-1' },
-          data: { balance: { increment: new Prisma.Decimal(25) } },
+          data: {
+            balance: { increment: new Prisma.Decimal(25) },
+            blockedBalance: { increment: new Prisma.Decimal(25) },
+          },
         }),
       );
       expect(txMock.client.update).toHaveBeenCalledWith(
@@ -183,6 +186,25 @@ describe('MovementsService (Accounting Integrity)', () => {
       await expect(
         service.withdrawal('user-1', { accountId: 'acc-1', amount: 6 }),
       ).rejects.toThrow(BadRequestException);
+      expect(txMock.movement.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects withdrawal that touches AH-BASICA blocked opening deposit', async () => {
+      txMock.account.findUnique.mockResolvedValue({
+        ...baseAccount,
+        balance: new Prisma.Decimal('25.00'),
+        blockedBalance: new Prisma.Decimal('10.00'),
+        openingAmount: new Prisma.Decimal('10.00'),
+        product: {
+          ...baseAccount.product,
+          code: 'AH-BASICA',
+          minBalance: new Prisma.Decimal('10.00'),
+        },
+      });
+
+      await expect(
+        service.withdrawal('user-1', { accountId: 'acc-1', amount: 16 }),
+      ).rejects.toThrow('bloqueado por apertura: $10.00, disponible para retiro: $15.00');
       expect(txMock.movement.create).not.toHaveBeenCalled();
     });
 

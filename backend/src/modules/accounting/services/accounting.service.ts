@@ -4,11 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  LoanStatus,
-  Prisma,
-  ProductType,
-} from '@prisma/client';
+import { LoanStatus, Prisma, ProductType } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateAccountingAccountDto } from '../dto/create-accounting-account.dto';
 import { QueryAccountingAccountDto } from '../dto/query-accounting-account.dto';
@@ -95,7 +91,13 @@ export class AccountingService {
     if (dto.parentId) {
       const parent = await this.prisma.accountingAccount.findUnique({
         where: { id: dto.parentId },
-        select: { id: true, code: true, type: true, level: true, isDetail: true },
+        select: {
+          id: true,
+          code: true,
+          type: true,
+          level: true,
+          isDetail: true,
+        },
       });
 
       if (!parent) {
@@ -196,7 +198,14 @@ export class AccountingService {
             outstandingPrincipal: true,
             disbursementMethod: true,
             disbursedAt: true,
-            product: { select: { code: true, name: true } },
+            product: {
+              select: {
+                code: true,
+                name: true,
+                accountingPortfolio: true,
+                accountingOverdue: true,
+              },
+            },
             client: { select: { firstName: true, lastName: true } },
           },
           orderBy: { loanNumber: 'asc' },
@@ -219,19 +228,61 @@ export class AccountingService {
     const sum = (items: number[]) =>
       Number(items.reduce((acc, v) => acc + v, 0).toFixed(2));
 
-    const currentPortfolioTotal = sum(
-      activeLoans
-        .filter((l) => l.status === LoanStatus.ACTIVE)
-        .map((l) => Number(l.outstandingPrincipal)),
-    );
-    const overduePortfolioTotal = sum(
-      activeLoans
-        .filter((l) => l.status === LoanStatus.OVERDUE)
-        .map((l) => Number(l.outstandingPrincipal)),
-    );
-    const totalPortfolio = Number(
-      (currentPortfolioTotal + overduePortfolioTotal).toFixed(2),
-    );
+    const parseAccountEntry = (
+      raw: string | null | undefined,
+      fallbackCode: string,
+      fallbackName: string,
+    ): { code: string; name: string } => {
+      if (!raw) return { code: fallbackCode, name: fallbackName };
+      const idx = raw.indexOf(' - ');
+      if (idx === -1) return { code: raw.trim(), name: fallbackName };
+      return {
+        code: raw.slice(0, idx).trim(),
+        name: raw.slice(idx + 3).trim(),
+      };
+    };
+
+    const portfolioGroups = new Map<
+      string,
+      { code: string; name: string; amount: number }
+    >();
+    for (const loan of activeLoans) {
+      const isOverdue = loan.status === LoanStatus.OVERDUE;
+      const fallbackCode = isOverdue ? '1450' : '1402';
+      const fallbackName = isOverdue
+        ? 'Cartera de crédito de consumo vencida'
+        : 'Cartera de crédito de consumo por vencer';
+      const entry = parseAccountEntry(
+        isOverdue
+          ? loan.product.accountingOverdue
+          : loan.product.accountingPortfolio,
+        fallbackCode,
+        fallbackName,
+      );
+      const prev = portfolioGroups.get(entry.code);
+      portfolioGroups.set(entry.code, {
+        code: entry.code,
+        name: prev?.name ?? entry.name,
+        amount: Number(
+          ((prev?.amount ?? 0) + Number(loan.outstandingPrincipal)).toFixed(2),
+        ),
+      });
+    }
+
+    const portfolioLines =
+      portfolioGroups.size > 0
+        ? Array.from(portfolioGroups.values()).sort((a, b) =>
+            a.code.localeCompare(b.code),
+          )
+        : [
+            {
+              code: '1402',
+              name: 'Cartera de crédito de consumo por vencer',
+              amount: 0,
+            },
+          ];
+
+    const totalPortfolio = sum(portfolioLines.map((p) => p.amount));
     const totalDisbursed = sum(
       activeLoans.map((l) => Number(l.principalAmount)),
     );
@@ -290,27 +341,17 @@ export class AccountingService {
         amount: estimatedAvailableFunds,
         isDerived: true,
       },
-      {
-        code: '130105',
-        name: 'Cartera de Créditos por Vencer',
-        amount: currentPortfolioTotal,
+      ...portfolioLines.map((line) => ({
+        code: line.code,
+        name: line.name,
+        amount: line.amount,
         isDerived: false,
-      },
-      ...(overduePortfolioTotal > 0
-        ? [
-            {
-              code: '130205',
-              name: 'Cartera de Créditos Vencida',
-              amount: overduePortfolioTotal,
-              isDerived: false,
-            },
-          ]
-        : []),
+      })),
     ];
 
     const liabilities = [
       {
-        code: '210105',
+        code: '21013501',
         name: 'Ahorro Capital de Trabajo',
         amount: savingsBalance,
         isDerived: false,
@@ -318,7 +359,7 @@ export class AccountingService {
       ...(programmedSavingsBalance > 0
         ? [
             {
-              code: '210110',
+              code: '21013502',
               name: 'Ahorro Programado',
               amount: programmedSavingsBalance,
               isDerived: false,
@@ -329,7 +370,7 @@ export class AccountingService {
         ? [
             {
               code: '210305',
-              name: 'Depósitos a Plazo Fijo',
+              name: 'Depósitos a Plazo',
               amount: termDepositBalance,
               isDerived: false,
             },
@@ -339,8 +380,8 @@ export class AccountingService {
 
     const equity = [
       {
-        code: '310105',
-        name: 'Certificados de Aportación',
+        code: '3103',
+        name: 'Aportes de socios',
         amount: contributionBalance,
         isDerived: false,
       },

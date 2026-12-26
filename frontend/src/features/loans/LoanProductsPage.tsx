@@ -195,6 +195,7 @@ export default function LoanProductsPage() {
                 <th className="py-3 px-4 text-center">Plazo (Meses)</th>
                 <th className="py-3 px-4 text-right">Tasa Anual</th>
                 <th className="py-3 px-4 text-center">Sistema</th>
+                <th className="py-3 px-4 text-left">Cuenta CUC / SEPS</th>
                 <th className="py-3 px-4 text-center">Estado</th>
                 {isAdmin && <th className="py-3 px-4 text-right">Acciones</th>}
               </tr>
@@ -202,13 +203,13 @@ export default function LoanProductsPage() {
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
               {isLoadingProducts ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500">
+                  <td colSpan={9} className="py-8 text-center text-slate-500">
                     Cargando productos de crédito...
                   </td>
                 </tr>
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500">
+                  <td colSpan={9} className="py-8 text-center text-slate-500">
                     No hay productos de crédito registrados.
                   </td>
                 </tr>
@@ -247,6 +248,19 @@ export default function LoanProductsPage() {
                           ? 'Francés'
                           : 'Alemán'}
                       </Badge>
+                    </td>
+                    <td className="py-3 px-4 text-xs">
+                      <div className="font-mono font-semibold text-slate-700 dark:text-zinc-300">
+                        {p.accountingPortfolio || 'Sin parametrizar'}
+                      </div>
+                      {p.accountingInterestIncome && (
+                        <div className="text-[11px] text-slate-400 font-mono">
+                          Int: {p.accountingInterestIncome.split(' - ')[0]}
+                          {p.accountingLateFeeIncome
+                            ? ` · Mora: ${p.accountingLateFeeIncome.split(' - ')[0]}`
+                            : ''}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-center">
                       <Badge

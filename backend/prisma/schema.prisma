@@ -205,6 +205,7 @@ model Account {
   agency        String?           @default("Matriz")
 
   balance         Decimal           @default(0) @db.Decimal(12, 2)
+  blockedBalance  Decimal           @default(0) @map("blocked_balance") @db.Decimal(12, 2)
   status          AccountStatus     @default(ACTIVE)
   statusReason    String?           @map("status_reason")
   statusChangedAt DateTime?         @map("status_changed_at")
@@ -359,6 +360,11 @@ model LoanProduct {
   programmedSavingsAmount  Decimal            @default(1) @map("programmed_savings_amount") @db.Decimal(12, 2)
   defaultAmortizationMethod AmortizationMethod @default(FRENCH) @map("default_amortization_method")
   minContributionRatio     Decimal            @default(0) @map("min_contribution_ratio") @db.Decimal(5, 2)
+  accountingPortfolio      String?            @map("accounting_portfolio")
+  accountingOverdue        String?            @map("accounting_overdue")
+  accountingInterestIncome String?            @map("accounting_interest_income")
+  accountingLateFeeIncome  String?            @map("accounting_late_fee_income")
+  accountingProvision      String?            @map("accounting_provision")
   status                   ProductStatus      @default(ACTIVE)
 
   loans Loan[]

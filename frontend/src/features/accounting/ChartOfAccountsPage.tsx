@@ -285,7 +285,7 @@ export default function ChartOfAccountsPage() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por código o nombre (ej. 210105, Ahorro, Aportación)..."
+              placeholder="Buscar por código o nombre (ej. 210135, 3103, Ahorro, Aportación)..."
               className="pl-9"
             />
           </div>
