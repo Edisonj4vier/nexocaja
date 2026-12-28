@@ -34,6 +34,18 @@ const CAPITAL_SAVINGS_OPENING_AMOUNT = new Prisma.Decimal('10.00');
 const CONTRIBUTION_OPENING_AMOUNT = new Prisma.Decimal('5.00');
 const MAX_EXPORT_ROWS = 5000;
 
+function withAvailableBalance<
+  T extends { balance: Prisma.Decimal | number | string; blockedBalance?: Prisma.Decimal | number | string | null },
+>(account: T): T & { availableBalance: string } {
+  const balance = new Prisma.Decimal(account.balance ?? 0);
+  const blocked = new Prisma.Decimal(account.blockedBalance ?? 0);
+  const available = Prisma.Decimal.max(ZERO, balance.minus(blocked));
+  return {
+    ...account,
+    availableBalance: available.toFixed(2),
+  };
+}
+
 function formatAccountStatusLabel(status: string): string {
   switch (status) {
     case AccountStatus.ACTIVE:
@@ -228,6 +240,7 @@ export class AccountsService {
               productId: product.id,
               accountNumber: savingsAccountNumber,
               balance: CAPITAL_SAVINGS_OPENING_AMOUNT,
+              blockedBalance: CAPITAL_SAVINGS_OPENING_AMOUNT,
               openingAmount: CAPITAL_SAVINGS_OPENING_AMOUNT,
               interestRate: new Prisma.Decimal(product.interestRate),
               agency: dto.agency || 'Matriz',
@@ -260,6 +273,7 @@ export class AccountsService {
               productId: contributionProduct.id,
               accountNumber: contributionAccountNumber,
               balance: CONTRIBUTION_OPENING_AMOUNT,
+              blockedBalance: CONTRIBUTION_OPENING_AMOUNT,
               openingAmount: CONTRIBUTION_OPENING_AMOUNT,
               interestRate: new Prisma.Decimal(
                 contributionProduct.interestRate,
@@ -297,8 +311,8 @@ export class AccountsService {
           });
 
           return {
-            ...savingsAccount,
-            companionAccount: contributionAccount,
+            ...withAvailableBalance(savingsAccount),
+            companionAccount: withAvailableBalance(contributionAccount),
           };
         });
       }
@@ -370,7 +384,7 @@ export class AccountsService {
     ]);
 
     return {
-      data,
+      data: data.map((acc) => withAvailableBalance(acc)),
       meta: {
         total,
         page,
@@ -403,7 +417,7 @@ export class AccountsService {
       throw new NotFoundException('Cuenta no encontrada.');
     }
 
-    return account;
+    return withAvailableBalance(account);
   }
 
   async updateStatus(

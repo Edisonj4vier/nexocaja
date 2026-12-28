@@ -910,6 +910,11 @@ export class LoansService {
       isSimulation: false,
       clientName: `${loan.client.lastName} ${loan.client.firstName}`.trim(),
       clientIdentification: loan.client.identificationNumber,
+      guarantors: loan.guarantors?.map((g) => ({
+        fullName: g.fullName,
+        identificationNumber: g.identificationNumber,
+        relationship: g.relationship,
+      })),
       productName: loan.product.name,
       frequencyLabel: this.frequencyLabel(loan.frequency),
       methodLabel,

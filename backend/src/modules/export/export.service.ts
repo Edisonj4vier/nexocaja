@@ -28,6 +28,11 @@ export interface AmortizationPdfPayload {
   isSimulation?: boolean;
   clientName?: string;
   clientIdentification?: string;
+  guarantors?: Array<{
+    fullName: string;
+    identificationNumber?: string;
+    relationship?: string;
+  }>;
   productName: string;
   frequencyLabel: string;
   methodLabel: string;
@@ -1428,30 +1433,66 @@ export class ExportService {
           );
 
         tableY += 48;
-        doc
-          .moveTo(margin + 55, tableY)
-          .lineTo(margin + 235, tableY)
-          .lineWidth(0.75)
-          .stroke('#334155');
 
-        tableY += 6;
-        doc.font('Helvetica-Bold').fontSize(7.5);
-        doc.text('FIRMA', margin, tableY, { width: 50 });
-        tableY += 12;
-        doc.text('NOMBRE', margin, tableY, { width: 50 });
-        doc
-          .font('Helvetica')
-          .text(payload.clientName, margin + 55, tableY, { width: 250 });
-        if (payload.clientIdentification) {
-          tableY += 12;
-          doc
-            .font('Helvetica-Bold')
-            .text('C.I/RUC', margin, tableY, { width: 50 });
-          doc
-            .font('Helvetica')
-            .text(payload.clientIdentification, margin + 55, tableY, {
-              width: 200,
-            });
+        const signers: Array<{
+          role: string;
+          name: string;
+          identification?: string;
+        }> = [
+          {
+            role: 'DEUDOR',
+            name: payload.clientName,
+            identification: payload.clientIdentification,
+          },
+          ...(payload.guarantors ?? [])
+            .filter((g) => g.fullName?.trim())
+            .map((g) => ({
+              role: 'GARANTE',
+              name: g.fullName.trim(),
+              identification: g.identificationNumber?.trim(),
+            })),
+        ];
+
+        const colOffsets = [margin, margin + contentWidth - 245];
+        for (let i = 0; i < signers.length; i += 2) {
+          if (i > 0) {
+            tableY += 86;
+            if (tableY + 42 > doc.page.height - 40) {
+              doc.addPage();
+              tableY = 75;
+            }
+          }
+
+          for (let col = 0; col < 2; col++) {
+            const signer = signers[i + col];
+            if (!signer) continue;
+            const x = colOffsets[col];
+
+            doc
+              .moveTo(x + 55, tableY)
+              .lineTo(x + 235, tableY)
+              .lineWidth(0.75)
+              .stroke('#334155');
+
+            let sy = tableY + 6;
+            doc.font('Helvetica-Bold').fontSize(7.5);
+            doc.text('FIRMA', x, sy, { width: 50 });
+            doc.text(signer.role, x + 55, sy, { width: 180 });
+            sy += 12;
+            doc.text('NOMBRE', x, sy, { width: 50 });
+            doc
+              .font('Helvetica')
+              .text(signer.name, x + 55, sy, { width: 190 });
+            if (signer.identification) {
+              sy += 12;
+              doc
+                .font('Helvetica-Bold')
+                .text('C.I/RUC', x, sy, { width: 50 });
+              doc
+                .font('Helvetica')
+                .text(signer.identification, x + 55, sy, { width: 190 });
+            }
+          }
         }
       }
 

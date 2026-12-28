@@ -127,6 +127,8 @@ export interface Account {
   interestRate?: number | string;
   agency?: string;
   balance: string | number;
+  blockedBalance?: string | number;
+  availableBalance?: string | number;
   status: AccountStatus;
   statusReason?: string | null;
   statusChangedAt?: string | null;

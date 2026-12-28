@@ -25,6 +25,11 @@ export interface LoanProduct {
   graceDays: number;
   defaultAmortizationMethod: AmortizationMethod;
   minContributionRatio: string | number;
+  accountingPortfolio?: string | null;
+  accountingOverdue?: string | null;
+  accountingInterestIncome?: string | null;
+  accountingLateFeeIncome?: string | null;
+  accountingProvision?: string | null;
   status: 'ACTIVE' | 'INACTIVE';
   createdAt: string;
   updatedAt: string;

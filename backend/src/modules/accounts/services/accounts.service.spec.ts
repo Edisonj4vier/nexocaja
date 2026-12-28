@@ -158,6 +158,7 @@ describe('AccountsService', () => {
           id: 'acc-savings',
           accountNumber: expectedSavingsNumber,
           balance: new Prisma.Decimal('10.00'),
+          blockedBalance: new Prisma.Decimal('10.00'),
           openingAmount: new Prisma.Decimal('10.00'),
           interestRate: new Prisma.Decimal('2.50'),
           agency: 'Matriz',
@@ -167,6 +168,7 @@ describe('AccountsService', () => {
           id: 'acc-contrib',
           accountNumber: expectedContribNumber,
           balance: new Prisma.Decimal('5.00'),
+          blockedBalance: new Prisma.Decimal('5.00'),
           openingAmount: new Prisma.Decimal('5.00'),
           interestRate: new Prisma.Decimal('0.00'),
           agency: 'Matriz',
@@ -175,12 +177,34 @@ describe('AccountsService', () => {
 
       const result = (await service.create(createDto, 'user-admin-1')) as {
         accountNumber: string;
-        companionAccount?: { accountNumber: string };
+        availableBalance?: string;
+        companionAccount?: {
+          accountNumber: string;
+          availableBalance?: string;
+        };
       };
 
       expect(result.accountNumber).toBe(expectedSavingsNumber);
+      expect(result.availableBalance).toBe('0.00');
       expect(result.companionAccount?.accountNumber).toBe(
         expectedContribNumber,
+      );
+      expect(result.companionAccount?.availableBalance).toBe('0.00');
+      expect(prisma.account.create).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          data: expect.objectContaining({
+            blockedBalance: new Prisma.Decimal('10.00'),
+          }),
+        }),
+      );
+      expect(prisma.account.create).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          data: expect.objectContaining({
+            blockedBalance: new Prisma.Decimal('5.00'),
+          }),
+        }),
       );
       expect(prisma.movement.create).toHaveBeenCalledTimes(2);
       expect(prisma.client.update).toHaveBeenCalledWith({

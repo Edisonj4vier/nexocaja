@@ -131,6 +131,11 @@ export class MovementsService {
           balance: {
             increment: amountDecimal,
           },
+          ...(account.product.type === ProductType.CONTRIBUTION && {
+            blockedBalance: {
+              increment: amountDecimal,
+            },
+          }),
         },
       });
 
@@ -171,18 +176,32 @@ export class MovementsService {
       }
 
       const currentBalance = new Prisma.Decimal(account.balance);
+      const blockedBalance = new Prisma.Decimal(
+        (account as { blockedBalance?: Prisma.Decimal | number | string | null })
+          .blockedBalance ?? 0,
+      );
+      const minBalance = new Prisma.Decimal(account.product.minBalance);
+      const openingAmount = new Prisma.Decimal(account.openingAmount ?? 0);
+      const isCapitalSavings = account.product.code === 'AH-BASICA';
+      const effectiveBlocked = isCapitalSavings
+        ? Prisma.Decimal.max(blockedBalance, minBalance, openingAmount)
+        : Prisma.Decimal.max(blockedBalance, minBalance);
+      const availableBalance = Prisma.Decimal.max(
+        ZERO,
+        currentBalance.minus(effectiveBlocked),
+      );
+
       if (currentBalance.lt(amountDecimal)) {
         throw new BadRequestException(
           'Saldo insuficiente en la cuenta para realizar el retiro.',
         );
       }
 
-      const minBalance = new Prisma.Decimal(account.product.minBalance);
-      const remainingBalance = currentBalance.minus(amountDecimal);
-      if (minBalance.gt(ZERO) && remainingBalance.lt(minBalance)) {
-        throw new BadRequestException(
-          `El retiro incumple el saldo mínimo obligatorio de $${minBalance.toFixed(2)} para ${account.product.name}.`,
-        );
+      if (amountDecimal.gt(availableBalance)) {
+        const reason = isCapitalSavings
+          ? `Saldo disponible insuficiente. Saldo contable: $${currentBalance.toFixed(2)}, bloqueado por apertura: $${effectiveBlocked.toFixed(2)}, disponible para retiro: $${availableBalance.toFixed(2)}.`
+          : `Saldo disponible insuficiente. Saldo contable: $${currentBalance.toFixed(2)}, bloqueado/mínimo: $${effectiveBlocked.toFixed(2)}, disponible para retiro: $${availableBalance.toFixed(2)}.`;
+        throw new BadRequestException(reason);
       }
 
       const created = await tx.movement.create({

@@ -304,7 +304,7 @@ export default function BalanceSheetPage() {
             <CardHeader className="py-3 border-b border-slate-200 dark:border-zinc-800 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-bold text-slate-900 dark:text-zinc-100">
-                  Detalle de Créditos Desembolsados (Cuenta 130105)
+                  Detalle de Créditos Desembolsados (Cartera 1402 / 1404)
                 </CardTitle>
                 <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
                   {data.loans.length} préstamo(s) activo(s) · Intereses y mora
@@ -370,8 +370,8 @@ export default function BalanceSheetPage() {
                         <td className="px-4 py-2.5">
                           <Badge variant="outline" className="text-[10px]">
                             {loan.disbursementMethod === 'ACCOUNT_CREDIT'
-                              ? 'A Cuenta (210105)'
-                              : 'Efectivo (110105)'}
+                              ? 'A Cuenta (21013501)'
+                              : 'Efectivo (11010510)'}
                           </Badge>
                         </td>
                         <td className="px-4 py-2.5 text-right font-mono text-sm text-slate-700 dark:text-zinc-300">
