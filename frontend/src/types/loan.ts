@@ -1,4 +1,4 @@
-export type AmortizationMethod = 'FRENCH' | 'GERMAN';
+export type AmortizationMethod = 'FRENCH' | 'GERMAN' | 'FLAT';
 export type LoanFrequency = 'MONTHLY' | 'BIWEEKLY' | 'WEEKLY';
 export type LoanStatus =
   | 'PENDING_APPROVAL'
@@ -54,6 +54,7 @@ export interface AmortizationInstallment {
   principalAmount: number;
   interestAmount: number;
   programmedSavingsAmount?: number;
+  variableAmount?: number;
   totalAmount: number;
   remainingBalance: number;
 }
@@ -69,6 +70,7 @@ export interface AmortizationSummary {
   lastInstallmentAmount: number;
   totalInterest: number;
   totalProgrammedSavings?: number;
+  totalVariableAmount?: number;
   totalPayable: number;
 }
 

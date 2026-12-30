@@ -39,7 +39,7 @@ const productSchema = z.object({
   interestRate: z.coerce.number().min(0).max(100),
   lateFeeRate: z.coerce.number().min(0).max(100),
   graceDays: z.coerce.number().int().min(0).max(90),
-  defaultAmortizationMethod: z.enum(['FRENCH', 'GERMAN']),
+  defaultAmortizationMethod: z.enum(['FRENCH', 'GERMAN', 'FLAT']),
   minContributionRatio: z.coerce.number().min(0).max(100),
   status: z.enum(['ACTIVE', 'INACTIVE']),
 });
@@ -246,6 +246,8 @@ export default function LoanProductsPage() {
                       <Badge variant="outline" className="text-xs">
                         {p.defaultAmortizationMethod === 'FRENCH'
                           ? 'Francés'
+                          : p.defaultAmortizationMethod === 'FLAT'
+                          ? 'Directo'
                           : 'Alemán'}
                       </Badge>
                     </td>
@@ -434,6 +436,7 @@ export default function LoanProductsPage() {
                   <SelectContent>
                     <SelectItem value="FRENCH">Francés (Cuota Fija)</SelectItem>
                     <SelectItem value="GERMAN">Alemán (Capital Fijo)</SelectItem>
+                    <SelectItem value="FLAT">Directo (Sobre Capital Inicial)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

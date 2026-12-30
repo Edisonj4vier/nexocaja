@@ -414,7 +414,12 @@ export default function LoanDetailPage() {
             {formatCurrency(loan.principalAmount)}
           </div>
           <span className="text-[11px] text-slate-400">
-            {loan.termCount} cuotas • {loan.amortizationMethod === 'FRENCH' ? 'Francés' : 'Alemán'}
+            {loan.termCount} cuotas •{' '}
+            {loan.amortizationMethod === 'FRENCH'
+              ? 'Francés'
+              : loan.amortizationMethod === 'FLAT'
+              ? 'Interés Directo'
+              : 'Alemán'}
           </span>
         </div>
 
@@ -505,6 +510,7 @@ export default function LoanDetailPage() {
                     <th className="py-2.5 px-4 text-right">Capital</th>
                     <th className="py-2.5 px-4 text-right">Interés</th>
                     <th className="py-2.5 px-4 text-right">AHPRO</th>
+                    <th className="py-2.5 px-4 text-right">Cuota Variable</th>
                     <th className="py-2.5 px-4 text-right">Cuota Total</th>
                     <th className="py-2.5 px-4 text-right">Saldo</th>
                     <th className="py-2.5 px-4 text-center">Estado</th>
@@ -513,6 +519,17 @@ export default function LoanDetailPage() {
                 <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
                   {loan.installments.map((inst) => {
                     const meta = INSTALLMENT_STATUS_META[inst.status];
+                    // shortcut: derived from total minus components; add a DB column when payments/accounting track it separately.
+                    const variableAmount = Math.max(
+                      0,
+                      Math.round(
+                        (Number(inst.totalAmount) -
+                          Number(inst.principalAmount) -
+                          Number(inst.interestAmount) -
+                          Number(inst.programmedSavingsAmount ?? 0)) *
+                          100,
+                      ) / 100,
+                    );
                     return (
                       <tr key={inst.id}>
                         <td className="py-2.5 px-4 text-center font-mono text-xs">
@@ -529,6 +546,9 @@ export default function LoanDetailPage() {
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono text-emerald-700 dark:text-emerald-400">
                           {formatCurrency(inst.programmedSavingsAmount ?? 0)}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono text-sky-700 dark:text-sky-400">
+                          {formatCurrency(variableAmount)}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono font-semibold">
                           {formatCurrency(inst.totalAmount)}

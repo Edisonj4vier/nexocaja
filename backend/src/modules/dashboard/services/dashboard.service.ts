@@ -11,6 +11,7 @@ export class DashboardService {
 
     const [
       totalClients,
+      clientsGenderGroups,
       activeAccounts,
       totalUsers,
       todayDepositsAgg,
@@ -22,6 +23,10 @@ export class DashboardService {
       todayLoanPaymentsAgg,
     ] = await Promise.all([
       this.prisma.client.count(),
+      this.prisma.client.groupBy({
+        by: ['gender'],
+        _count: { _all: true },
+      }),
       this.prisma.account.count({ where: { status: 'ACTIVE' } }),
       this.prisma.user.count(),
       this.prisma.movement.aggregate({
@@ -107,8 +112,19 @@ export class DashboardService {
       cashRegisterBalance = opening + deposits + loanPaymentsCash - withdrawals;
     }
 
+    let male = 0;
+    let female = 0;
+    let unspecified = 0;
+    for (const row of clientsGenderGroups) {
+      const key = row.gender?.trim().toUpperCase();
+      if (key === 'MASCULINO' || key === 'M') male += row._count._all;
+      else if (key === 'FEMENINO' || key === 'F') female += row._count._all;
+      else unspecified += row._count._all;
+    }
+
     return {
       totalClients,
+      clientsByGender: { male, female, unspecified },
       activeAccounts,
       totalUsers,
       todayDeposits: {

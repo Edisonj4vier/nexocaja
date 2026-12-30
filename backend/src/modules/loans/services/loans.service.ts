@@ -16,6 +16,7 @@ import {
   ProductStatus,
 } from '@prisma/client';
 import type { Response } from 'express';
+import { formatEcuadorDateYMD } from '../../../common/utils/date.util';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ExportColumn, ExportService } from '../../export/export.service';
 import { CreateLoanDto } from '../dto/create-loan.dto';
@@ -119,6 +120,19 @@ export class LoansService {
     };
   }
 
+  private methodLabel(method: AmortizationMethod): string {
+    switch (method) {
+      case AmortizationMethod.FRENCH:
+        return 'Francés (Cuota Fija)';
+      case AmortizationMethod.GERMAN:
+        return 'Alemán (Capital Fijo)';
+      case AmortizationMethod.FLAT:
+        return 'Interés Directo (Sobre Capital Inicial)';
+      default:
+        return String(method);
+    }
+  }
+
   private frequencyLabel(frequency: LoanFrequency): string {
     switch (frequency) {
       case LoanFrequency.MONTHLY:
@@ -151,12 +165,10 @@ export class LoansService {
     dto: SimulateLoanDto,
     format: 'pdf' | 'xlsx',
     res: Response,
+    userName?: string,
   ) {
     const result = await this.simulate({ ...dto, includeComparison: false });
-    const methodLabel =
-      result.summary.method === AmortizationMethod.FRENCH
-        ? 'Francés (Cuota Fija)'
-        : 'Alemán (Capital Fijo)';
+    const methodLabel = this.methodLabel(result.summary.method);
 
     if (format === 'xlsx') {
       const columns: ExportColumn[] = [
@@ -192,6 +204,12 @@ export class LoansService {
           width: 14,
         },
         {
+          header: 'Cuota Var. ($)',
+          key: 'variableAmount',
+          align: 'right',
+          width: 14,
+        },
+        {
           header: 'Cuota Total ($)',
           key: 'totalAmount',
           align: 'right',
@@ -212,6 +230,7 @@ export class LoansService {
         principalAmount: item.principalAmount.toFixed(2),
         interestAmount: item.interestAmount.toFixed(2),
         programmedSavingsAmount: item.programmedSavingsAmount.toFixed(2),
+        variableAmount: item.variableAmount.toFixed(2),
         totalAmount: item.totalAmount.toFixed(2),
         remainingBalance: item.remainingBalance.toFixed(2),
       }));
@@ -236,6 +255,7 @@ export class LoansService {
     const buffer = await this.exportService.generateAmortizationPdf({
       title: `Simulación - ${result.productName ?? 'Crédito'}`,
       isSimulation: true,
+      userName,
       clientName: result.clientName,
       clientIdentification: result.clientIdentification,
       productName: result.productName ?? 'CRÉDITO GENERAL',
@@ -255,10 +275,11 @@ export class LoansService {
         principalAmount: item.principalAmount,
         interestAmount: item.interestAmount,
         programmedSavingsAmount: item.programmedSavingsAmount,
+        variableAmount: item.variableAmount,
         lateFeeAmount: 0,
         totalAmount: item.totalAmount,
         remainingBalance: item.remainingBalance,
-        paymentDate: item.dueDate,
+        paymentDate: '—',
       })),
     });
     res.setHeader('Content-Type', 'application/pdf');
@@ -765,36 +786,47 @@ export class LoansService {
     const toUtcDay = (d: Date) =>
       Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 
+    const toEcuadorDay = (d: Date) => {
+      const [y, m, day] = formatEcuadorDateYMD(d).split('-').map(Number);
+      return Date.UTC(y, m - 1, day);
+    };
+
     const pdfRows =
       loan.installments.length > 0
         ? loan.installments.map((inst, idx) => {
-            const prevDate =
+            const prevMs =
               idx === 0
-                ? (loan.disbursedAt ?? loan.createdAt)
-                : loan.installments[idx - 1].dueDate;
+                ? toEcuadorDay(loan.disbursedAt ?? loan.createdAt)
+                : toUtcDay(loan.installments[idx - 1].dueDate);
             const days = Math.max(
               0,
-              Math.round(
-                (toUtcDay(inst.dueDate) - toUtcDay(prevDate)) / msPerDay,
-              ),
+              Math.round((toUtcDay(inst.dueDate) - prevMs) / msPerDay),
             );
             const dueDateStr = inst.dueDate.toISOString().split('T')[0];
+            const principalAmt = Number(inst.principalAmount);
+            const interestAmt = Number(inst.interestAmount);
+            const ahproAmt = Number(inst.programmedSavingsAmount ?? 0);
+            const totalAmt = Number(inst.totalAmount);
+            // shortcut: derived from total minus components; add a DB column when payments/accounting track it separately.
+            const variableAmt = Math.max(
+              0,
+              Math.round((totalAmt - principalAmt - interestAmt - ahproAmt) * 100) / 100,
+            );
             return {
               installmentNumber: inst.installmentNumber,
               status: this.installmentStatusLabel(inst.status),
               dueDate: dueDateStr,
               days,
-              principalAmount: Number(inst.principalAmount),
-              interestAmount: Number(inst.interestAmount),
-              programmedSavingsAmount: Number(
-                inst.programmedSavingsAmount ?? 0,
-              ),
+              principalAmount: principalAmt,
+              interestAmount: interestAmt,
+              programmedSavingsAmount: ahproAmt,
+              variableAmount: variableAmt,
               lateFeeAmount: Number(inst.lateFeeAmount),
-              totalAmount: Number(inst.totalAmount),
+              totalAmount: totalAmt,
               remainingBalance: Number(inst.remainingBalance),
               paymentDate: inst.paidAt
-                ? inst.paidAt.toISOString().split('T')[0]
-                : dueDateStr,
+                ? formatEcuadorDateYMD(inst.paidAt)
+                : '—',
             };
           })
         : this.amortizationService
@@ -818,10 +850,11 @@ export class LoansService {
               principalAmount: item.principalAmount,
               interestAmount: item.interestAmount,
               programmedSavingsAmount: item.programmedSavingsAmount,
+              variableAmount: item.variableAmount,
               lateFeeAmount: 0,
               totalAmount: item.totalAmount,
               remainingBalance: item.remainingBalance,
-              paymentDate: item.dueDate,
+              paymentDate: '—',
             }));
 
     if (format === 'xlsx') {
@@ -858,6 +891,12 @@ export class LoansService {
           width: 14,
         },
         {
+          header: 'Cuota Var. ($)',
+          key: 'variableAmount',
+          align: 'right',
+          width: 14,
+        },
+        {
           header: 'Cuota Total ($)',
           key: 'totalAmount',
           align: 'right',
@@ -879,6 +918,7 @@ export class LoansService {
         principalAmount: row.principalAmount.toFixed(2),
         interestAmount: row.interestAmount.toFixed(2),
         programmedSavingsAmount: (row.programmedSavingsAmount ?? 0).toFixed(2),
+        variableAmount: (row.variableAmount ?? 0).toFixed(2),
         totalAmount: row.totalAmount.toFixed(2),
         remainingBalance: row.remainingBalance.toFixed(2),
         status: row.status,
@@ -900,10 +940,7 @@ export class LoansService {
       return res.send(buffer);
     }
 
-    const methodLabel =
-      loan.amortizationMethod === AmortizationMethod.FRENCH
-        ? 'Francés (Cuota Fija)'
-        : 'Alemán (Capital Fijo)';
+    const methodLabel = this.methodLabel(loan.amortizationMethod);
 
     const buffer = await this.exportService.generateAmortizationPdf({
       title: `Tabla de Amortización - ${loan.loanNumber}`,

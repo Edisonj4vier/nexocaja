@@ -49,10 +49,15 @@ export class LoansController {
   async exportSimulation(
     @Body() dto: SimulateLoanDto,
     @Query('format') format: 'pdf' | 'xlsx' = 'pdf',
+    @CurrentUser() user: { firstName?: string; lastName?: string; email?: string },
     @Res() res: Response,
   ) {
     const safeFormat = format === 'xlsx' ? 'xlsx' : 'pdf';
-    return this.loansService.exportSimulation(dto, safeFormat, res);
+    const userName =
+      user?.email?.split('@')[0]?.toUpperCase() ||
+      `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() ||
+      undefined;
+    return this.loansService.exportSimulation(dto, safeFormat, res, userName);
   }
 
   @Roles('ADMIN', 'CASHIER', 'CUSTOMER_SERVICE')

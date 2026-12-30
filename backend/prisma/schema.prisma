@@ -310,6 +310,7 @@ model Movement {
 enum AmortizationMethod {
   FRENCH
   GERMAN
+  FLAT
 }
 
 enum LoanFrequency {
