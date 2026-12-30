@@ -16,30 +16,59 @@ import { useBalanceSheet, type BalanceSheetLine } from './hooks/useBalanceSheet'
 function SectionRows({ lines }: { lines: BalanceSheetLine[] }) {
   return (
     <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70">
-      {lines.map((line) => (
-        <tr
-          key={line.code}
-          className="hover:bg-slate-50/70 dark:hover:bg-zinc-800/40 transition-colors"
-        >
-          <td className="px-4 py-2.5 font-mono text-xs font-semibold text-slate-600 dark:text-zinc-400">
-            {line.code}
-          </td>
-          <td className="px-4 py-2.5 text-sm text-slate-800 dark:text-zinc-200">
-            <span>{line.name}</span>
-            {line.isDerived && (
-              <Badge
-                variant="outline"
-                className="ml-2 text-[10px] border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
-              >
-                Derivado
-              </Badge>
-            )}
-          </td>
-          <td className="px-4 py-2.5 text-right font-mono text-sm font-medium text-slate-900 dark:text-zinc-100">
-            {formatCurrency(line.amount)}
-          </td>
-        </tr>
-      ))}
+      {lines.map((line) => {
+        const isTopGroup = line.isGroup && line.level === 2;
+        const isSubGroup = line.isGroup && (line.level ?? 0) >= 3;
+        const isLeaf = !line.isGroup && (line.level ?? 0) >= 4;
+        const rowClass = isTopGroup
+          ? 'bg-slate-100/80 dark:bg-zinc-800/70 font-semibold'
+          : isSubGroup
+          ? 'bg-slate-50/70 dark:bg-zinc-800/40 font-medium'
+          : 'hover:bg-slate-50/70 dark:hover:bg-zinc-800/40 transition-colors';
+        const nameIndent =
+          line.level === 5
+            ? 'pl-14'
+            : line.level === 4
+            ? 'pl-10'
+            : isSubGroup
+            ? 'pl-6'
+            : 'pl-4';
+        return (
+          <tr key={line.code} className={rowClass}>
+            <td className="px-4 py-2 font-mono text-xs font-semibold text-slate-600 dark:text-zinc-400">
+              {line.code}
+            </td>
+            <td
+              className={`${nameIndent} pr-4 py-2 ${
+                isLeaf
+                  ? 'text-xs text-slate-600 dark:text-zinc-300'
+                  : 'text-sm text-slate-800 dark:text-zinc-100'
+              }`}
+            >
+              <span>{line.name}</span>
+              {line.isDerived && (
+                <Badge
+                  variant="outline"
+                  className="ml-2 text-[10px] border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                >
+                  Derivado
+                </Badge>
+              )}
+            </td>
+            <td
+              className={`px-4 py-2 text-right font-mono ${
+                isTopGroup
+                  ? 'text-sm font-bold text-slate-900 dark:text-zinc-50'
+                  : isLeaf
+                  ? 'text-xs text-slate-700 dark:text-zinc-300'
+                  : 'text-sm font-medium text-slate-900 dark:text-zinc-100'
+              }`}
+            >
+              {formatCurrency(line.amount)}
+            </td>
+          </tr>
+        );
+      })}
     </tbody>
   );
 }
@@ -296,6 +325,35 @@ export default function BalanceSheetPage() {
                   </tfoot>
                 </table>
               </Card>
+
+              {data.income && data.income.length > 0 && (
+                <Card className="overflow-hidden">
+                  <CardHeader className="bg-sky-50/60 dark:bg-sky-950/30 border-b border-sky-100 dark:border-sky-900/50 py-3">
+                    <CardTitle className="text-sm font-bold uppercase tracking-wide text-sky-800 dark:text-sky-300 flex items-center justify-between">
+                      <span>5. Ingresos (Intereses de Cartera)</span>
+                      <span className="font-mono">
+                        {formatCurrency(data.totals.totalIncome ?? 0)}
+                      </span>
+                    </CardTitle>
+                  </CardHeader>
+                  <table className="w-full text-left border-collapse">
+                    <SectionRows lines={data.income} />
+                    <tfoot className="bg-slate-50 dark:bg-zinc-900/60 border-t border-slate-200 dark:border-zinc-800">
+                      <tr>
+                        <td
+                          colSpan={2}
+                          className="px-4 py-2.5 text-xs font-bold uppercase text-slate-700 dark:text-zinc-200"
+                        >
+                          Total Intereses Generados
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono text-sm font-bold text-sky-700 dark:text-sky-400">
+                          {formatCurrency(data.totals.totalIncome ?? 0)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </Card>
+              )}
             </div>
           </div>
 

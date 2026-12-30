@@ -7,6 +7,8 @@ export interface BalanceSheetLine {
   name: string;
   amount: number;
   isDerived: boolean;
+  level?: number;
+  isGroup?: boolean;
 }
 
 export interface BalanceSheetLoanRow {
@@ -35,10 +37,13 @@ export interface BalanceSheetData {
     estimatedAvailableFunds: number;
     openCashBalance: number;
     interestCollected: number;
+    interestReceivable?: number;
+    totalIncome?: number;
   };
   assets: BalanceSheetLine[];
   liabilities: BalanceSheetLine[];
   equity: BalanceSheetLine[];
+  income?: BalanceSheetLine[];
   loans: BalanceSheetLoanRow[];
 }
 

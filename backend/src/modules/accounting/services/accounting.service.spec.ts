@@ -18,9 +18,17 @@ describe('AccountingService', () => {
       count: jest.Mock;
     };
     loan: { findMany: jest.Mock };
-    account: { findMany: jest.Mock };
+    account: { findMany: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
     cashRegister: { findMany: jest.Mock };
-    loanPayment: { aggregate: jest.Mock };
+    loanPayment: { findMany: jest.Mock };
+    bankCreditNote: {
+      groupBy: jest.Mock;
+      findMany: jest.Mock;
+      findUnique: jest.Mock;
+      create: jest.Mock;
+    };
+    movement: { create: jest.Mock };
+    $transaction: jest.Mock;
   };
 
   beforeEach(() => {
@@ -33,9 +41,17 @@ describe('AccountingService', () => {
         count: jest.fn(),
       },
       loan: { findMany: jest.fn() },
-      account: { findMany: jest.fn() },
+      account: { findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
       cashRegister: { findMany: jest.fn() },
-      loanPayment: { aggregate: jest.fn() },
+      loanPayment: { findMany: jest.fn() },
+      bankCreditNote: {
+        groupBy: jest.fn().mockResolvedValue([]),
+        findMany: jest.fn(),
+        findUnique: jest.fn(),
+        create: jest.fn(),
+      },
+      movement: { create: jest.fn() },
+      $transaction: jest.fn((cb: (tx: unknown) => unknown) => cb(prisma)),
     };
 
     service = new AccountingService(prisma as unknown as PrismaService);
@@ -213,24 +229,49 @@ describe('AccountingService', () => {
     prisma.cashRegister.findMany.mockResolvedValueOnce([
       { openingBalance: 100 },
     ]);
-    prisma.loanPayment.aggregate.mockResolvedValueOnce({
-      _sum: { interestPaid: 25, lateFeePaid: 0 },
-    });
+    prisma.loanPayment.findMany.mockResolvedValueOnce([
+      {
+        interestPaid: 25,
+        lateFeePaid: 0,
+        loan: {
+          product: {
+            accountingPortfolio: '1402 - Cartera de crédito de consumo por vencer',
+          },
+        },
+      },
+    ]);
+    prisma.accountingAccount.findMany.mockResolvedValueOnce([
+      {
+        id: 'acc-chibuleo',
+        code: '11032005',
+        name: 'COOPERATIVA CHIBULEO LTDA - CTA AHORRO CORPORATIVO N° 6000500000-37',
+      },
+    ]);
+    prisma.bankCreditNote.groupBy.mockResolvedValueOnce([
+      { bankAccountId: 'acc-chibuleo', _sum: { amount: 50 } },
+    ]);
 
     const sheet = await service.getBalanceSheet();
 
     expect(sheet.equationBalanced).toBe(true);
-    expect(sheet.totals.assets).toBe(1500);
+    expect(sheet.assets.find((a) => a.code === '1103')?.amount).toBe(50);
+    expect(sheet.assets.find((a) => a.code === '110320')?.amount).toBe(50);
+    expect(sheet.assets.find((a) => a.code === '11032005')?.amount).toBe(50);
+    expect(sheet.totals.assets).toBe(1525);
     expect(sheet.totals.liabilities).toBe(1450);
-    expect(sheet.totals.equity).toBe(50);
+    expect(sheet.totals.equity).toBe(75);
     expect(sheet.totals.portfolioOutstanding).toBe(1200);
-    expect(sheet.totals.estimatedAvailableFunds).toBe(300);
+    expect(sheet.totals.estimatedAvailableFunds).toBe(275);
+    expect(sheet.totals.interestCollected).toBe(25);
+    expect(sheet.totals.interestReceivable).toBe(0);
     expect(sheet.assets.find((a) => a.code === '1402')?.amount).toBe(800);
     expect(sheet.assets.find((a) => a.code === '1404')?.amount).toBe(400);
     expect(sheet.liabilities.find((l) => l.code === '21013501')?.amount).toBe(
       1450,
     );
     expect(sheet.equity.find((e) => e.code === '3103')?.amount).toBe(50);
+    expect(sheet.equity.find((e) => e.code === '3603')?.amount).toBe(25);
+    expect(sheet.income.find((i) => i.code === '510410')?.amount).toBe(25);
   });
 
   it('routes overdue loans to 1450/1452 and falls back to 1402 when unmapped', async () => {
@@ -286,14 +327,197 @@ describe('AccountingService', () => {
     ]);
     prisma.account.findMany.mockResolvedValueOnce([]);
     prisma.cashRegister.findMany.mockResolvedValueOnce([]);
-    prisma.loanPayment.aggregate.mockResolvedValueOnce({
-      _sum: { interestPaid: 0, lateFeePaid: 0 },
-    });
+    prisma.loanPayment.findMany.mockResolvedValueOnce([]);
+    prisma.accountingAccount.findMany.mockResolvedValueOnce([]);
 
     const sheet = await service.getBalanceSheet();
 
     expect(sheet.assets.find((a) => a.code === '1452')?.amount).toBe(200);
     expect(sheet.assets.find((a) => a.code === '1450')?.amount).toBe(100);
     expect(sheet.assets.find((a) => a.code === '1402')?.amount).toBe(250);
+    expect(sheet.assets.find((a) => a.code === '14')?.amount).toBe(550);
+    expect(sheet.totals.assets).toBe(0);
+  });
+
+  it('classifies installment principal into CUC maturity bands (05-25) and 270-day cap for 1450', async () => {
+    const dayMs = 1000 * 60 * 60 * 24;
+    const daysFromNow = (d: number) => new Date(Date.now() + d * dayMs);
+
+    prisma.loan.findMany.mockResolvedValueOnce([
+      {
+        id: 'loan-bands-1',
+        loanNumber: 'PR-2026-00010',
+        status: LoanStatus.ACTIVE,
+        principalAmount: 1000,
+        outstandingPrincipal: 1000,
+        disbursementMethod: 'ACCOUNT_CREDIT',
+        disbursedAt: daysFromNow(-300),
+        product: {
+          code: 'CONSUMO-01',
+          name: 'Crédito de Consumo',
+          accountingPortfolio: '1402 - Cartera de crédito de consumo por vencer',
+          accountingOverdue: '1450 - Cartera de crédito de consumo vencida',
+        },
+        installments: [
+          {
+            dueDate: daysFromNow(-280),
+            principalAmount: 150,
+            paidPrincipal: 50,
+            interestAmount: 40,
+            paidInterest: 10,
+          }, // 100 vencida >270d -> 145025, 30 int por cobrar -> 160310
+          {
+            dueDate: daysFromNow(-200),
+            principalAmount: 100,
+            paidPrincipal: 0,
+            interestAmount: 20,
+            paidInterest: 0,
+          }, // 100 vencida 181-270d -> 145020, 20 int por cobrar -> 160310
+          {
+            dueDate: daysFromNow(15),
+            principalAmount: 200,
+            paidPrincipal: 0,
+            interestAmount: 30,
+            paidInterest: 0,
+          }, // 200 -> 140205 (no vencida: no entra en 160310)
+          { dueDate: daysFromNow(60), principalAmount: 200, paidPrincipal: 0 }, // 200 -> 140210
+          { dueDate: daysFromNow(120), principalAmount: 200, paidPrincipal: 0 }, // 200 -> 140215
+          { dueDate: daysFromNow(250), principalAmount: 100, paidPrincipal: 0 }, // 100 -> 140220
+          { dueDate: daysFromNow(400), principalAmount: 100, paidPrincipal: 0 }, // 100 -> 140225
+        ],
+        client: { firstName: 'ANA', lastName: 'MORA' },
+      },
+    ]);
+    prisma.account.findMany.mockResolvedValueOnce([
+      {
+        balance: 1200,
+        product: { code: 'AH-BASICA', name: 'Ahorro', type: ProductType.SAVINGS },
+      },
+    ]);
+    prisma.cashRegister.findMany.mockResolvedValueOnce([]);
+    prisma.loanPayment.findMany.mockResolvedValueOnce([
+      {
+        interestPaid: 10,
+        lateFeePaid: 5,
+        loan: {
+          product: {
+            accountingPortfolio: '1402 - Cartera de crédito de consumo por vencer',
+          },
+        },
+      },
+    ]);
+    prisma.accountingAccount.findMany.mockResolvedValueOnce([]);
+
+    const sheet = await service.getBalanceSheet();
+
+    expect(sheet.equationBalanced).toBe(true);
+    expect(sheet.totals.portfolioOutstanding).toBe(1000);
+    expect(sheet.totals.interestReceivable).toBe(50);
+    expect(sheet.totals.interestCollected).toBe(15);
+    expect(sheet.totals.totalIncome).toBe(65);
+    expect(sheet.totals.assets).toBe(1265);
+    expect(sheet.totals.estimatedAvailableFunds).toBe(215);
+    expect(sheet.assets.find((a) => a.code === '14')?.amount).toBe(1000);
+    expect(sheet.assets.find((a) => a.code === '1402')?.amount).toBe(800);
+    expect(sheet.assets.find((a) => a.code === '140205')?.amount).toBe(200);
+    expect(sheet.assets.find((a) => a.code === '140210')?.amount).toBe(200);
+    expect(sheet.assets.find((a) => a.code === '140215')?.amount).toBe(200);
+    expect(sheet.assets.find((a) => a.code === '140220')?.amount).toBe(100);
+    expect(sheet.assets.find((a) => a.code === '140225')?.amount).toBe(100);
+    expect(sheet.assets.find((a) => a.code === '1450')?.amount).toBe(200);
+    expect(sheet.assets.find((a) => a.code === '145020')?.amount).toBe(100);
+    expect(sheet.assets.find((a) => a.code === '145025')?.amount).toBe(100);
+    expect(sheet.assets.find((a) => a.code === '145025')?.name).toBe(
+      'DE MÁS DE 270 DÍAS',
+    );
+    expect(sheet.assets.find((a) => a.code === '1603')?.amount).toBe(50);
+    expect(sheet.assets.find((a) => a.code === '160310')?.amount).toBe(50);
+    expect(sheet.equity.find((e) => e.code === '3603')?.amount).toBe(65);
+    expect(sheet.income.find((i) => i.code === '5104')?.amount).toBe(65);
+    expect(sheet.income.find((i) => i.code === '510410')?.amount).toBe(60);
+    expect(sheet.income.find((i) => i.code === '510450')?.amount).toBe(5);
+  });
+
+  describe('createBankCreditNote', () => {
+    it('creates a bank credit note, deposits into member account, and records movement', async () => {
+      prisma.accountingAccount.findUnique.mockResolvedValueOnce({
+        id: 'bank-1',
+        code: '11032005',
+        name: 'COOPERATIVA CHIBULEO LTDA',
+        isDetail: true,
+        isActive: true,
+      });
+      prisma.account.findUnique.mockResolvedValueOnce({
+        id: 'acc-1',
+        accountNumber: '2026122948',
+        status: 'ACTIVE',
+      });
+      prisma.bankCreditNote.findUnique.mockResolvedValueOnce(null);
+      prisma.account.update.mockResolvedValueOnce({ id: 'acc-1', balance: 60 });
+      prisma.movement.create.mockResolvedValueOnce({ id: 'mov-1' });
+      prisma.bankCreditNote.create.mockResolvedValueOnce({
+        id: 'nc-1',
+        documentNumber: '5245225',
+        transactionDate: new Date('2026-12-29'),
+        amount: 50,
+        reason: 'DPN. 5245225',
+        createdAt: new Date(),
+        bankAccount: { id: 'bank-1', code: '11032005', name: 'COOPERATIVA CHIBULEO LTDA' },
+        account: {
+          id: 'acc-1',
+          accountNumber: '2026122948',
+          balance: 60,
+          product: { code: 'AH-BASICA', name: 'Ahorro' },
+          client: { id: 'cli-1', firstName: 'LUIS', lastName: 'ROCHINA', identificationNumber: '1752466951' },
+        },
+      });
+
+      const res = await service.createBankCreditNote(
+        {
+          bankAccountId: 'bank-1',
+          accountId: 'acc-1',
+          documentNumber: '5245225',
+          transactionDate: '2026-12-29',
+          amount: 50,
+          reason: 'DPN. 5245225',
+        },
+        'user-1',
+      );
+
+      expect(res.amount).toBe(50);
+      expect(res.account.balance).toBe(60);
+      expect(prisma.account.update).toHaveBeenCalledTimes(1);
+      expect(prisma.movement.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects duplicate documentNumber', async () => {
+      prisma.accountingAccount.findUnique.mockResolvedValueOnce({
+        id: 'bank-1',
+        code: '11032005',
+        name: 'COOPERATIVA CHIBULEO LTDA',
+        isDetail: true,
+        isActive: true,
+      });
+      prisma.account.findUnique.mockResolvedValueOnce({
+        id: 'acc-1',
+        accountNumber: '2026122948',
+        status: 'ACTIVE',
+      });
+      prisma.bankCreditNote.findUnique.mockResolvedValueOnce({ id: 'nc-dup' });
+
+      await expect(
+        service.createBankCreditNote(
+          {
+            bankAccountId: 'bank-1',
+            accountId: 'acc-1',
+            documentNumber: '5245225',
+            transactionDate: '2026-12-29',
+            amount: 50,
+            reason: 'DPN. 5245225',
+          },
+          'user-1',
+        ),
+      ).rejects.toThrow(ConflictException);
+    });
   });
 });

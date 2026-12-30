@@ -241,7 +241,8 @@ async function main() {
     { code: '110110', name: 'Caja chica', type: 'ASSET', level: 4, parentCode: '1101', isDetail: true, allowManual: true },
     { code: '1103', name: 'BANCOS Y OTRAS INSTITUCIONES FINANCIERAS', type: 'ASSET', level: 3, parentCode: '11', isDetail: false, allowManual: false },
     { code: '110310', name: 'Entidades del sector financiero público y privado', type: 'ASSET', level: 4, parentCode: '1103', isDetail: true, allowManual: true },
-    { code: '110320', name: 'Entidades del sector financiero popular y solidario', type: 'ASSET', level: 4, parentCode: '1103', isDetail: true, allowManual: true },
+    { code: '110320', name: 'Entidades del sector financiero popular y solidario', type: 'ASSET', level: 4, parentCode: '1103', isDetail: false, allowManual: false },
+    { code: '11032005', name: 'COOPERATIVA CHIBULEO LTDA - CTA AHORRO CORPORATIVO N° 6000500000-37', type: 'ASSET', level: 5, parentCode: '110320', isDetail: true, allowManual: true },
 
     { code: '12', name: 'OPERACIONES INTERFINANCIERAS', type: 'ASSET', level: 2, parentCode: '1', isDetail: false, allowManual: false },
     { code: '13', name: 'INVERSIONES', type: 'ASSET', level: 2, parentCode: '1', isDetail: false, allowManual: false },

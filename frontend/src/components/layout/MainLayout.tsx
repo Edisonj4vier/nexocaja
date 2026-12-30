@@ -5,7 +5,7 @@ import { useUiStore, type ModuleType } from '@/stores/ui.store';
 import { Button } from '@/components/ui/button';
 import { ModulesMenuDropdown } from '@/components/common/ModulesMenuDropdown';
 import { NotificationBell } from '@/components/common/NotificationBell';
-import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, ArrowLeft, Sun, Moon, Calculator, Layers, Banknote, ClipboardCheck, BookOpen, GitBranch, Scale } from 'lucide-react';
+import { LogOut, Home, Users, UserCheck, Wallet, Landmark, ArrowRightLeft, FileText, ArrowLeft, Sun, Moon, Calculator, Layers, Banknote, ClipboardCheck, BookOpen, GitBranch, Scale, Building2 } from 'lucide-react';
 
 export default function MainLayout() {
   const { user, logout } = useAuthStore();
@@ -89,6 +89,7 @@ export default function MainLayout() {
     { name: 'Bandeja Aprobaciones', icon: ClipboardCheck, path: '/app/approvals', module: 'APROBACIONES', allowed: isAdmin },
     { name: 'Resumen', icon: BookOpen, path: '/app/accounting', module: 'CONTABILIDAD', allowed: isAdmin },
     { name: 'Plan de Cuentas', icon: GitBranch, path: '/app/accounting/accounts', module: 'CONTABILIDAD', allowed: isAdmin },
+    { name: 'Nota Crédito Bancos', icon: Building2, path: '/app/accounting/bank-credit-notes', module: 'CONTABILIDAD', allowed: isAdmin },
     { name: 'Balance General', icon: Scale, path: '/app/accounting/balance-sheet', module: 'CONTABILIDAD', allowed: isAdmin },
     { name: 'Reportes', icon: FileText, path: '/app/reports', module: 'REPORTES', allowed: true },
   ].filter((item) => item.allowed && item.module === effectiveModule);

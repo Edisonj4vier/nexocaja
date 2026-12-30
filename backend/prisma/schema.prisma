@@ -54,6 +54,7 @@ model User {
   loansApproved   Loan[]         @relation("LoanApprovedBy")
   loansDisbursed  Loan[]         @relation("LoanDisbursedBy")
   loanPayments    LoanPayment[]
+  bankCreditNotes BankCreditNote[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -225,6 +226,7 @@ model Account {
   movements     Movement[]
   beneficiaries Beneficiary[]
   disbursedLoans Loan[]
+  bankCreditNotes BankCreditNote[]
 
   @@index([clientId])
   @@index([accountNumber])
@@ -296,6 +298,8 @@ model Movement {
   
   observations   String?
   createdAt      DateTime     @default(now()) @map("created_at")
+
+  bankCreditNote BankCreditNote?
 
   @@index([accountId])
   @@index([cashRegisterId])
@@ -551,6 +555,8 @@ model AccountingAccount {
   allowManual Boolean               @default(true) @map("allow_manual")
   isActive    Boolean               @default(true) @map("is_active")
 
+  bankCreditNotes BankCreditNote[]
+
   createdAt   DateTime              @default(now()) @map("created_at")
   updatedAt   DateTime              @updatedAt @map("updated_at")
 
@@ -558,4 +564,26 @@ model AccountingAccount {
   @@index([parentId])
   @@index([isActive])
   @@map("accounting_accounts")
+}
+
+model BankCreditNote {
+  id              String            @id @default(uuid())
+  documentNumber  String            @unique @map("document_number")
+  bankAccountId   String            @map("bank_account_id")
+  bankAccount     AccountingAccount @relation(fields: [bankAccountId], references: [id])
+  accountId       String            @map("account_id")
+  account         Account           @relation(fields: [accountId], references: [id])
+  movementId      String            @unique @map("movement_id")
+  movement        Movement          @relation(fields: [movementId], references: [id])
+  userId          String            @map("user_id")
+  user            User              @relation(fields: [userId], references: [id])
+  transactionDate DateTime          @map("transaction_date")
+  amount          Decimal           @db.Decimal(12, 2)
+  reason          String
+  createdAt       DateTime          @default(now()) @map("created_at")
+
+  @@index([bankAccountId])
+  @@index([accountId])
+  @@index([transactionDate])
+  @@map("bank_credit_notes")
 }
