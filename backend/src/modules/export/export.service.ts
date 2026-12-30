@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
+import { formatEcuadorDateYMD } from '../../common/utils/date.util';
 
 export interface ExportColumn {
   header: string;
@@ -17,6 +18,7 @@ export interface AmortizationPdfRow {
   principalAmount: number;
   interestAmount: number;
   programmedSavingsAmount?: number;
+  variableAmount?: number;
   lateFeeAmount: number;
   totalAmount: number;
   remainingBalance: number;
@@ -43,6 +45,7 @@ export interface AmortizationPdfPayload {
   maturityDate: string;
   firstPaymentDate: string;
   printDate?: string;
+  userName?: string;
   rows: AmortizationPdfRow[];
 }
 
@@ -1105,7 +1108,7 @@ export class ExportService {
       const margin = 30;
       const contentWidth = pageWidth - margin * 2; // 535.28
       const printDate =
-        payload.printDate ?? new Date().toISOString().split('T')[0];
+        payload.printDate ?? formatEcuadorDateYMD();
 
       // 1. Institutional Header
       doc
@@ -1135,7 +1138,7 @@ export class ExportService {
 
       // 2. Document Title
       const docTitle = payload.isSimulation
-        ? 'SIMULACIÓN - TABLA DE AMORTIZACIÓN'
+        ? 'SIMULACIÓN TABLA DE AMORTIZACIÓN'
         : 'TABLA DE AMORTIZACIÓN';
       doc
         .fillColor('#0F172A')
@@ -1227,55 +1230,116 @@ export class ExportService {
         });
       tableY += 15;
 
-      // Columns totaling 535.28pt
-      const cols = [
-        {
-          header: 'No',
-          key: 'installmentNumber',
-          w: 22,
-          align: 'center' as const,
-        },
-        { header: 'Estado', key: 'status', w: 54, align: 'center' as const },
-        { header: 'Fecha', key: 'dueDate', w: 54, align: 'center' as const },
-        { header: 'Días', key: 'days', w: 26, align: 'center' as const },
-        {
-          header: 'Capital',
-          key: 'principalAmount',
-          w: 54,
-          align: 'right' as const,
-        },
-        {
-          header: 'Interés',
-          key: 'interestAmount',
-          w: 50,
-          align: 'right' as const,
-        },
-        {
-          header: 'AHPRO',
-          key: 'programmedSavingsAmount',
-          w: 42,
-          align: 'right' as const,
-        },
-        {
-          header: 'Mora',
-          key: 'lateFeeAmount',
-          w: 42,
-          align: 'right' as const,
-        },
-        { header: 'Valor', key: 'totalAmount', w: 56, align: 'right' as const },
-        {
-          header: 'Saldo Capital',
-          key: 'remainingBalance',
-          w: 66,
-          align: 'right' as const,
-        },
-        {
-          header: 'Fecha Pago',
-          key: 'paymentDate',
-          w: 69.28,
-          align: 'center' as const,
-        },
-      ];
+      // Columns totaling 535.28pt (compact 7-col layout for simulation, full 11-col for active loans)
+      const cols = payload.isSimulation
+        ? [
+            {
+              header: 'No Cuota',
+              key: 'installmentNumber',
+              w: 50,
+              align: 'center' as const,
+            },
+            {
+              header: 'Fecha Vcto.',
+              key: 'dueDate',
+              w: 72,
+              align: 'center' as const,
+            },
+            {
+              header: 'Capital',
+              key: 'principalAmount',
+              w: 70,
+              align: 'right' as const,
+            },
+            {
+              header: 'Interés',
+              key: 'interestAmount',
+              w: 66,
+              align: 'right' as const,
+            },
+            {
+              header: 'AHPRO',
+              key: 'programmedSavingsAmount',
+              w: 60,
+              align: 'right' as const,
+            },
+            {
+              header: 'Cuota Var.',
+              key: 'variableAmount',
+              w: 66,
+              align: 'right' as const,
+            },
+            {
+              header: 'Valor Cuota',
+              key: 'totalAmount',
+              w: 72,
+              align: 'right' as const,
+            },
+            {
+              header: 'Saldo Capital',
+              key: 'remainingBalance',
+              w: 79.28,
+              align: 'right' as const,
+            },
+          ]
+        : [
+            {
+              header: 'No',
+              key: 'installmentNumber',
+              w: 22,
+              align: 'center' as const,
+            },
+            { header: 'Estado', key: 'status', w: 60, align: 'center' as const },
+            { header: 'Días', key: 'days', w: 26, align: 'center' as const },
+            {
+              header: 'Capital',
+              key: 'principalAmount',
+              w: 52,
+              align: 'right' as const,
+            },
+            {
+              header: 'Interés',
+              key: 'interestAmount',
+              w: 48,
+              align: 'right' as const,
+            },
+            {
+              header: 'AHPRO',
+              key: 'programmedSavingsAmount',
+              w: 42,
+              align: 'right' as const,
+            },
+            {
+              header: 'C. Var.',
+              key: 'variableAmount',
+              w: 44,
+              align: 'right' as const,
+            },
+            {
+              header: 'Mora',
+              key: 'lateFeeAmount',
+              w: 40,
+              align: 'right' as const,
+            },
+            {
+              header: 'Valor',
+              key: 'totalAmount',
+              w: 54,
+              align: 'right' as const,
+            },
+            {
+              header: 'Saldo Capital',
+              key: 'remainingBalance',
+              w: 68,
+              align: 'right' as const,
+            },
+            {
+              header: 'Fecha Pago',
+              key: 'dueDate',
+              w: 79.28,
+              align: 'center' as const,
+            },
+          ];
 
       let cx = margin;
       const computedCols = cols.map((c) => {
@@ -1313,6 +1377,7 @@ export class ExportService {
       let sumPrincipal = 0;
       let sumInterest = 0;
       let sumProgrammedSavings = 0;
+      let sumVariable = 0;
       let sumLateFee = 0;
       let sumTotal = 0;
 
@@ -1329,9 +1394,11 @@ export class ExportService {
         }
 
         const ahpro = row.programmedSavingsAmount ?? 0;
+        const variable = row.variableAmount ?? 0;
         sumPrincipal += row.principalAmount;
         sumInterest += row.interestAmount;
         sumProgrammedSavings += ahpro;
+        sumVariable += variable;
         sumLateFee += row.lateFeeAmount;
         sumTotal += row.totalAmount;
 
@@ -1343,6 +1410,7 @@ export class ExportService {
           principalAmount: fmtMoney(row.principalAmount),
           interestAmount: fmtMoney(row.interestAmount),
           programmedSavingsAmount: fmtMoney(ahpro),
+          variableAmount: fmtMoney(variable),
           lateFeeAmount: fmtMoney(row.lateFeeAmount),
           totalAmount: fmtMoney(row.totalAmount),
           remainingBalance: fmtMoney(row.remainingBalance),
@@ -1374,34 +1442,23 @@ export class ExportService {
       tableY += 4;
 
       doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(7.5);
-      doc.text('TOTAL', computedCols[2].x + 2, tableY + 2, {
-        width: computedCols[2].w - 4,
-        align: 'center',
-      });
-      doc.text(fmtMoney(sumPrincipal), computedCols[4].x + 2, tableY + 2, {
-        width: computedCols[4].w - 4,
-        align: 'right',
-      });
-      doc.text(fmtMoney(sumInterest), computedCols[5].x + 2, tableY + 2, {
-        width: computedCols[5].w - 4,
-        align: 'right',
-      });
-      doc.text(
-        fmtMoney(sumProgrammedSavings),
-        computedCols[6].x + 2,
-        tableY + 2,
-        {
-          width: computedCols[6].w - 4,
-          align: 'right',
-        },
-      );
-      doc.text(fmtMoney(sumLateFee), computedCols[7].x + 2, tableY + 2, {
-        width: computedCols[7].w - 4,
-        align: 'right',
-      });
-      doc.text(fmtMoney(sumTotal), computedCols[8].x + 2, tableY + 2, {
-        width: computedCols[8].w - 4,
-        align: 'right',
+      const totalLabelKey = payload.isSimulation ? 'dueDate' : 'status';
+      const totalValues: Record<string, string> = {
+        [totalLabelKey]: 'TOTAL',
+        principalAmount: fmtMoney(sumPrincipal),
+        interestAmount: fmtMoney(sumInterest),
+        programmedSavingsAmount: fmtMoney(sumProgrammedSavings),
+        variableAmount: fmtMoney(sumVariable),
+        lateFeeAmount: fmtMoney(sumLateFee),
+        totalAmount: fmtMoney(sumTotal),
+      };
+      computedCols.forEach((col) => {
+        const text = totalValues[col.key];
+        if (!text) return;
+        doc.text(text, col.x + 2, tableY + 2, {
+          width: col.w - 4,
+          align: col.key === totalLabelKey ? 'center' : 'right',
+        });
       });
 
       tableY += 20;
@@ -1498,23 +1555,25 @@ export class ExportService {
 
       // 6. Footer on all pages
       const range = doc.bufferedPageRange();
+      const footerLeft = payload.userName
+        ? `${printDate}    Usuario: ${payload.userName}    Sucursal: MATRIZ    Agencia: PRINCIPAL`
+        : `${printDate}  |  Siete Colinas - Caja Comunal`;
       for (let i = range.start; i < range.start + range.count; i++) {
         doc.switchToPage(i);
         doc
           .fillColor('#64748B')
           .font('Helvetica')
           .fontSize(7)
-          .text(
-            `${printDate}  |  Siete Colinas - Caja Comunal`,
-            margin,
-            doc.page.height - 25,
-            { width: contentWidth / 2, align: 'left', lineBreak: false },
-          );
+          .text(footerLeft, margin, doc.page.height - 25, {
+            width: contentWidth * 0.75,
+            align: 'left',
+            lineBreak: false,
+          });
         doc.text(
           `Página ${i + 1} de ${range.count}`,
-          margin + contentWidth / 2,
+          margin + contentWidth * 0.75,
           doc.page.height - 25,
-          { width: contentWidth / 2, align: 'right', lineBreak: false },
+          { width: contentWidth * 0.25, align: 'right', lineBreak: false },
         );
       }
 

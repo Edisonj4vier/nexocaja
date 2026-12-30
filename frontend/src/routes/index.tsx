@@ -22,6 +22,7 @@ const LoanDetailPage = lazy(() => import('@/features/loans/LoanDetailPage'));
 const LoanApprovalsPage = lazy(() => import('@/features/approvals/LoanApprovalsPage'));
 const AccountingPage = lazy(() => import('@/features/accounting/AccountingPage'));
 const ChartOfAccountsPage = lazy(() => import('@/features/accounting/ChartOfAccountsPage'));
+const BankCreditNotePage = lazy(() => import('@/features/accounting/BankCreditNotePage'));
 const BalanceSheetPage = lazy(() => import('@/features/accounting/BalanceSheetPage'));
 const PageLoader = () => (
   <div className="flex h-[50vh] w-full items-center justify-center text-sm text-zinc-500">
@@ -94,6 +95,7 @@ export default function AppRoutes() {
         <Route path="approvals" element={<LoanApprovalsPage />} />
         <Route path="accounting" element={<AccountingPage />} />
         <Route path="accounting/accounts" element={<ChartOfAccountsPage />} />
+        <Route path="accounting/bank-credit-notes" element={<BankCreditNotePage />} />
         <Route path="accounting/balance-sheet" element={<BalanceSheetPage />} />
         <Route path="reports" element={<ReportsPage />} />
       </Route>

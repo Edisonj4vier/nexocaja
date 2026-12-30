@@ -13,8 +13,10 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { CurrentUser } from '../../auth/decorators/current-user.decorators';
 import { AccountingService } from '../services/accounting.service';
 import { CreateAccountingAccountDto } from '../dto/create-accounting-account.dto';
+import { CreateBankCreditNoteDto } from '../dto/create-bank-credit-note.dto';
 import { QueryAccountingAccountDto } from '../dto/query-accounting-account.dto';
 import { UpdateAccountingAccountDto } from '../dto/update-accounting-account.dto';
 
@@ -52,5 +54,18 @@ export class AccountingController {
     @Body() dto: UpdateAccountingAccountDto,
   ) {
     return this.accountingService.updateAccount(id, dto);
+  }
+
+  @Get('bank-credit-notes')
+  async listBankCreditNotes() {
+    return this.accountingService.listBankCreditNotes();
+  }
+
+  @Post('bank-credit-notes')
+  async createBankCreditNote(
+    @Body() dto: CreateBankCreditNoteDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.accountingService.createBankCreditNote(dto, user.id);
   }
 }

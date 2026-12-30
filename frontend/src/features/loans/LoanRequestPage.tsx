@@ -316,7 +316,9 @@ export default function LoanRequestPage() {
         ? Number(paramRate)
         : Number(targetProduct.interestRate);
       const resolvedMethod =
-        paramMethod === 'FRENCH' || paramMethod === 'GERMAN'
+        paramMethod === 'FRENCH' ||
+        paramMethod === 'GERMAN' ||
+        paramMethod === 'FLAT'
           ? paramMethod
           : targetProduct.defaultAmortizationMethod;
       const resolvedFrequency =
@@ -685,6 +687,7 @@ export default function LoanRequestPage() {
                 <SelectContent>
                   <SelectItem value="FRENCH">Francés (Cuota Fija)</SelectItem>
                   <SelectItem value="GERMAN">Alemán (Capital Fijo)</SelectItem>
+                  <SelectItem value="FLAT">Directo (Sobre Capital Inicial)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -731,7 +734,7 @@ export default function LoanRequestPage() {
             <div className="grid grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-800 text-xs">
               <div>
                 <span className="text-slate-500 block">
-                  {preview.summary.method === 'FRENCH' ? 'Cuota Fija' : '1ra Cuota'}
+                  {preview.summary.method === 'GERMAN' ? '1ra Cuota' : 'Cuota Fija'}
                 </span>
                 <span className="text-base font-bold font-mono text-emerald-600">
                   {formatCurrency(preview.summary.firstInstallmentAmount)}

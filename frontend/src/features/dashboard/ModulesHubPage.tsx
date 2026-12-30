@@ -19,6 +19,8 @@ import {
   TrendingUp,
   TrendingDown,
   CheckCircle2,
+  Mars,
+  Venus,
 } from 'lucide-react';
 
 export default function ModulesHubPage() {
@@ -212,7 +214,39 @@ export default function ModulesHubPage() {
             <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
               {summary?.totalClients ?? 0}
             </div>
-            <p className="text-[11px] text-slate-400 mt-0.5">Base social activa</p>
+            <div className="mt-1 flex items-center gap-2.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+              {summary?.clientsByGender ? (
+                <>
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title="Hombres"
+                    aria-label={`${summary.clientsByGender.male} hombres`}
+                  >
+                    <Mars className="w-3.5 h-3.5 text-sky-500" />
+                    <span className="font-mono">{summary.clientsByGender.male}</span>
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title="Mujeres"
+                    aria-label={`${summary.clientsByGender.female} mujeres`}
+                  >
+                    <Venus className="w-3.5 h-3.5 text-pink-500" />
+                    <span className="font-mono">{summary.clientsByGender.female}</span>
+                  </span>
+                  {summary.clientsByGender.unspecified > 0 && (
+                    <span
+                      className="text-slate-400 font-mono"
+                      title="Sin género especificado"
+                      aria-label={`${summary.clientsByGender.unspecified} sin género especificado`}
+                    >
+                      · {summary.clientsByGender.unspecified}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="text-slate-400">Base social activa</span>
+              )}
+            </div>
           </div>
 
           <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-xl p-4 shadow-xs">

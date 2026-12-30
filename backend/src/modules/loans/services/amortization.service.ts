@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AmortizationMethod, LoanFrequency, Prisma } from '@prisma/client';
+import { formatEcuadorDateYMD } from '../../../common/utils/date.util';
 
 export interface AmortizationInput {
   principalAmount: number;
@@ -19,6 +20,7 @@ export interface AmortizationInstallmentItem {
   principalAmount: number;
   interestAmount: number;
   programmedSavingsAmount: number;
+  variableAmount: number;
   totalAmount: number;
   remainingBalance: number;
 }
@@ -34,6 +36,7 @@ export interface AmortizationSummary {
   lastInstallmentAmount: number;
   totalInterest: number;
   totalProgrammedSavings: number;
+  totalVariableAmount: number;
   totalPayable: number;
 }
 
@@ -68,12 +71,12 @@ export class AmortizationService {
     const periodicRate = annualRateDecimal.div(periodsPerYear);
     const dailyRate = annualRateDecimal.div(DAYS_PER_YEAR_COMMERCIAL);
 
-    const today = this.toUtcMidnight(new Date());
+    const today = this.toEcuadorMidnight(new Date());
     const startDate = input.firstPaymentDate
       ? this.toUtcMidnight(new Date(input.firstPaymentDate))
       : this.addPeriod(
           input.disbursementDate
-            ? this.toUtcMidnight(new Date(input.disbursementDate))
+            ? this.toEcuadorMidnight(new Date(input.disbursementDate))
             : today,
           input.frequency,
           1,
@@ -81,7 +84,7 @@ export class AmortizationService {
 
     let prevDate: Date;
     if (input.disbursementDate) {
-      prevDate = this.toUtcMidnight(new Date(input.disbursementDate));
+      prevDate = this.toEcuadorMidnight(new Date(input.disbursementDate));
     } else if (input.firstPaymentDate) {
       prevDate =
         startDate > today
@@ -95,21 +98,32 @@ export class AmortizationService {
     let balance = principal;
     let totalInterestAcc = new Prisma.Decimal(0);
     let totalProgrammedSavingsAcc = new Prisma.Decimal(0);
+    let totalVariableAcc = new Prisma.Decimal(0);
     let totalPayableAcc = new Prisma.Decimal(0);
     const programmedSavings = new Prisma.Decimal(
       Math.max(0, input.programmedSavingsAmount ?? 0),
     ).toDecimalPlaces(2);
 
     if (input.method === AmortizationMethod.FRENCH) {
-      const fixedInstallment = this.computeFrenchInstallment(
+      const dueDates: Date[] = [];
+      const daysList: number[] = [];
+      let cursor = prevDate;
+      for (let k = 1; k <= n; k++) {
+        const dueDate = this.addPeriod(startDate, input.frequency, k - 1);
+        dueDates.push(dueDate);
+        daysList.push(this.diffDays(cursor, dueDate));
+        cursor = dueDate;
+      }
+
+      const fixedInstallment = this.computeFrenchInstallmentActual360(
         principal,
-        periodicRate,
-        n,
+        dailyRate,
+        daysList,
       );
 
       for (let k = 1; k <= n; k++) {
-        const dueDate = this.addPeriod(startDate, input.frequency, k - 1);
-        const days = this.diffDays(prevDate, dueDate);
+        const dueDate = dueDates[k - 1];
+        const days = daysList[k - 1];
         const interest = balance.mul(dailyRate).mul(days).toDecimalPlaces(2);
         let principalPart: Prisma.Decimal;
         let totalPart: Prisma.Decimal;
@@ -149,6 +163,58 @@ export class AmortizationService {
           principalAmount: principalPart.toNumber(),
           interestAmount: interest.toNumber(),
           programmedSavingsAmount: programmedSavings.toNumber(),
+          variableAmount: 0,
+          totalAmount: totalPart.toNumber(),
+          remainingBalance: balance.toNumber(),
+        });
+      }
+    } else if (input.method === AmortizationMethod.FLAT) {
+      // FLAT (Simple / Direct Interest on Initial Capital)
+      const totalFlatInterest = principal
+        .mul(annualRateDecimal)
+        .mul(new Prisma.Decimal(n).div(periodsPerYear))
+        .toDecimalPlaces(2);
+      const basePrincipal = principal.div(n).toDecimalPlaces(2);
+      const baseInterest = totalFlatInterest.div(n).toDecimalPlaces(2);
+
+      for (let k = 1; k <= n; k++) {
+        const dueDate = this.addPeriod(startDate, input.frequency, k - 1);
+        const days = this.diffDays(prevDate, dueDate);
+        const principalPart =
+          k === n ? balance.toDecimalPlaces(2) : basePrincipal;
+        const interest =
+          k === n
+            ? totalFlatInterest.minus(baseInterest.mul(n - 1)).toDecimalPlaces(2)
+            : baseInterest;
+        let totalPart = principalPart
+          .plus(interest)
+          .plus(programmedSavings)
+          .toDecimalPlaces(2);
+
+        const roundedTotal = this.roundUpToHalf(totalPart);
+        const variablePart = roundedTotal.minus(totalPart).toDecimalPlaces(2);
+        if (variablePart.gt(0)) {
+          totalPart = roundedTotal;
+        }
+
+        balance = balance.minus(principalPart).toDecimalPlaces(2);
+        if (balance.lt(0)) balance = new Prisma.Decimal(0);
+
+        totalInterestAcc = totalInterestAcc.plus(interest);
+        totalProgrammedSavingsAcc =
+          totalProgrammedSavingsAcc.plus(programmedSavings);
+        totalVariableAcc = totalVariableAcc.plus(variablePart);
+        totalPayableAcc = totalPayableAcc.plus(totalPart);
+        prevDate = dueDate;
+
+        schedule.push({
+          installmentNumber: k,
+          dueDate: this.formatDate(dueDate),
+          days,
+          principalAmount: principalPart.toNumber(),
+          interestAmount: interest.toNumber(),
+          programmedSavingsAmount: programmedSavings.toNumber(),
+          variableAmount: variablePart.toNumber(),
           totalAmount: totalPart.toNumber(),
           remainingBalance: balance.toNumber(),
         });
@@ -184,6 +250,7 @@ export class AmortizationService {
           principalAmount: principalPart.toNumber(),
           interestAmount: interest.toNumber(),
           programmedSavingsAmount: programmedSavings.toNumber(),
+          variableAmount: 0,
           totalAmount: totalPart.toNumber(),
           remainingBalance: balance.toNumber(),
         });
@@ -207,25 +274,30 @@ export class AmortizationService {
         totalProgrammedSavings: totalProgrammedSavingsAcc
           .toDecimalPlaces(2)
           .toNumber(),
+        totalVariableAmount: totalVariableAcc.toDecimalPlaces(2).toNumber(),
         totalPayable: totalPayableAcc.toDecimalPlaces(2).toNumber(),
       },
       schedule,
     };
   }
 
-  private computeFrenchInstallment(
+  private computeFrenchInstallmentActual360(
     principal: Prisma.Decimal,
-    periodicRate: Prisma.Decimal,
-    n: number,
+    dailyRate: Prisma.Decimal,
+    daysList: number[],
   ): Prisma.Decimal {
-    if (periodicRate.equals(0)) {
-      return principal.div(n).toDecimalPlaces(2);
+    if (dailyRate.equals(0)) {
+      return principal.div(daysList.length).toDecimalPlaces(2);
     }
-    const onePlusI = new Prisma.Decimal(1).plus(periodicRate);
-    const factor = onePlusI.pow(n);
-    const numerator = principal.mul(periodicRate).mul(factor);
-    const denominator = factor.minus(1);
-    return numerator.div(denominator).toDecimalPlaces(2);
+    let discountFactor = new Prisma.Decimal(1);
+    let sumDiscountFactors = new Prisma.Decimal(0);
+    for (const days of daysList) {
+      discountFactor = discountFactor.div(
+        new Prisma.Decimal(1).plus(dailyRate.mul(days)),
+      );
+      sumDiscountFactors = sumDiscountFactors.plus(discountFactor);
+    }
+    return principal.div(sumDiscountFactors).toDecimalPlaces(2);
   }
 
   private addPeriod(
@@ -237,9 +309,17 @@ export class AmortizationService {
     if (steps === 0) return date;
 
     switch (frequency) {
-      case LoanFrequency.MONTHLY:
+      case LoanFrequency.MONTHLY: {
+        // Set day to 1 before shifting months so day 31 clamps to month-end instead of overflowing.
+        const targetDay = date.getUTCDate();
+        date.setUTCDate(1);
         date.setUTCMonth(date.getUTCMonth() + steps);
+        const lastDay = new Date(
+          Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0),
+        ).getUTCDate();
+        date.setUTCDate(Math.min(targetDay, lastDay));
         break;
+      }
       case LoanFrequency.BIWEEKLY:
         date.setUTCDate(date.getUTCDate() + steps * 15);
         break;
@@ -250,10 +330,29 @@ export class AmortizationService {
     return date;
   }
 
+  private roundUpToHalf(value: Prisma.Decimal): Prisma.Decimal {
+    // Exact ceiling to the nearest 0.50: .00 stays .00, (.00-.50] -> .50, (>.50) -> next .00
+    return value.toDecimalPlaces(2).mul(2).ceil().div(2).toDecimalPlaces(2);
+  }
+
   private toUtcMidnight(date: Date): Date {
     return new Date(
       Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
     );
+  }
+
+  private toEcuadorMidnight(date: Date): Date {
+    // Preserve pure YYYY-MM-DD inputs parsed as UTC midnight; shift real timestamps to Ecuador (UTC-5).
+    if (
+      date.getUTCHours() === 0 &&
+      date.getUTCMinutes() === 0 &&
+      date.getUTCSeconds() === 0 &&
+      date.getUTCMilliseconds() === 0
+    ) {
+      return this.toUtcMidnight(date);
+    }
+    const [y, m, d] = formatEcuadorDateYMD(date).split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d));
   }
 
   private diffDays(from: Date, to: Date): number {

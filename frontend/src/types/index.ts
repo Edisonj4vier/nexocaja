@@ -233,6 +233,11 @@ export interface Movement {
 // --- Dashboard ---
 export interface DashboardSummary {
   totalClients: number;
+  clientsByGender?: {
+    male: number;
+    female: number;
+    unspecified: number;
+  };
   activeAccounts: number;
   totalUsers: number;
   todayDeposits: {

@@ -15,11 +15,12 @@ describe('AmortizationService', () => {
       annualInterestRate: 12,
       method: AmortizationMethod.FRENCH,
       frequency: LoanFrequency.MONTHLY,
+      disbursementDate: new Date('2026-01-01'),
       firstPaymentDate: new Date('2026-02-01'),
     });
 
     expect(result.schedule).toHaveLength(12);
-    expect(result.summary.firstInstallmentAmount).toBeCloseTo(88.85, 2);
+    expect(result.summary.firstInstallmentAmount).toBeCloseTo(88.9, 2);
     expect(result.schedule[11].remainingBalance).toBe(0);
 
     const sumPrincipal = result.schedule.reduce(
@@ -148,6 +149,168 @@ describe('AmortizationService', () => {
     expect(result.summary.totalInterest).toBe(407.29);
     expect(result.summary.totalProgrammedSavings).toBe(12);
     expect(result.summary.totalPayable).toBe(5419.29);
+  });
+
+  it('computes constant Actual/360 French installments without large final-installment drop', () => {
+    const result = service.calculateSchedule({
+      principalAmount: 1000,
+      termCount: 12,
+      annualInterestRate: 36,
+      method: AmortizationMethod.FRENCH,
+      frequency: LoanFrequency.MONTHLY,
+      disbursementDate: new Date('2026-12-29'),
+      firstPaymentDate: new Date('2027-01-19'),
+      programmedSavingsAmount: 1,
+    });
+
+    expect(result.schedule[0].days).toBe(21);
+    expect(result.schedule[0].totalAmount).toBe(100.71);
+    expect(result.schedule[10].totalAmount).toBe(100.71);
+    expect(result.schedule[11].totalAmount).toBe(100.78);
+    expect(result.schedule[11].remainingBalance).toBe(0);
+    expect(result.summary.totalInterest).toBe(196.59);
+  });
+
+  it('uses America/Guayaquil local date for real disbursement timestamps after 19:00', () => {
+    // 2026-12-29T00:54:00Z is 2026-12-28 19:54 in Ecuador (UTC-5)
+    const result = service.calculateSchedule({
+      principalAmount: 1000,
+      termCount: 12,
+      annualInterestRate: 36,
+      method: AmortizationMethod.FRENCH,
+      frequency: LoanFrequency.MONTHLY,
+      disbursementDate: new Date('2026-12-29T00:54:00.000Z'),
+      firstPaymentDate: new Date('2027-01-19T00:00:00.000Z'),
+    });
+
+    expect(result.schedule[0].days).toBe(22);
+    expect(result.schedule[0].interestAmount).toBe(22);
+  });
+
+  it('computes FLAT schedule with rounding delta separated into variableAmount and base interest preserved', () => {
+    const result = service.calculateSchedule({
+      principalAmount: 1000,
+      termCount: 12,
+      annualInterestRate: 36,
+      method: AmortizationMethod.FLAT,
+      frequency: LoanFrequency.MONTHLY,
+      disbursementDate: new Date('2026-12-28'),
+      firstPaymentDate: new Date('2027-01-28'),
+    });
+
+    expect(result.schedule).toHaveLength(12);
+    // Cuotas 1-11: 83.33 + 30.00 = 113.33 -> 113.50 (+0.17 en Cuota Variable)
+    expect(result.schedule[0].principalAmount).toBe(83.33);
+    expect(result.schedule[0].interestAmount).toBe(30);
+    expect(result.schedule[0].variableAmount).toBe(0.17);
+    expect(result.schedule[0].totalAmount).toBe(113.5);
+    expect(result.schedule[10].totalAmount).toBe(113.5);
+    // Cuota 12: 83.37 + 30.00 = 113.37 -> 113.50 (+0.13 en Cuota Variable)
+    expect(result.schedule[11].principalAmount).toBe(83.37);
+    expect(result.schedule[11].interestAmount).toBe(30);
+    expect(result.schedule[11].variableAmount).toBe(0.13);
+    expect(result.schedule[11].totalAmount).toBe(113.5);
+    expect(result.schedule[11].remainingBalance).toBe(0);
+    expect(result.summary.totalInterest).toBe(360);
+    expect(result.summary.totalVariableAmount).toBe(2);
+    expect(result.summary.totalPayable).toBe(1362);
+
+    const withSavings = service.calculateSchedule({
+      principalAmount: 1000,
+      termCount: 12,
+      annualInterestRate: 36,
+      method: AmortizationMethod.FLAT,
+      frequency: LoanFrequency.MONTHLY,
+      disbursementDate: new Date('2026-12-28'),
+      firstPaymentDate: new Date('2027-01-28'),
+      programmedSavingsAmount: 1,
+    });
+    expect(withSavings.schedule[0].interestAmount).toBe(30);
+    expect(withSavings.schedule[0].variableAmount).toBe(0.17);
+    expect(withSavings.schedule[0].totalAmount).toBe(114.5);
+    expect(withSavings.schedule[11].interestAmount).toBe(30);
+    expect(withSavings.schedule[11].variableAmount).toBe(0.13);
+    expect(withSavings.schedule[11].totalAmount).toBe(114.5);
+    expect(withSavings.summary.totalInterest).toBe(360);
+    expect(withSavings.summary.totalVariableAmount).toBe(2);
+    expect(withSavings.summary.totalProgrammedSavings).toBe(12);
+    expect(withSavings.summary.totalPayable).toBe(1374);
+  });
+
+  it('rounds FLAT final installment up to next 1.00 when decimals exceed 0.50 and leaves .00 untouched', () => {
+    // Use 1000, 36%, 11m: 1000 * 0.36 * (11/12) = 330 -> 30/mo; 1000 / 11 = 90.91 -> raw final 90.90 + 30.00 = 120.90 -> 121.00
+    const aboveHalf = service.calculateSchedule({
+      principalAmount: 1000,
+      termCount: 11,
+      annualInterestRate: 36,
+      method: AmortizationMethod.FLAT,
+      frequency: LoanFrequency.MONTHLY,
+      disbursementDate: new Date('2026-01-01'),
+      firstPaymentDate: new Date('2026-02-01'),
+    });
+    expect(aboveHalf.schedule[10].totalAmount).toBe(121);
+    expect(aboveHalf.schedule[10].interestAmount).toBe(30);
+    expect(aboveHalf.schedule[10].variableAmount).toBe(0.1);
+    expect(aboveHalf.schedule[10].remainingBalance).toBe(0);
+
+    // Exact .00 stays .00: 1200 / 12 = 100, interest 432 / 12 = 36 -> 136.00
+    const exactWhole = service.calculateSchedule({
+      principalAmount: 1200,
+      termCount: 12,
+      annualInterestRate: 36,
+      method: AmortizationMethod.FLAT,
+      frequency: LoanFrequency.MONTHLY,
+      disbursementDate: new Date('2026-01-01'),
+      firstPaymentDate: new Date('2026-02-01'),
+    });
+    expect(exactWhole.schedule[11].totalAmount).toBe(136);
+    expect(exactWhole.schedule[11].interestAmount).toBe(36);
+    expect(exactWhole.schedule[11].variableAmount).toBe(0);
+    expect(exactWhole.summary.totalInterest).toBe(432);
+    expect(exactWhole.summary.totalVariableAmount).toBe(0);
+  });
+
+  it('clamps monthly due dates to month-end instead of overflowing when starting on day 31', () => {
+    const result = service.calculateSchedule({
+      principalAmount: 1000,
+      termCount: 12,
+      annualInterestRate: 16,
+      method: AmortizationMethod.FRENCH,
+      frequency: LoanFrequency.MONTHLY,
+      disbursementDate: new Date('2026-12-25'),
+      firstPaymentDate: new Date('2026-12-31'),
+    });
+
+    expect(result.schedule.map((r) => r.dueDate)).toEqual([
+      '2026-12-31',
+      '2027-01-31',
+      '2027-02-28',
+      '2027-03-31',
+      '2027-04-30',
+      '2027-05-31',
+      '2027-06-30',
+      '2027-07-31',
+      '2027-08-31',
+      '2027-09-30',
+      '2027-10-31',
+      '2027-11-30',
+    ]);
+  });
+
+  it('handles 0% interest rate cleanly in FLAT method', () => {
+    const result = service.calculateSchedule({
+      principalAmount: 600,
+      termCount: 6,
+      annualInterestRate: 0,
+      method: AmortizationMethod.FLAT,
+      frequency: LoanFrequency.MONTHLY,
+      disbursementDate: new Date('2026-01-01'),
+      firstPaymentDate: new Date('2026-02-01'),
+    });
+
+    expect(result.summary.totalInterest).toBe(0);
+    expect(result.summary.totalPayable).toBe(600);
+    expect(result.schedule[5].remainingBalance).toBe(0);
   });
 
   describe('calculateLateFee (SEPS/BCE Ecuador 360-day tiered surcharge)', () => {

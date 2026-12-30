@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -52,7 +52,7 @@ const simulatorSchema = z.object({
     .number()
     .min(0, 'Tasa mínima 0%')
     .max(100, 'Tasa máxima 100%'),
-  amortizationMethod: z.enum(['FRENCH', 'GERMAN']),
+  amortizationMethod: z.enum(['FRENCH', 'GERMAN', 'FLAT']),
   frequency: z.enum(['MONTHLY', 'BIWEEKLY', 'WEEKLY']),
   firstPaymentDate: z.string().optional(),
   includeComparison: z.boolean().default(true),
@@ -80,19 +80,18 @@ export default function LoanSimulatorPage() {
   const [result, setResult] = useState<SimulateLoanResponse | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<LoanProduct | null>(null);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
-  const didInitRef = useRef(false);
 
   const form = useForm<SimulatorFormValues>({
     resolver: zodResolver(simulatorSchema) as Resolver<SimulatorFormValues>,
     defaultValues: {
       productId: '',
-      principalAmount: 3000,
-      termCount: 12,
-      interestRate: 16.5,
+      principalAmount: undefined as unknown as number,
+      termCount: undefined as unknown as number,
+      interestRate: undefined as unknown as number,
       amortizationMethod: 'FRENCH',
       frequency: 'MONTHLY',
       firstPaymentDate: '',
-      includeComparison: true,
+      includeComparison: false,
     },
   });
 
@@ -105,64 +104,26 @@ export default function LoanSimulatorPage() {
     const currentAmt = Number(form.getValues('principalAmount'));
     const minAmt = Number(product.minAmount);
     const maxAmt = Number(product.maxAmount);
-    if (currentAmt < minAmt) form.setValue('principalAmount', minAmt);
-    if (currentAmt > maxAmt) form.setValue('principalAmount', maxAmt);
+    if (Number.isFinite(currentAmt) && currentAmt > 0) {
+      if (currentAmt < minAmt) form.setValue('principalAmount', minAmt);
+      if (currentAmt > maxAmt) form.setValue('principalAmount', maxAmt);
+    }
 
     const currentTerm = Number(form.getValues('termCount'));
-    if (currentTerm < product.minTermMonths) {
-      form.setValue('termCount', product.minTermMonths);
-    } else if (currentTerm > product.maxTermMonths) {
-      form.setValue('termCount', product.maxTermMonths);
+    if (Number.isFinite(currentTerm) && currentTerm > 0) {
+      if (currentTerm < product.minTermMonths) {
+        form.setValue('termCount', product.minTermMonths);
+      } else if (currentTerm > product.maxTermMonths) {
+        form.setValue('termCount', product.maxTermMonths);
+      }
     }
   };
 
   useEffect(() => {
-    fetchActiveProducts()
-      .then((loaded) => {
-        if (didInitRef.current) return;
-        const list = Array.isArray(loaded) ? loaded : [];
-        if (list.length > 0) {
-          didInitRef.current = true;
-          applyProductDefaults(list[0]);
-          const values = form.getValues();
-          simulateLoan({
-            productId: list[0].id,
-            principalAmount: Number(values.principalAmount),
-            termCount: Number(values.termCount),
-            interestRate: Number(values.interestRate),
-            amortizationMethod: values.amortizationMethod,
-            frequency: values.frequency,
-            includeComparison: values.includeComparison,
-          })
-            .then(setResult)
-            .catch(() => {});
-        }
-      })
-      .catch(() => {
-        toast.error('No se pudieron cargar los productos de crédito.');
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    fetchActiveProducts().catch(() => {
+      toast.error('No se pudieron cargar los productos de crédito.');
+    });
   }, [fetchActiveProducts]);
-
-  // Preload first active product if products arrive via store state
-  useEffect(() => {
-    if (didInitRef.current || products.length === 0) return;
-    didInitRef.current = true;
-    applyProductDefaults(products[0]);
-    const values = form.getValues();
-    simulateLoan({
-      productId: products[0].id,
-      principalAmount: Number(values.principalAmount),
-      termCount: Number(values.termCount),
-      interestRate: Number(values.interestRate),
-      amortizationMethod: values.amortizationMethod,
-      frequency: values.frequency,
-      includeComparison: values.includeComparison,
-    })
-      .then(setResult)
-      .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products]);
 
   const handleProductChange = (productId: string) => {
     if (productId === 'CUSTOM') {
@@ -426,8 +387,9 @@ export default function LoanSimulatorPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="FRENCH">Francés (Cuota Fija)</SelectItem>
-                    <SelectItem value="GERMAN">Alemán (Capital Fijo)</SelectItem>
+                    <SelectItem value="FRENCH">Francés</SelectItem>
+                    <SelectItem value="GERMAN">Alemán</SelectItem>
+                    <SelectItem value="FLAT">Directo</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -471,7 +433,7 @@ export default function LoanSimulatorPage() {
                 onChange={(e) => form.setValue('includeComparison', e.target.checked)}
                 className="rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500"
               />
-              Incluir comparativa Francés vs. Alemán
+              Incluir comparativa con otro sistema
             </label>
 
             <Button
@@ -487,13 +449,27 @@ export default function LoanSimulatorPage() {
 
         {/* Right Panel: Summary + Schedule */}
         <div className="lg:col-span-8 space-y-5">
+          {!result && (
+            <div className="bg-white dark:bg-zinc-900 border border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl p-10 flex flex-col items-center justify-center text-center">
+              <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center mb-3">
+                <Calculator className="w-5 h-5" />
+              </div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                Sin simulación activa
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 max-w-sm">
+                Ingresa el monto, plazo, tasa y sistema de amortización, luego presiona{' '}
+                <strong>Calcular Tabla de Amortización</strong>.
+              </p>
+            </div>
+          )}
           {result && (
             <>
               {/* KPI Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 shadow-xs">
                   <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
-                    {result.summary.method === 'FRENCH' ? 'Cuota Fija' : 'Primera Cuota'}
+                    {result.summary.method === 'GERMAN' ? 'Primera Cuota' : 'Cuota Fija'}
                   </span>
                   <div className="mt-1.5 text-xl font-bold font-mono text-emerald-600">
                     {formatCurrency(result.summary.firstInstallmentAmount)}
@@ -513,7 +489,8 @@ export default function LoanSimulatorPage() {
                     {formatCurrency(result.summary.principalAmount)}
                   </div>
                   <span className="text-[11px] text-slate-400">
-                    {result.summary.termCount} cuotas
+                    {result.summary.termCount} cuotas ·{' '}
+                    {result.schedule.reduce((acc, row) => acc + (row.days ?? 0), 0)} días
                   </span>
                 </div>
 
@@ -536,7 +513,11 @@ export default function LoanSimulatorPage() {
                   <div className="mt-1.5 text-xl font-bold font-mono text-slate-900 dark:text-zinc-100">
                     {formatCurrency(result.summary.totalPayable)}
                   </div>
-                  <span className="text-[11px] text-slate-400">Capital + Interés</span>
+                  <span className="text-[11px] text-slate-400">
+                    {(result.summary.totalProgrammedSavings ?? 0) > 0
+                      ? 'Capital + Interés + AHPRO'
+                      : 'Capital + Interés'}
+                  </span>
                 </div>
               </div>
 
@@ -592,21 +573,25 @@ export default function LoanSimulatorPage() {
                   <Badge variant="secondary" className="text-xs">
                     {result.summary.method === 'FRENCH'
                       ? 'Sistema Francés'
+                      : result.summary.method === 'FLAT'
+                      ? 'Interés Directo (Capital Inicial)'
                       : 'Sistema Alemán'}
                   </Badge>
                 </div>
 
-                <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
+                <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
                   <table className="w-full text-sm">
                     <thead className="bg-slate-50 dark:bg-zinc-800/70 sticky top-0 z-10 border-b border-zinc-200 dark:border-zinc-800">
                       <tr className="text-xs font-semibold text-slate-600 dark:text-zinc-300">
-                        <th className="py-2.5 px-4 text-center">N°</th>
-                        <th className="py-2.5 px-4 text-left">Fecha Venc.</th>
-                        <th className="py-2.5 px-4 text-right">Capital</th>
-                        <th className="py-2.5 px-4 text-right">Interés</th>
-                        <th className="py-2.5 px-4 text-right">AHPRO</th>
-                        <th className="py-2.5 px-4 text-right">Cuota Total</th>
-                        <th className="py-2.5 px-4 text-right">Saldo Capital</th>
+                        <th className="py-2 px-3 text-center">N°</th>
+                        <th className="py-2 px-3 text-left">Fecha Venc.</th>
+                        <th className="py-2 px-3 text-center">Días</th>
+                        <th className="py-2 px-3 text-right">Capital</th>
+                        <th className="py-2 px-3 text-right">Interés</th>
+                        <th className="py-2 px-3 text-right">AHPRO</th>
+                        <th className="py-2 px-3 text-right">Cuota Variable</th>
+                        <th className="py-2 px-3 text-right">Cuota Total</th>
+                        <th className="py-2 px-3 text-right">Saldo Capital</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
@@ -615,30 +600,67 @@ export default function LoanSimulatorPage() {
                           key={row.installmentNumber}
                           className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 transition-colors"
                         >
-                          <td className="py-2.5 px-4 text-center font-mono text-xs text-slate-500">
+                          <td className="py-1.5 px-3 text-center font-mono text-xs text-slate-500">
                             {row.installmentNumber}
                           </td>
-                          <td className="py-2.5 px-4 font-mono text-xs text-slate-700 dark:text-zinc-300">
+                          <td className="py-1.5 px-3 font-mono text-xs text-slate-700 dark:text-zinc-300">
                             {row.dueDate}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono text-slate-700 dark:text-zinc-300">
+                          <td className="py-1.5 px-3 text-center font-mono text-xs text-slate-500">
+                            {row.days}
+                          </td>
+                          <td className="py-1.5 px-3 text-right font-mono text-slate-700 dark:text-zinc-300">
                             {formatCurrency(row.principalAmount)}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono text-amber-700 dark:text-amber-400">
+                          <td className="py-1.5 px-3 text-right font-mono text-amber-700 dark:text-amber-400">
                             {formatCurrency(row.interestAmount)}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono text-emerald-700 dark:text-emerald-400">
+                          <td className="py-1.5 px-3 text-right font-mono text-emerald-700 dark:text-emerald-400">
                             {formatCurrency(row.programmedSavingsAmount ?? 0)}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono font-semibold text-slate-900 dark:text-zinc-100">
+                          <td className="py-1.5 px-3 text-right font-mono text-sky-700 dark:text-sky-400">
+                            {formatCurrency(row.variableAmount ?? 0)}
+                          </td>
+                          <td className="py-1.5 px-3 text-right font-mono font-semibold text-slate-900 dark:text-zinc-100">
                             {formatCurrency(row.totalAmount)}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono text-slate-600 dark:text-zinc-400">
+                          <td className="py-1.5 px-3 text-right font-mono text-slate-600 dark:text-zinc-400">
                             {formatCurrency(row.remainingBalance)}
                           </td>
                         </tr>
                       ))}
                     </tbody>
+                    <tfoot className="bg-slate-50 dark:bg-zinc-800 sticky bottom-0 z-10 border-t-2 border-zinc-200 dark:border-zinc-700 font-semibold text-xs">
+                      <tr>
+                        <td
+                          colSpan={2}
+                          className="py-2 px-3 text-slate-700 dark:text-zinc-200"
+                        >
+                          TOTAL
+                        </td>
+                        <td className="py-2 px-3 text-center font-mono text-slate-600 dark:text-zinc-300">
+                          {result.schedule.reduce((acc, row) => acc + (row.days ?? 0), 0)}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-slate-900 dark:text-zinc-100">
+                          {formatCurrency(result.summary.principalAmount)}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-amber-700 dark:text-amber-400">
+                          {formatCurrency(result.summary.totalInterest)}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-emerald-700 dark:text-emerald-400">
+                          {formatCurrency(result.summary.totalProgrammedSavings ?? 0)}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-sky-700 dark:text-sky-400">
+                          {formatCurrency(result.summary.totalVariableAmount ?? 0)}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-slate-900 dark:text-zinc-100">
+                          {formatCurrency(result.summary.totalPayable)}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-slate-500">
+                          {formatCurrency(0)}
+                        </td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               </div>
